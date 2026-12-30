@@ -10,19 +10,6 @@ USE_MASTER = True
 KNOBS = ["VOLUME", "GAIN"]
 DEFAULT_KNOBS = {"VOLUME": 512, "GAIN": 512}
 
-
-STATE = {
-    "x1": 0, "x2": 0,
-    "y1": 0, "y2": 0,
-}
-
-B0 = 4046
-B1 = -7968
-B2 = 3934
-A1 = -7968
-A2 = 3884
-
-
 def init(ctx):
     st = ctx.state
     st.target_q12 = 4096
