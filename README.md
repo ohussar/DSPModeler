@@ -13,7 +13,7 @@ Para gerenciar bancos, editar/criar slots em Python e **testar o código com áu
 ```powershell
 python tgfx.py ui
 ```
-A interface abre em `http://127.0.0.1:8765/` (instância única, sem janela preta de console, com botão **Encerrar** no topo) e mostra:
+A interface abre em `http://127.0.0.1:8765/` e mostra:
 - Em qual **banco** cada efeito está (display 7-seg, cor do anel RGB, `MASTER` e botões `+ Banco` / `- Banco`).
 - Editor de slots Python com salvamento e transpilação imediata (efeitos C manuais como `posthaze.c` e `harmonist.c` ficam somente leitura).
 - Testador offline com **5 gravações reais de guitarra elétrica DI clean** (44,1 kHz, créditos em [`proto/audio_teste/CREDITS.txt`](proto/audio_teste/CREDITS.txt)) + **3 áudios sintéticos** + botão **Carregar WAV** (suporta PCM inteiro e IEEE float 32-bit), sliders dos knobs, forma de onda antes/depois, player A/B e contagem de clips.
@@ -59,6 +59,6 @@ Outros comandos úteis: `python tgfx.py assign <banco> <efeito|none>`, `python t
 ## Aviso de risco e requisitos
 - **Use por sua conta e risco:** sempre execute `1_BACKUP.bat` (ou `python tgfx.py backup`) e guarde seu backup original em local seguro antes de gravar qualquer firmware. Os backups, dumps e logs em `installer/` são bloqueados pelo `.gitignore` e nunca devem ser enviados para o Git.
 - **Requisitos no Windows:** Python 3.11+ e a toolchain JieLi `pi32v2` instalada em `C:\JL\pi32\bin\` (headers em `C:\JL\pi32\pi32v2-include`).
-
+- **Sempre utilize com cuidado**: Mesmo quando programando o efeito em python, certifique-se que tudo está correto (números, operações, etc.), pois apenas um número errado pode não só distorcer o áudio mas também produzir um volume extremamente alto, então fique atento com bit - flips e outros casos.
 ## Licença e créditos
 `GPL-3.0-only` — veja [`LICENSING.md`](LICENSING.md) e [`LICENSE`](LICENSE). Créditos: **GerbilHamster Records** (GHR AMBIENT 0.11), **Leo Kuroshita / Hügelton Instruments** (Felucca USB-MIDI) e **kagaimiq** (`jielie` / `jl-uboot-tool`). Áudios de teste DI em `proto/audio_teste/` têm licenças próprias (CC-BY-4.0, CC0 e Domínio Público — veja [`proto/audio_teste/CREDITS.txt`](proto/audio_teste/CREDITS.txt)).
