@@ -1,0 +1,31 @@
+# Backups e dumps proprietários da pedaleira (NUNCA versionar!)
+installer/backup_*/
+installer/backup-run_*/
+installer/install_*/
+installer/status_*/
+*flash_full*.bin
+*tankg_orig*.bin
+*.dump
+*.key
+
+# Binários externos baixados em tempo de execução
+installer/wl82loader.bin
+
+# Saídas de build e binários compilados
+firmware/build/
+installer/tankg_fx_app.bin
+*.o
+*.elf
+
+# Áudios temporários / uploads pessoais do usuário
+proto/audio_teste/_last_out.wav
+proto/audio_teste/personalizado.wav
+
+# Cache e arquivos temporários
+__pycache__/
+*.py[cod]
+*.bak
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

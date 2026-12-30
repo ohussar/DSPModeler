@@ -1,0 +1,270 @@
+# Referência Completa de Funções e Constantes
+
+Esta documentação descreve **todas** as funções, tipos, structs e constantes disponíveis para programar efeitos na **M-VAVE Tank-G v2**:
+- **Python (`from tankgfx.fixed import *`)**: usado tanto no simulador offline do PC (`Tank-G FX Studio` / `tgfx.py proto`) quanto nos slots `slots_py/*.py` transpilados para C.
+- **C bare-metal (`tg_types.h`, `fx_api.h`, `fx_dsp.h`)**: executado diretamente no chip AC791N / WL82 (`pi32v2`, 360 MHz, sem FPU, sem `libc`).
+
+Legenda de disponibilidade na coluna **Onde usar**:
+- **`PY + C (transpila)`**: funciona no simulador Python **e** é convertido automaticamente para C em `slots_py/*.py`.
+- **`Só PC / simulação`**: roda em Python (ex.: usa `float` ou `math` para calcular coeficientes/conversões); **não** chame dentro de `process()` em um slot que será transpilado.
+- **`Só C (firmware)`**: função ou struct disponível diretamente em `firmware/fx_dsp.h` / `fx_api.h` / `tg_types.h`.
+
+---
+
+## 1. Constantes de áudio, knobs e botões
+
+| Nome | Valor | Onde usar | Descrição |
+|---|---|---|---|
+| `FS` / `FX_SAMPLE_RATE` | `44100` | `PY` / `C` | Taxa de amostragem do codec I2S (Hz). |
+| `BLOCK` / `FX_BLOCK_FRAMES` | `64` | `PY` / `C` | Quantidade de amostras (frames estéreo) por bloco (~`1,451 ms`). |
+| `FX_STATE_SIZE` | `2048` | `C` | Tamanho máximo de `ctx->state` (2 KiB, zerado automaticamente antes de `init`). |
+| `FX_RAM_A_SIZE` | `0x28000` (160 KiB) | `C` | Arena exclusiva de DSP `ctx->ram_a` (não zerada automaticamente). |
+| `FX_RAM_B_SIZE` | `0x30000` (192 KiB) | `C` | Arena exclusiva de DSP `ctx->ram_b` (não zerada automaticamente). |
+| `FX_BTN_A`, `FX_BTN_B`, `FX_BTN_C`, `FX_BTN_D` | `0, 1, 2, 3` | `PY + C (transpila)` | Índices dos footswitches `A, B, C, D` recebidos em `on_tap` / `on_hold`. |
+| `KNOB_NAMES` | lista de 16 strings | `Só PC / simulação` | Nomes dos 16 canais dos dois multiplexadores 4051 na ordem física do ADC. |
+| `KNOB_MASTER` | `0` | `PY + C (transpila)` | Knob Master (0..1023). Quando `USE_MASTER = True`, o motor aplica `0..2×` + `soft_clip`. |
+| `KNOB_RVB_DECAY` | `1` | `PY + C (transpila)` | Knob *RVB DECAY* (0..1023). |
+| `KNOB_RVB_MIX` | `2` | `PY + C (transpila)` | Knob *RVB MIX* (0..1023). |
+| `KNOB_MOD_SPEED` | `3` | `PY + C (transpila)` | Knob *MOD SPEED* (0..1023). |
+| `KNOB_IR_CAB` | `4` | `PY + C (transpila)` | Knob *IR CAB* (0..1023). |
+| `KNOB_DLY_MIX` | `5` | `PY + C (transpila)` | Knob *DLY MIX* (0..1023). |
+| `KNOB_DLY_TIME` | `6` | `PY + C (transpila)` | Knob *DLY TIME* (0..1023). |
+| `KNOB_MOD_FX` | `7` | `PY + C (transpila)` | Knob *MOD FX* (0..1023). |
+| `KNOB_VOLUME` | `8` | `PY + C (transpila)` | Knob *VOLUME* (0..1023). |
+| `KNOB_GAIN` | `9` | `PY + C (transpila)` | Knob *GAIN* (0..1023). |
+| `KNOB_MIDDLE` | `10` | `PY + C (transpila)` | Knob *MIDDLE* (0..1023). |
+| `KNOB_NOISE_GATE` | `11` | `PY + C (transpila)` | Knob *NOISE GATE* (0..1023). |
+| `KNOB_BASS` | `12` | `PY + C (transpila)` | Knob *BASS* (0..1023). |
+| `KNOB_TYPE` | `13` | `PY + C (transpila)` | Knob *TYPE* (0..1023). |
+| `KNOB_TREBLE` | `14` | `PY + C (transpila)` | Knob *TREBLE* (0..1023). |
+| `KNOB_NC` | `15` | `PY + C (transpila)` | Canal não conectado no multiplexador. |
+| `KNOB_BIT(k)` | `(1u << (k))` | `Só C (firmware)` | Cria a máscara de bits para `FX_BANKS[i].knobs`. |
+| `SEG_A`, `SEG_B`, `SEG_C`, `SEG_D`, `SEG_H`, `SEG_P`, `SEG_DASH`, `SEG_DOT` | máscaras `u8` | `PY + C (transpila)` | Padrões de 7 segmentos (bits `0..6` = `a..g`, bit `7` = ponto decimal). |
+
+---
+
+## 2. O contexto `ctx` (`struct fx_ctx`)
+
+Passado pelo motor para todos os callbacks (`init`, `control`, `process`, `on_tap`, `on_hold`):
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `ctx.state` | `void*` / `SimpleNamespace` | Memória persistente do efeito (2 KiB em C, zerada ao trocar de banco). Costumamos criar o apelido `st = ctx.state`. |
+| `ctx.ram_a` | `void*` | Buffer de DSP de 160 KiB (`s16[81920]`). Não é zerado automaticamente; use `zeros(N)` ou `fx_zero()`. |
+| `ctx.ram_b` | `void*` | Buffer de DSP de 192 KiB (`s16[98304]`). Não é zerado automaticamente. |
+| `ctx.knob[k]` | `u16` (`0..1023`) | Valor filtrado do knob `k` (indexe com `KNOB_*`). |
+| `ctx.knob_changed` | `u16` | Máscara de bits dos knobs que se moveram desde o último `control()`. |
+| `ctx.bank` | `u8` | Índice do banco ativo (`0..FX_NUM_BANKS-1`). |
+| `ctx.bypassed` | `u8` | `1` = pedal em bypass (áudio seco unitário), `0` = efeito ativo. |
+| `ctx.rgb[4][3]` | `u8` (`0..255`) | Cor `{R, G, B}` dos 4 anéis RGB (`0=A, 1=B, 2=C, 3=D`). Recomenda-se usar `0..64`. |
+| `ctx.popup_t` | `u16` | Quando `> 0`, mostra `ctx.popup_seg` no display de 7 segmentos por esse número de blocos (`~689` = 1 s). |
+| `ctx.popup_seg` | `u8` | Máscara de 7 segmentos exibida durante `popup_t`. |
+| `ctx.dbg[4]` | `u32` | 4 valores livres exportados para `STAT[48..51]` e lidos em `python tgfx.py report`. |
+
+---
+
+## 3. Multiplicação, divisão e ponto fixo
+
+### `mq12(a, b)`
+- **Onde usar:** `PY + C (transpila)`
+- **Equivalente C:** `mq12(s32 a, s32 b)` em `tg_types.h`
+- **O que faz:** Calcula `(a * b) >> 12` usando produto interno de **64 bits** antes do shift (evita estouro intermediário de 32 bits). Em Q12, **`4096` = `1,0×`**.
+- **Quando usar:** Aplicar ganhos, mix *wet/dry*, feedback, janelas e senoides.
+```python
+metade = mq12(x, 2048)       # x * 0,5
+normal = mq12(x, 4096)       # x * 1,0
+mais50 = mq12(x, 6144)       # x * 1,5
+```
+
+### `mq15(a, b)`
+- **Onde usar:** `PY + C (transpila)`
+- **Equivalente C:** `mq15(s32 a, s32 b)` em `tg_types.h`
+- **O que faz:** Calcula `(a * b) >> 15` usando produto interno de **64 bits** antes do shift. Em Q15, **`32768` = `1,0×`** (ou **`16384` = `0,5×`**).
+- **Quando usar:** Coeficientes de filtro (`lp_next`, passa-baixa/passa-alta) e fatores precisos entre `0` e `1`.
+```python
+metade = mq15(x, 16384)      # x / 2
+```
+
+### `cdiv(a, b)`
+- **Onde usar:** `PY + C (transpila)` (em C vira `((a) / (b))`)
+- **O que faz:** Divisão inteira com **truncamento em direção a zero**, idêntica ao operador `/` do C.
+- **Por que existe:** Em Python, `-5 // 2` dá `-3` (arredonda para `-∞`), mas em C `-5 / 2` dá **`-2`**. Use `cdiv(a, b)` quando `a` puder ser negativo e o divisor não for potência de 2.
+```python
+cdiv(-5, 2)   # -2 (igual ao C!)
+cdiv(5, 2)    #  2
+```
+
+### `mul32(a, b)`
+- **Onde usar:** `Só PC / simulação`
+- **O que faz:** Multiplica `a * b` verificando se o resultado cabe em `s32` (`±2.147.483.647`). Se não couber (com `STRICT` ativo), levanta `Overflow32` — exatamente onde o C sofreria *wrap-around* silencioso.
+
+### `chk32(value, what="valor")` e `set_strict(flag)` e `Overflow32`
+- **Onde usar:** `Só PC / simulação`
+- **O que fazem:** Ferramentas de segurança do simulador Python.
+  - `chk32(value, what)` verifica se `value` cabe em `s32` e levanta `Overflow32` caso contrário.
+  - `set_strict(False)` desliga a verificação estrita (não recomendado durante desenvolvimento).
+  - `Overflow32` é a exceção levantada quando um cálculo estouraria `s32` no firmware C.
+
+### `fx_abs(x)` (ou `abs(x)`)
+- **Onde usar:** `PY + C (transpila)`
+- **Equivalente C:** `fx_abs(s32 x)` em `fx_dsp.h`
+- **O que faz:** Devolve o valor absoluto de `x` (`-x` se `x < 0`, senão `x`). Nunca use `abs()` da `libc` em C diretamente — o transpilador já mapeia ambos para `fx_abs()`.
+
+### `clamp_s(x, lim)`
+- **Onde usar:** `PY + C (transpila)`
+- **Equivalente C:** `clamp_s(s32 x, s32 lim)` em `tg_types.h`
+- **O que faz:** Limita `x` ao intervalo simétrico **`[-lim, +lim]`** (*hard clip* se `lim` for menor que o sinal).
+```python
+y = clamp_s(x, 32767)    # garante que cabe em s16 sem estourar
+y = clamp_s(x, 24576)    # corte seco (hard clip) em -2,5 dBFS
+```
+
+### `soft_clip(x)`
+- **Onde usar:** `PY + C (transpila)`
+- **Equivalente C:** `soft_clip(s32 x)` em `tg_types.h`
+- **O que faz:** Saturação suave (parabólica):
+  - `|x| <= 24576` (`~ -2,5 dBFS`): **linear**, não altera o som.
+  - `24576 < |x| < 40960`: arredonda suavemente usando `24576 + d - ((d * d) >> 15)`.
+  - `|x| >= 40960`: limita em **`±32767`**.
+- **Quando usar:** Overdrive, proteção contra clipping na saída e antes de gravar em buffers `s16`.
+
+### `s24(x)`
+- **Onde usar:** `PY + C (transpila)`
+- **Equivalente C:** `s24(u32 x)` em `tg_types.h`
+- **O que faz:** Estende o sinal de um inteiro de 24 bits para 32 bits (formato bruto vindo do barramento I2S `ALNK0`).
+
+---
+
+## 4. Casts de tipo (largura inteira do C)
+
+| Função | Faixa | Onde usar | Equivalente C | Uso típico |
+|---|---|---|---|---|
+| `i32(value)` | `-2^31 .. 2^31-1` | `PY + C (transpila)` | `(s32)(value)` | Emula o *wrap-around* de 32 bits com sinal do C. |
+| `s32(value)` | `-2^31 .. 2^31-1` | `PY + C (transpila)` | `(s32)(value)` | Cast explícito para inteiro 32 bits com sinal. |
+| `u32(value)` | `0 .. 2^32-1` | `PY + C (transpila)` | `(u32)(value)` | Acumuladores de fase de LFO, máscaras e contadores sem sinal. |
+| `s16(value)` | `-32768 .. 32767` | `PY + C (transpila)` | `(s16)(value)` | Amostras armazenadas em buffers circulares de delay/reverb. |
+| `u16(value)` | `0 .. 65535` | `PY + C (transpila)` | `(u16)(value)` | Fases de 16 bits, valores de knob, `popup_t`. |
+| `u8(value)` | `0 .. 255` | `PY + C (transpila)` | `(u8)(value)` | Flags, índices pequenos, cores RGB, `popup_seg`. |
+
+---
+
+## 5. Suavização, knobs e memória
+
+### `knob_q12(ctx, k)`
+- **Onde usar:** `PY + C (transpila)`
+- **Equivalente C:** `fx_knob_q12(const struct fx_ctx *ctx, u32 k)` em `fx_api.h`
+- **O que faz:** Converte o knob `k` (`0..1023`) para **Q12 (`0..4095`)** sem usar divisão: `(v << 2) + (v >> 8)`.
+```python
+mix_q12 = knob_q12(ctx, KNOB_DLY_MIX)          # 0 .. 4095
+gain_2x = knob_q12(ctx, KNOB_VOLUME) << 1      # 0 .. 8190 (~2,0x)
+```
+
+### `glide8(cur_x256, target, shift)`
+- **Onde usar:** `PY + C (transpila)`
+- **Equivalente C:** `fx_glide8(s32 cur_x256, s32 target, u32 shift)` em `fx_dsp.h`
+- **O que faz:** Suaviza um parâmetro em direção a `target`, guardando o valor atual multiplicado por `256` (`cur_x256`) para **não travar** por truncamento inteiro.
+- **Conta:** `cur_x256 + (((target << 8) - cur_x256) >> shift)`.
+- **Tempos típicos (a 44,1 kHz):** `shift=6` ≈ `1,5 ms` · `shift=7` ≈ `2,9 ms` · `shift=10` ≈ `23 ms`.
+```python
+st.gain_x256 = glide8(st.gain_x256, st.target_q12, 7)
+g = st.gain_x256 >> 8
+```
+
+### `zeros(n)` / `fx_zero(dst, bytes)` / `mem_zero(dst, bytes)`
+- **Onde usar:**
+  - `zeros(n)` em Python (`init(ctx)`): no simulador cria `[0] * n`; no transpilador aloca `s16 <campo>[n]` automaticamente em `ram_a` (ou `ram_b`) e gera `fx_zero(...)`.
+  - `fx_zero(dst, bytes)` / `mem_zero(dst, bytes)` em C: zera memória com loop `volatile` seguro (impede o `clang -fno-builtin` de gerar chamada indefinida a `memset()`).
+
+### `knob_index(name)`
+- **Onde usar:** `Só PC / simulação`
+- **O que faz:** Aceita `'GAIN'`, `'KNOB_GAIN'`, `'gain'` ou `'0'..'15'` e devolve o índice inteiro `0..15` (usado pelo `tgfx.py proto` e pela interface web).
+
+---
+
+## 6. Filtros e Equalização
+
+### `lp_next(state, x, coeff_q15)` / `fx_lp1(&state, input, coeff_q15)`
+- **Onde usar:** `PY + C (transpila)`
+- **O que faz:** Um passo do **filtro passa-baixa de 1 polo**: `state + mq15(x - state, coeff_q15)`.
+  - `coeff_q15` controla o corte: `~600` (`130 Hz`), `~2200` (`480 Hz`), `~4500` (`1 kHz`), `~16700` (`5 kHz`), `32768` (aberto).
+  - **Passa-baixa:** use o próprio valor retornado (`L[i] = st.lp`).
+  - **Passa-alta:** subtraia da entrada (`L[i] = x - st.lp`).
+```python
+st.lp = lp_next(st.lp, L[i], 9600)
+L[i] = st.lp              # LP (~2,4 kHz)
+```
+
+### `eq_dip_lr(st, left, right, freq_hz, gain_db, q=2.0, fs=44100)`
+- **Onde usar:** `Só PC / simulação` *(usa `float` para recalcular coeficientes dinamicamente; na pedaleira use `fx_biquad_peaking` + `fx_biquad_process_lr` em C ou coeficientes fixos de `biquad_peaking_q12`)*
+- **O que faz:** Aplica um filtro **peaking / dip** estéreo em uma frequência específica (`freq_hz`) com ganho em dB (`gain_db < 0` corta/faz *dip*, `> 0` reforça) e largura `q`. Guarda automaticamente a memória do filtro em `st` e devolve **`(novo_L, novo_R)`**.
+```python
+L[i], R[i] = eq_dip_lr(st, L[i], R[i], 1000, -6, q=2.0)
+```
+
+### `biquad_peaking_q12(freq_hz, gain_db, q=2.0, fs=44100)`
+- **Onde usar:** `Só PC / simulação` (para calcular coeficientes e colar no slot!)
+- **O que faz:** Devolve a tupla de 5 coeficientes inteiros **`(b0, b1, b2, a1, a2)`** em Q12 (`4096 = 1,0`) pela fórmula RBJ *Audio EQ Cookbook*.
+
+### `fx_biquad_peaking(&bq, freq_hz, gain_db, q_x10)` e `fx_biquad_process_lr(&bq, &L, &R)`
+- **Onde usar:** `Só C (firmware)` (`firmware/fx_dsp.h`)
+- **O que fazem:** Versão **100% inteira (Q12)** do filtro peaking/dip estéreo — sem `float`, sem `libc` e sem divisão de 64 bits.
+  - `freq_hz`: `50 .. 16000 Hz`
+  - `gain_db`: `-18 .. +18 dB` (negativo = corte/dip, positivo = boost)
+  - `q_x10`: `5 .. 100` (`Q × 10`; ex.: `15` = `Q 1,5`, `20` = `Q 2,0`, `40` = corte estreito)
+  - Pode chamar `fx_biquad_peaking()` dentro de `control()` para varrer frequência ou ganho ao vivo com os knobs!
+```c
+struct fx_biquad eq;              /* dentro de struct meu_efeito_state */
+
+/* em control(): */
+fx_biquad_peaking(&st->eq, freq_hz, gain_db, 20u);
+
+/* em process(): */
+fx_biquad_process_lr(&st->eq, &left_buf[i], &right_buf[i]);
+```
+
+---
+
+## 7. LFO, janelas e linhas de atraso (Delay / Chorus)
+
+### `sin_q12(phase)` / `fx_sin_q12(phase)`
+- **Onde usar:** `PY + C (transpila)`
+- **O que faz:** Aproximação parabólica de senoide bipolar **`[-4096 .. +4096]`** a partir de uma fase `u32` (`0 .. 2^32` = 1 ciclo completo). Sem tabela e sem `float`.
+  - Fase `0` = mínimo (`-4096`)
+  - Fase `0x40000000` = `0`
+  - Fase `0x80000000` = máximo (`+4096`)
+  - Dica: `cos(w0)` ≈ `-sin_q12(phase)` e `sin(w0)` ≈ `sin_q12(phase + 0x40000000)`.
+```python
+st.lfo_phase = (st.lfo_phase + st.lfo_step) & 0xFFFFFFFF
+unipolar = (sin_q12(st.lfo_phase) + 4096) >> 1    # 0 .. 4096
+```
+
+### `hann_q12(phase_16)` / `fx_hann_q12(phase_16)`
+- **Onde usar:** `PY + C (transpila)`
+- **O que faz:** Janela suave (*smoothstep*) **`[0 .. 4096]`** para fase de 16 bits (`0..65535`). Propriedade útil: `hann_q12(p) + hann_q12(p + 32768) ≈ 4096`, ideal para *crossfade* sem buracos em pitch-shifters e efeitos granulares.
+
+### `read_delay_q4(buf, mask, write_idx, delay_q4)` / `fx_read_delay_s16_q4(...)`
+- **Onde usar:** `PY + C (transpila)`
+- **O que faz:** Lê um buffer circular de `s16` com **interpolação linear fracionária** em passos de `1/16` de amostra (`Q4`).
+  - `buf`: vetor de tamanho potência de 2 (ex.: `32768`).
+  - `mask`: `tamanho - 1` (ex.: `32767`).
+  - `write_idx`: próxima posição onde a nova amostra será escrita.
+  - `delay_q4`: atraso desejado vezes `16` (mínimo útil: `16` = 1 amostra; máximo: `(tamanho - 2) * 16`).
+```python
+tap_l = read_delay_q4(buf, ECHO_MASK, st.write_idx, st.delay_cur_q4)
+tap_r = read_delay_q4(buf, ECHO_MASK, st.write_idx, (st.delay_cur_q4 * 3) >> 2)
+```
+
+---
+
+## 8. Conversores de unidades musicais (auxiliares de PC)
+
+Use estas funções no terminal Python ou fora de `process()` para descobrir os números inteiros exatos para usar nos seus efeitos:
+
+| Função | Onde usar | Entrada → Saída | Exemplo |
+|---|---|---|---|
+| `dbfs(peak)` | `Só PC / simulação` | Pico Q15 (`0..32767`) → dBFS | `dbfs(16384)` → `-6.0` |
+| `lowpass_coeff_q15(fc_hz, fs=44100)` | `Só PC / simulação` | Frequência de corte (Hz) → `coeff_q15` | `lowpass_coeff_q15(1000)` → `4345` |
+| `lowpass_fc(coeff_q15, fs=44100)` | `Só PC / simulação` | `coeff_q15` → frequência de corte (Hz) | `lowpass_fc(18000)` → `~5590 Hz` |
+| `db_to_q12(db)` | `Só PC / simulação` | Ganho em dB → fator Q12 (`4096 = 0 dB`) | `db_to_q12(-6)` → `2053` |
+| `ms_to_samples(ms, fs=44100)` | `Só PC / simulação` | Milissegundos → número de amostras | `ms_to_samples(250)` → `11025` |
+| `hz_to_lfo_step(hz, fs=44100)` | `Só PC / simulação` | Frequência do LFO (Hz) → passo `u32` | `hz_to_lfo_step(2.0)` → `194783` |

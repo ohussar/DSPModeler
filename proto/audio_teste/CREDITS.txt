@@ -1,0 +1,24 @@
+Créditos e licenças dos áudios fixos de guitarra DI (proto/audio_teste/)
+=======================================================================
+
+1. di_guitarra_1.wav, di_guitarra_2.wav, di_guitarra_3.wav
+   - Origem: https://github.com/mikeoliphant/DryGuitarSamples (Sample1.wav, Sample4.wav, Sample5.wav)
+   - Autor: Mike Oliphant
+   - Licença: Creative Commons Attribution 4.0 International (CC-BY-4.0)
+   - Modificações: reamostragem para 44100 Hz (quando necessário), remoção de silêncio inicial e exportação em WAV 16-bit mono.
+
+2. di_acordes_clean.wav
+   - Origem: https://raw.githubusercontent.com/jfsantos/guitar-fx/master/data/chords.wav
+   - Autor: João Felipe Santos (jfsantos/guitar-fx)
+   - Licença: Public Domain (Domínio Público)
+   - Modificações: remoção de silêncio inicial e exportação em WAV 44100 Hz 16-bit mono.
+
+3. di_riff_clean.wav
+   - Origem: https://raw.githubusercontent.com/jfsantos/guitar-fx/master/data/riff.wav
+     (original: Freesound https://freesound.org/people/aceinet/sounds/417150/)
+   - Autor: aceinet (Freesound)
+   - Licença: CC0 1.0 Universal (Public Domain Dedication)
+   - Modificações: remoção de silêncio inicial, corte para 9,0 s com fade-out de 20 ms e exportação em WAV 44100 Hz 16-bit mono.
+
+4. arpejo_guitarra.wav, nota_unica_a3.wav, grave_e2.wav
+   - Sintetizados localmente via algoritmo Karplus-Strong em tools/tankgfx/webui.py (GPL-3.0-only).

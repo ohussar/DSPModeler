@@ -1,0 +1,1585 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tank-G FX Studio</title>
+<link rel="icon" href="/favicon.ico" type="image/x-icon">
+<style>
+  :root {
+    --bg: #0f1218;
+    --panel: #161b24;
+    --panel-2: #1c2330;
+    --border: #2a3345;
+    --text: #e6ecf5;
+    --muted: #8b98ae;
+    --accent: #4c9aff;
+    --accent-2: #2ecc71;
+    --warn: #f39c12;
+    --danger: #e74c3c;
+    --mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+    --sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  button, select, input, textarea {
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    outline: none;
+  }
+  button {
+    cursor: pointer;
+    padding: 7px 13px;
+    font-weight: 600;
+    transition: background .12s, border-color .12s, transform .05s;
+  }
+  button:hover { background: #263042; border-color: #3d4b66; }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: #2266c7; border-color: #3b82f6; color: #fff; }
+  button.primary:hover { background: #2b74dc; }
+  button.success { background: #1d7a47; border-color: #2ecc71; color: #fff; }
+  button.success:hover { background: #239055; }
+  button.danger { background: #6b2220; border-color: #b83a35; color: #ffd7d5; }
+  button.danger:hover { background: #852b28; }
+  button.small { padding: 4px 9px; font-size: 12px; }
+  input, select { padding: 6px 8px; }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+
+  /* Header */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 20px;
+    background: rgba(15, 18, 24, 0.94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand h1 { margin: 0; font-size: 18px; letter-spacing: .2px; }
+  .pill {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .pill.py { color: #7ce8a6; border-color: #25613e; background: #13291d; }
+  .pill.c { color: #8cc2ff; border-color: #294c7a; background: #132033; }
+  .pill.bank { color: #ffd580; border-color: #705520; background: #292010; }
+  .pill.dirty { color: #ffcf6e; border-color: #8f6818; background: #30240b; }
+  .header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  main { max-width: 1400px; margin: 0 auto; padding: 18px 20px 30px; display: flex; flex-direction: column; gap: 18px; }
+
+  section.card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .section-head h2 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .hint { color: var(--muted); font-size: 12px; }
+
+  /* Banks grid */
+  .banks-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+    gap: 12px;
+  }
+  .bank-card {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .bank-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .bank-title { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .ring-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,.25);
+    flex-shrink: 0;
+  }
+  .seg-box {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .seg-input {
+    width: 42px;
+    text-align: center;
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 15px;
+    color: #ff6b6b;
+    background: #0b0d12;
+    border-color: #3a2326;
+    padding: 3px 4px;
+  }
+  .color-input {
+    width: 32px;
+    height: 28px;
+    padding: 1px;
+    border-radius: 6px;
+    cursor: pointer;
+    background: transparent;
+  }
+  .bank-row { display: flex; flex-direction: column; gap: 4px; }
+  .bank-row label { font-size: 11px; color: var(--muted); }
+  .bank-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .knob-chips { display: flex; flex-wrap: wrap; gap: 4px; min-height: 20px; }
+  .knob-chip {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: #121721;
+    border: 1px solid #263042;
+    color: #a9b6cc;
+  }
+
+  /* Main 2-col workspace */
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(420px, 1.15fr) minmax(380px, 0.85fr);
+    gap: 16px;
+  }
+  @media (max-width: 980px) {
+    .workspace { grid-template-columns: 1fr; }
+  }
+
+  .effects-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .eff-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .eff-chip:hover { border-color: #46587a; }
+  .eff-chip.active { border-color: var(--accent); background: #1c2c45; }
+
+  .new-form {
+    display: none;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: end;
+    padding: 10px;
+    margin-bottom: 12px;
+    background: #111620;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .new-form.open { display: flex; }
+  .field { display: flex; flex-direction: column; gap: 3px; }
+  .field label { font-size: 11px; color: var(--muted); }
+
+  textarea.code-editor {
+    width: 100%;
+    min-height: 410px;
+    resize: vertical;
+    padding: 12px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.5;
+    background: #0b0e14;
+    color: #dbe4f3;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    tab-size: 4;
+    white-space: pre;
+    overflow: auto;
+  }
+  textarea.code-editor[readonly] { color: #9fb0cb; background: #0e1219; }
+
+  .banner {
+    margin-top: 10px;
+    padding: 8px 11px;
+    border-radius: 7px;
+    font-size: 12.5px;
+    white-space: pre-wrap;
+    font-family: var(--mono);
+    display: none;
+  }
+  .banner.show { display: block; }
+  .banner.ok { background: #12291c; border: 1px solid #266b43; color: #8af0b4; }
+  .banner.err { background: #2c1415; border: 1px solid #8a2c2f; color: #ff9c9e; }
+  .banner.warn { background: #2c220f; border: 1px solid #85631c; color: #ffd980; }
+
+  /* Audio Tester */
+  .audio-controls-top {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .audio-controls-top select { flex: 1; min-width: 180px; }
+
+  .knobs-panel {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: 10px;
+    padding: 10px;
+    background: #111620;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 12px;
+  }
+  .knob-slider { display: flex; flex-direction: column; gap: 3px; }
+  .knob-slider label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: #b8c4d9;
+    font-family: var(--mono);
+  }
+  .knob-slider input[type="range"] { width: 100%; accent-color: var(--accent); padding: 0; border: none; background: transparent; }
+
+  .events-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 12px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .events-row label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+
+  .wave-box {
+    margin-top: 12px;
+    padding: 10px;
+    background: #10151f;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .wave-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  canvas.wave { width: 100%; height: 64px; display: block; border-radius: 5px; background: #0a0d12; }
+  audio { width: 100%; height: 34px; margin-top: 6px; }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .metric {
+    background: #111620;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 7px 9px;
+    text-align: center;
+  }
+  .metric .k { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .metric .v { font-family: var(--mono); font-size: 14px; font-weight: 700; margin-top: 2px; }
+
+  /* Console */
+  pre.console {
+    margin: 0;
+    padding: 12px;
+    background: #0a0d12;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: #b9c9e3;
+    font-family: var(--mono);
+    font-size: 12px;
+    max-height: 280px;
+    overflow: auto;
+    white-space: pre-wrap;
+  }
+
+  .toast {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 50;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: #1e293b;
+    border: 1px solid #3b82f6;
+    color: #fff;
+    font-weight: 600;
+    box-shadow: 0 8px 24px rgba(0,0,0,.45);
+    display: none;
+  }
+  .toast.err { border-color: var(--danger); background: #3b1919; }
+  .toast.show { display: block; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+  /* Tabs */
+  .nav-tabs {
+    display: inline-flex;
+    gap: 4px;
+    padding: 3px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+  }
+  .nav-tab {
+    padding: 6px 14px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .nav-tab:hover { color: var(--text); background: var(--panel-2); border-color: transparent; }
+  .nav-tab.active { color: #fff; background: #2266c7; border-color: #3b82f6; }
+
+  /* Docs sub-tabs */
+  .doc-subtabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 14px;
+  }
+  .doc-subtab {
+    padding: 7px 15px;
+    border-radius: 8px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .doc-subtab:hover { color: var(--text); border-color: #3f4f6e; }
+  .doc-subtab.active { background: #1d7a47; border-color: #2ecc71; color: #fff; }
+  .doc-path { margin-left: auto; }
+
+  /* Tutorial / Documentação */
+  .view-panel { display: flex; flex-direction: column; gap: 18px; }
+  .tut-layout {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 920px) {
+    .tut-layout { grid-template-columns: 1fr; }
+    .tut-toc { position: static !important; }
+  }
+  .tut-toc {
+    position: sticky;
+    top: 76px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    max-height: calc(100vh - 96px);
+    overflow: auto;
+  }
+  .tut-toc h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
+  .tut-toc a {
+    display: block;
+    color: #b4c2d9;
+    text-decoration: none;
+    font-size: 12.5px;
+    padding: 4px 6px;
+    border-radius: 5px;
+    line-height: 1.35;
+  }
+  .tut-toc a.lvl3 { padding-left: 18px; font-size: 12px; color: var(--muted); }
+  .tut-toc a:hover { background: var(--panel-2); color: #fff; }
+  .tut-body {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px 28px;
+    line-height: 1.65;
+    font-size: 14.5px;
+  }
+  .tut-body h1 { margin: 0 0 12px; font-size: 24px; color: #fff; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+  .tut-body h2 { margin: 28px 0 10px; font-size: 18px; color: #7cc0ff; border-bottom: 1px solid #222b3b; padding-bottom: 6px; scroll-margin-top: 80px; }
+  .tut-body h3 { margin: 20px 0 8px; font-size: 15px; color: #e6ecf5; scroll-margin-top: 80px; }
+  .tut-body h4 { margin: 16px 0 6px; font-size: 13.5px; color: #b4c8e8; scroll-margin-top: 80px; }
+  .tut-body p { margin: 0 0 12px; color: #d6dfed; }
+  .tut-body ul, .tut-body ol { margin: 0 0 12px 20px; padding: 0; color: #d6dfed; }
+  .tut-body li { margin-bottom: 5px; }
+  .tut-body hr { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+  .tut-body code {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    background: #101520;
+    border: 1px solid #263042;
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: #9be8ba;
+  }
+  .tut-body blockquote {
+    margin: 12px 0 16px;
+    padding: 10px 14px;
+    background: #132135;
+    border-left: 3px solid var(--accent);
+    border-radius: 0 8px 8px 0;
+    color: #d4e6ff;
+  }
+  .tut-body blockquote p:last-child { margin-bottom: 0; }
+  .tut-body table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0 18px;
+    font-size: 13px;
+  }
+  .tut-body th, .tut-body td {
+    border: 1px solid var(--border);
+    padding: 7px 10px;
+    text-align: left;
+  }
+  .tut-body th { background: var(--panel-2); color: #fff; font-weight: 600; }
+  .tut-body tr:nth-child(even) td { background: #131821; }
+  .tut-code-wrap { position: relative; margin: 12px 0 16px; }
+  .tut-code-wrap pre {
+    margin: 0;
+    padding: 14px 16px;
+    background: #0a0d12;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #dbe4f3;
+  }
+  .tut-code-wrap pre code { background: none; border: none; padding: 0; color: inherit; font-size: inherit; }
+  .tut-copy-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    padding: 3px 9px;
+    font-size: 11px;
+    background: #1c2433;
+    border: 1px solid #334059;
+    color: #cbd5e1;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>Tank-G FX Studio</h1>
+    <span class="pill" id="fwPill">flash: —</span>
+  </div>
+  <nav class="nav-tabs" role="tablist">
+    <button class="nav-tab active" id="tabStudio" type="button">Estúdio</button>
+    <button class="nav-tab" id="tabDocs" type="button">Documentação</button>
+  </nav>
+  <div class="header-actions">
+    <button class="primary" id="btnBuild">Compilar + fsim2</button>
+    <button id="btnInstall">Instalar na Pedaleira</button>
+    <button id="btnBackup">Backup</button>
+    <button id="btnReport">Ler Relatório</button>
+    <button class="danger" id="btnShutdown" title="Encerrar servidor local">Encerrar</button>
+  </div>
+</header>
+
+<main>
+  <div id="viewStudio" class="view-panel">
+  <!-- Seção 1: Bancos -->
+  <section class="card">
+    <div class="section-head">
+      <h2>
+        Bancos da Pedaleira
+        <span class="hint">(A + B sobe · C + D desce)</span>
+        <span class="pill dirty" id="banksDirty" style="display:none;">alterações não salvas</span>
+      </h2>
+      <div class="row">
+        <button class="small" id="btnRemoveBank">- Banco</button>
+        <button class="small" id="btnAddBank">+ Banco</button>
+        <button class="success small" id="btnSaveBanks">Salvar Bancos</button>
+      </div>
+    </div>
+    <div class="banks-grid" id="banksGrid"></div>
+  </section>
+
+  <!-- Seção 2: Editor + Teste Offline -->
+  <div class="workspace">
+    <!-- Esquerda: Gerenciador e Editor -->
+    <section class="card">
+      <div class="section-head">
+        <h2>Efeitos e Código</h2>
+        <div class="row">
+          <button class="small primary" id="btnToggleNew">+ Novo Efeito</button>
+          <button class="small success" id="btnSaveCode">Salvar e Transpilar</button>
+          <button class="small danger" id="btnDeleteEff">Excluir</button>
+        </div>
+      </div>
+
+      <div class="effects-bar" id="effectsBar"></div>
+
+      <div class="new-form" id="newForm">
+        <div class="field">
+          <label for="newName">Nome (minúsculas e _)</label>
+          <input id="newName" type="text" placeholder="ex.: meu_eco" style="width:140px;">
+        </div>
+        <div class="field">
+          <label for="newTemplate">Modelo</label>
+          <select id="newTemplate"></select>
+        </div>
+        <div class="field">
+          <label for="newBank">Colocar no banco</label>
+          <select id="newBank"></select>
+        </div>
+        <button class="small primary" id="btnCreateEff">Criar</button>
+        <button class="small" id="btnCancelNew">Cancelar</button>
+      </div>
+
+      <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+        <span class="hint" id="editorLabel">Selecione um efeito acima</span>
+        <span class="hint" id="editorHint">Tab = 4 espaços · Ctrl+S = salvar</span>
+      </div>
+      <textarea class="code-editor" id="codeEditor" spellcheck="false" placeholder="Selecione um efeito para ver ou editar o código..."></textarea>
+      <div class="banner" id="editorBanner"></div>
+    </section>
+
+    <!-- Direita: Teste Offline -->
+    <section class="card">
+      <div class="section-head">
+        <h2>Teste Offline com Áudio Fixo</h2>
+        <span class="hint">sem upload na pedaleira</span>
+      </div>
+
+      <div class="banner warn" id="cOnlyBanner">
+        Este efeito está em C puro (firmware/slots/*.c), somente leitura aqui. O teste offline executa slots em Python (slots_py/*.py).
+      </div>
+
+      <div class="audio-controls-top" style="margin-top:8px;">
+        <select id="clipSelect"></select>
+        <input type="file" id="wavUpload" accept=".wav,audio/wav" style="display:none;">
+        <button class="small" id="btnUploadWav">Carregar WAV</button>
+      </div>
+
+      <div class="knobs-panel" id="knobsPanel">
+        <span class="hint">Nenhum knob declarado neste efeito.</span>
+      </div>
+
+      <div class="events-row">
+        <span>Eventos durante o áudio:</span>
+        <label><input type="checkbox" id="evTapB"> Tap B (1,5 s)</label>
+        <label><input type="checkbox" id="evTapC"> Tap C (1,5 s)</label>
+        <label><input type="checkbox" id="evTapD"> Tap D (1,5 s)</label>
+      </div>
+
+      <button class="primary" id="btnTestAudio" style="width:100%; padding:10px; font-size:14px;">
+        &#9654; Testar Código no Áudio Fixo
+      </button>
+
+      <div class="banner" id="testBanner"></div>
+
+      <div class="wave-box">
+        <div class="wave-header">
+          <span><strong>Original</strong> (entrada fixa)</span>
+          <span class="pill" id="inPeakLabel">—</span>
+        </div>
+        <canvas class="wave" id="waveIn" width="520" height="64"></canvas>
+        <audio id="audioIn" controls preload="metadata"></audio>
+      </div>
+
+      <div class="wave-box">
+        <div class="wave-header">
+          <span><strong>Processado</strong> (código atual)</span>
+          <span class="pill py" id="outPeakLabel">—</span>
+        </div>
+        <canvas class="wave" id="waveOut" width="520" height="64"></canvas>
+        <audio id="audioOut" controls preload="none"></audio>
+      </div>
+
+      <div class="metrics">
+        <div class="metric"><div class="k">Entrada</div><div class="v" id="mIn">—</div></div>
+        <div class="metric"><div class="k">Saída</div><div class="v" id="mOut">—</div></div>
+        <div class="metric"><div class="k">Clips</div><div class="v" id="mClips">—</div></div>
+        <div class="metric"><div class="k">Tempo</div><div class="v" id="mTime">—</div></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Console de build / relatório -->
+  <section class="card">
+    <div class="section-head">
+      <h2>Console (Build / fsim2 / Relatório)</h2>
+      <button class="small" id="btnClearLog">Limpar</button>
+    </div>
+    <pre class="console" id="consoleLog">Pronto. Edite um efeito em Python e clique em "Testar Código no Áudio Fixo" para ouvir sem gravar na pedaleira.</pre>
+  </section>
+  </div>
+
+  <!-- Seção separada: Documentação (Referência + Tutorial) -->
+  <div id="viewDocs" class="view-panel" style="display:none;">
+    <div class="doc-subtabs" id="docSubtabs">
+      <span class="hint">Carregando seções...</span>
+    </div>
+    <div class="tut-layout">
+      <aside class="tut-toc">
+        <h3>Índice</h3>
+        <div id="tutToc"><span class="hint">Carregando...</span></div>
+      </aside>
+      <article class="tut-body" id="tutBody">
+        <p class="hint">Carregando documentação...</p>
+      </article>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+
+let appState = null;
+let draftBanks = [];
+let selectedEffect = null;
+let selectedEffectDetail = null;
+let knobValues = {};
+let toastTimer = null;
+
+function $(id) { return document.getElementById(id); }
+
+function toast(msg, isErr) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.className = "toast show" + (isErr ? " err" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = "toast"; }, 3400);
+}
+
+function logConsole(text, append) {
+  const el = $("consoleLog");
+  el.textContent = append ? (el.textContent + "\n" + text) : text;
+  el.scrollTop = el.scrollHeight;
+}
+
+function rgbToHex(rgb) {
+  // Os LEDs da Tank-G costumam usar valores suaves (0..64); exibimos em escala fiel sem ficar preto
+  const scale = Math.max(...rgb) <= 64 ? 4 : 1;
+  return "#" + rgb.map(v => {
+    const c = Math.max(0, Math.min(255, Math.round(v * scale)));
+    return c.toString(16).padStart(2, "0");
+  }).join("");
+}
+
+function hexToRgb(hex, prevRgb) {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  // Mantém brilho seguro para anel RGB (0..64) se o valor anterior estava nessa faixa
+  const maxPrev = prevRgb ? Math.max(...prevRgb) : 64;
+  if (maxPrev <= 64 && Math.max(r, g, b) > 64) {
+    return [Math.round(r / 4), Math.round(g / 4), Math.round(b / 4)];
+  }
+  return [r, g, b];
+}
+
+function rgbCss(rgb) {
+  const scale = Math.max(...rgb) <= 64 ? 3.8 : 1;
+  const r = Math.min(255, Math.round(rgb[0] * scale));
+  const g = Math.min(255, Math.round(rgb[1] * scale));
+  const b = Math.min(255, Math.round(rgb[2] * scale));
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+async function api(url, opts) {
+  const res = await fetch(url, Object.assign({ headers: { "Content-Type": "application/json" } }, opts || {}));
+  const data = await res.json();
+  if (!res.ok && data.ok === undefined) {
+    throw new Error(data.error || ("HTTP " + res.status));
+  }
+  return data;
+}
+
+function setBanner(id, kind, msg) {
+  const el = $(id);
+  if (!msg) {
+    el.className = "banner";
+    el.textContent = "";
+    return;
+  }
+  el.className = "banner show " + kind;
+  el.textContent = msg;
+}
+
+function drawWave(canvasId, bars, color) {
+  const c = $(canvasId);
+  const ctx = c.getContext("2d");
+  const w = c.width, h = c.height;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = "#161c28";
+  ctx.fillRect(0, Math.floor(h / 2), w, 1);
+  if (!bars || !bars.length) return;
+  const step = w / bars.length;
+  ctx.fillStyle = color;
+  for (let i = 0; i < bars.length; i++) {
+    const amp = (bars[i] / 1000) * (h * 0.46);
+    const bh = Math.max(1, amp * 2);
+    ctx.fillRect(i * step, h / 2 - bh / 2, Math.max(1, step - 1), bh);
+  }
+}
+
+function renderHeader() {
+  const fw = appState.firmware;
+  const pill = $("fwPill");
+  if (fw.exists) {
+    pill.textContent = `flash: ${(fw.size / 1024).toFixed(1)} KB / ${(fw.max_size / 1024).toFixed(0)} KB (${fw.pct}%)`;
+  } else {
+    pill.textContent = "flash: ainda não compilado";
+  }
+}
+
+function renderBanks() {
+  const grid = $("banksGrid");
+  grid.innerHTML = "";
+  const effects = appState.effects;
+
+  draftBanks.forEach((bk, idx) => {
+    const card = document.createElement("div");
+    card.className = "bank-card";
+
+    const top = document.createElement("div");
+    top.className = "bank-top";
+
+    const title = document.createElement("div");
+    title.className = "bank-title";
+    const dot = document.createElement("span");
+    dot.className = "ring-dot";
+    const col = rgbCss(bk.rgb);
+    dot.style.background = col;
+    dot.style.boxShadow = `0 0 10px ${col}`;
+    title.appendChild(dot);
+    const titleTxt = document.createElement("span");
+    titleTxt.textContent = `Banco ${idx + 1}`;
+    title.appendChild(titleTxt);
+
+    const segBox = document.createElement("div");
+    segBox.className = "seg-box";
+    const segIn = document.createElement("input");
+    segIn.className = "seg-input";
+    segIn.maxLength = 4;
+    segIn.title = "Caractere no display de 7 segmentos";
+    segIn.value = bk.seg;
+    segIn.addEventListener("input", () => {
+      draftBanks[idx].seg = segIn.value;
+      markBanksDirty(true);
+    });
+
+    const colorIn = document.createElement("input");
+    colorIn.type = "color";
+    colorIn.className = "color-input";
+    colorIn.title = "Cor do anel RGB do footswitch A";
+    colorIn.value = rgbToHex(bk.rgb);
+    colorIn.addEventListener("input", () => {
+      const rgb = hexToRgb(colorIn.value, draftBanks[idx].rgb);
+      draftBanks[idx].rgb = rgb;
+      const nc = rgbCss(rgb);
+      dot.style.background = nc;
+      dot.style.boxShadow = `0 0 10px ${nc}`;
+      markBanksDirty(true);
+    });
+
+    segBox.appendChild(segIn);
+    segBox.appendChild(colorIn);
+    top.appendChild(title);
+    top.appendChild(segBox);
+    card.appendChild(top);
+
+    const row = document.createElement("div");
+    row.className = "bank-row";
+    const lbl = document.createElement("label");
+    lbl.textContent = "Efeito neste banco";
+    const sel = document.createElement("select");
+    const optEmpty = document.createElement("option");
+    optEmpty.value = "";
+    optEmpty.textContent = "(vazio — pass-through)";
+    sel.appendChild(optEmpty);
+    effects.forEach(e => {
+      const opt = document.createElement("option");
+      opt.value = e.name;
+      opt.textContent = `${e.name} [${e.origin === "python" ? "PY" : "C"}]`;
+      sel.appendChild(opt);
+    });
+    sel.value = bk.effect || "";
+    sel.addEventListener("change", () => {
+      draftBanks[idx].effect = sel.value || null;
+      markBanksDirty(true);
+    });
+    row.appendChild(lbl);
+    row.appendChild(sel);
+    card.appendChild(row);
+
+    const chips = document.createElement("div");
+    chips.className = "knob-chips";
+    const found = effects.find(e => e.name === bk.effect);
+    if (found && found.knobs.length) {
+      found.knobs.forEach(k => {
+        const ch = document.createElement("span");
+        ch.className = "knob-chip";
+        ch.textContent = k;
+        chips.appendChild(ch);
+      });
+    } else {
+      const ch = document.createElement("span");
+      ch.className = "hint";
+      ch.textContent = bk.effect ? "sem knobs declarados" : "passagem limpa";
+      chips.appendChild(ch);
+    }
+    card.appendChild(chips);
+
+    const foot = document.createElement("div");
+    foot.className = "bank-foot";
+    const mLbl = document.createElement("label");
+    mLbl.style.cssText = "display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer;";
+    const mChk = document.createElement("input");
+    mChk.type = "checkbox";
+    mChk.checked = !!bk.use_master;
+    mChk.addEventListener("change", () => {
+      draftBanks[idx].use_master = mChk.checked;
+      markBanksDirty(true);
+    });
+    mLbl.appendChild(mChk);
+    mLbl.appendChild(document.createTextNode("MASTER"));
+
+    const openBtn = document.createElement("button");
+    openBtn.className = "small";
+    openBtn.textContent = bk.effect ? "Abrir / Testar" : "Vazio";
+    openBtn.disabled = !bk.effect;
+    openBtn.addEventListener("click", () => selectEffect(bk.effect));
+
+    foot.appendChild(mLbl);
+    foot.appendChild(openBtn);
+    card.appendChild(foot);
+    grid.appendChild(card);
+  });
+
+  $("btnRemoveBank").disabled = draftBanks.length <= 1;
+  $("btnAddBank").disabled = draftBanks.length >= 16;
+
+  // Atualiza dropdown de banco no form "+ Novo Efeito"
+  const newBank = $("newBank");
+  const prev = newBank.value;
+  newBank.innerHTML = '<option value="">Nenhum (só criar)</option>';
+  draftBanks.forEach((_, idx) => {
+    const o = document.createElement("option");
+    o.value = String(idx + 1);
+    o.textContent = `Banco ${idx + 1}`;
+    newBank.appendChild(o);
+  });
+  if (prev) newBank.value = prev;
+}
+
+function markBanksDirty(dirty) {
+  $("banksDirty").style.display = dirty ? "inline-flex" : "none";
+}
+
+function renderEffectsBar() {
+  const bar = $("effectsBar");
+  bar.innerHTML = "";
+  appState.effects.forEach(e => {
+    const chip = document.createElement("div");
+    chip.className = "eff-chip" + (selectedEffect === e.name ? " active" : "");
+    chip.addEventListener("click", () => selectEffect(e.name));
+
+    const name = document.createElement("span");
+    name.textContent = e.name;
+    chip.appendChild(name);
+
+    const tag = document.createElement("span");
+    tag.className = "pill " + (e.origin === "python" ? "py" : "c");
+    tag.textContent = e.origin === "python" ? "PY" : "C";
+    chip.appendChild(tag);
+
+    const btag = document.createElement("span");
+    if (e.banks.length) {
+      btag.className = "pill bank";
+      btag.textContent = e.banks.map(b => {
+        const bk = appState.banks.find(x => x.index === b);
+        return `B${b}${bk ? "(" + bk.seg + ")" : ""}`;
+      }).join(",");
+    } else {
+      btag.className = "pill";
+      btag.textContent = "sem banco";
+    }
+    chip.appendChild(btag);
+    bar.appendChild(chip);
+  });
+}
+
+function renderTemplatesAndClips() {
+  const tpl = $("newTemplate");
+  if (!tpl.options.length) {
+    appState.templates.forEach(t => {
+      const o = document.createElement("option");
+      o.value = t.id;
+      o.textContent = `${t.id} — ${t.title}`;
+      tpl.appendChild(o);
+    });
+  }
+  const clipSel = $("clipSelect");
+  const curClip = clipSel.value;
+  clipSel.innerHTML = "";
+  appState.audio_clips.forEach(c => {
+    const o = document.createElement("option");
+    o.value = c.id;
+    o.textContent = c.label;
+    clipSel.appendChild(o);
+  });
+  if (curClip && appState.audio_clips.some(c => c.id === curClip)) {
+    clipSel.value = curClip;
+  }
+  updateInAudioPreview();
+}
+
+function updateInAudioPreview() {
+  const id = $("clipSelect").value || "arpejo_guitarra";
+  $("audioIn").src = `/api/audio/clip/${encodeURIComponent(id)}?t=${Date.now()}`;
+}
+
+function renderKnobsPanel(detail) {
+  const panel = $("knobsPanel");
+  panel.innerHTML = "";
+  knobValues = {};
+  const list = (detail.knobs && detail.knobs.length) ? detail.knobs.slice() : [];
+  if (detail.use_master && !list.includes("MASTER")) {
+    list.unshift("MASTER");
+  }
+  if (!list.length) {
+    panel.innerHTML = '<span class="hint">Nenhum knob declarado neste efeito.</span>';
+    return;
+  }
+  const defs = detail.default_knobs || {};
+  list.forEach(k => {
+    const initial = (defs[k] !== undefined) ? defs[k] : 512;
+    knobValues[k] = initial;
+    const wrap = document.createElement("div");
+    wrap.className = "knob-slider";
+    const lbl = document.createElement("label");
+    const nameEl = document.createElement("span");
+    nameEl.textContent = k;
+    const valEl = document.createElement("span");
+    valEl.textContent = String(initial);
+    lbl.appendChild(nameEl);
+    lbl.appendChild(valEl);
+    const rng = document.createElement("input");
+    rng.type = "range";
+    rng.min = "0";
+    rng.max = "1023";
+    rng.value = String(initial);
+    rng.addEventListener("input", () => {
+      const v = parseInt(rng.value, 10);
+      knobValues[k] = v;
+      valEl.textContent = String(v);
+    });
+    wrap.appendChild(lbl);
+    wrap.appendChild(rng);
+    panel.appendChild(wrap);
+  });
+}
+
+async function selectEffect(name) {
+  try {
+    const detail = await api(`/api/effect/${encodeURIComponent(name)}`);
+    selectedEffect = name;
+    selectedEffectDetail = detail;
+    $("codeEditor").value = detail.code;
+    $("codeEditor").readOnly = !detail.editable;
+    $("btnSaveCode").disabled = !detail.editable;
+    $("btnDeleteEff").disabled = !detail.editable;
+    $("btnTestAudio").disabled = !detail.editable;
+    $("cOnlyBanner").className = "banner warn" + (detail.editable ? "" : " show");
+    const where = detail.banks.length ? detail.banks.map(b => `Banco ${b}`).join(", ") : "fora dos bancos";
+    $("editorLabel").textContent = `${detail.origin === "python" ? "slots_py/" + name + ".py" : "firmware/slots/" + name + ".c (somente leitura)"} · ${where}`;
+    setBanner("editorBanner", "", "");
+    setBanner("testBanner", "", "");
+    renderEffectsBar();
+    renderKnobsPanel(detail);
+  } catch (err) {
+    toast(err.message, true);
+  }
+}
+
+async function refreshState(keepDraftBanks) {
+  appState = await api("/api/state");
+  if (!keepDraftBanks) {
+    draftBanks = appState.banks.map(b => ({
+      seg: b.seg,
+      rgb: b.rgb.slice(),
+      effect: b.effect,
+      use_master: b.use_master,
+    }));
+    markBanksDirty(false);
+  }
+  renderHeader();
+  renderBanks();
+  renderEffectsBar();
+  renderTemplatesAndClips();
+}
+
+// ------------------------------------------------------------------ eventos UI
+
+$("btnAddBank").addEventListener("click", () => {
+  if (draftBanks.length >= 16) return;
+  const n = draftBanks.length + 1;
+  const palette = [[16,36,64],[8,56,18],[6,20,64],[56,28,0],[48,8,48],[64,48,8],[8,48,48],[56,12,12]];
+  draftBanks.push({
+    seg: n <= 9 ? String(n) : "ABCDEF"[(n - 10) % 6],
+    rgb: palette[(n - 1) % palette.length].slice(),
+    effect: null,
+    use_master: true,
+  });
+  markBanksDirty(true);
+  renderBanks();
+});
+
+$("btnRemoveBank").addEventListener("click", () => {
+  if (draftBanks.length <= 1) return;
+  draftBanks.pop();
+  markBanksDirty(true);
+  renderBanks();
+});
+
+$("btnSaveBanks").addEventListener("click", async () => {
+  try {
+    const res = await api("/api/banks", {
+      method: "POST",
+      body: JSON.stringify({ num_banks: draftBanks.length, banks: draftBanks }),
+    });
+    if (!res.ok) throw new Error(res.error || "Erro ao salvar bancos");
+    appState = res.state;
+    draftBanks = appState.banks.map(b => ({ seg: b.seg, rgb: b.rgb.slice(), effect: b.effect, use_master: b.use_master }));
+    markBanksDirty(false);
+    renderHeader();
+    renderBanks();
+    renderEffectsBar();
+    toast("Bancos salvos e fx_slots.c atualizado!");
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+$("btnToggleNew").addEventListener("click", () => {
+  $("newForm").classList.toggle("open");
+  $("newName").focus();
+});
+$("btnCancelNew").addEventListener("click", () => $("newForm").classList.remove("open"));
+
+$("btnCreateEff").addEventListener("click", async () => {
+  const name = $("newName").value.trim().toLowerCase();
+  const template = $("newTemplate").value;
+  const bankVal = $("newBank").value;
+  try {
+    const res = await api("/api/effect/new", {
+      method: "POST",
+      body: JSON.stringify({ name, template, bank: bankVal ? parseInt(bankVal, 10) : null }),
+    });
+    if (!res.ok) throw new Error(res.error || "Erro ao criar efeito");
+    $("newName").value = "";
+    $("newForm").classList.remove("open");
+    await refreshState(false);
+    await selectEffect(res.name);
+    toast(`Efeito '${res.name}' criado e transpilado!`);
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+async function saveCurrentCode() {
+  if (!selectedEffect || !selectedEffectDetail || !selectedEffectDetail.editable) return;
+  try {
+    const res = await api(`/api/effect/${encodeURIComponent(selectedEffect)}/save`, {
+      method: "POST",
+      body: JSON.stringify({ code: $("codeEditor").value }),
+    });
+    if (!res.ok) {
+      setBanner("editorBanner", "err", "Salvo em .py, mas houve erro ao transpilar para C:\n" + res.error);
+      toast("Erro de transpilação (arquivo .py mantido)", true);
+      return;
+    }
+    const wtxt = (res.warnings && res.warnings.length) ? "\nAvisos:\n" + res.warnings.join("\n") : "";
+    setBanner("editorBanner", res.warnings && res.warnings.length ? "warn" : "ok",
+      `OK! Salvo e transpilado para C · RAM_A=${res.ram_a_bytes} B · RAM_B=${res.ram_b_bytes} B${wtxt}`);
+    await refreshState(true);
+    if (res.state) {
+      const updated = res.state.effects.find(e => e.name === selectedEffect);
+      if (updated) {
+        // Mantém valores atuais dos sliders que continuam existindo
+        const prev = Object.assign({}, knobValues);
+        renderKnobsPanel(Object.assign({}, updated, { default_knobs: Object.assign({}, updated.default_knobs, prev) }));
+      }
+    }
+    toast("Salvo e transpilado!");
+  } catch (err) {
+    setBanner("editorBanner", "err", err.message);
+    toast(err.message, true);
+  }
+}
+
+$("btnSaveCode").addEventListener("click", saveCurrentCode);
+
+$("btnDeleteEff").addEventListener("click", async () => {
+  if (!selectedEffect || !selectedEffectDetail || !selectedEffectDetail.editable) return;
+  if (!confirm(`Excluir o slot Python '${selectedEffect}' e removê-lo de qualquer banco?`)) return;
+  try {
+    const res = await api(`/api/effect/${encodeURIComponent(selectedEffect)}`, { method: "DELETE" });
+    if (!res.ok) throw new Error(res.error || "Erro ao excluir");
+    toast(`Efeito '${selectedEffect}' excluído.`);
+    selectedEffect = null;
+    selectedEffectDetail = null;
+    $("codeEditor").value = "";
+    await refreshState(false);
+    const firstPy = appState.effects.find(e => e.origin === "python");
+    if (firstPy) await selectEffect(firstPy.name);
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+// Suporte a Tab (4 espaços) e Ctrl+S no editor
+$("codeEditor").addEventListener("keydown", e => {
+  if (e.key === "Tab" && !e.target.readOnly) {
+    e.preventDefault();
+    const s = e.target.selectionStart, en = e.target.selectionEnd;
+    e.target.value = e.target.value.slice(0, s) + "    " + e.target.value.slice(en);
+    e.target.selectionStart = e.target.selectionEnd = s + 4;
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+    e.preventDefault();
+    saveCurrentCode();
+  }
+});
+
+$("clipSelect").addEventListener("change", updateInAudioPreview);
+
+$("btnUploadWav").addEventListener("click", () => $("wavUpload").click());
+$("wavUpload").addEventListener("change", e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const res = await api("/api/audio/upload", {
+        method: "POST",
+        body: JSON.stringify({ data_b64: reader.result }),
+      });
+      if (!res.ok) throw new Error(res.error || "Falha ao enviar WAV");
+      await refreshState(true);
+      $("clipSelect").value = "personalizado";
+      updateInAudioPreview();
+      toast(`WAV carregado (${res.duration_s} s)!`);
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      e.target.value = "";
+    }
+  };
+  reader.readAsDataURL(file);
+});
+
+$("btnTestAudio").addEventListener("click", async () => {
+  if (!selectedEffectDetail || !selectedEffectDetail.editable) return;
+  const btn = $("btnTestAudio");
+  btn.disabled = true;
+  btn.textContent = "Processando áudio...";
+  setBanner("testBanner", "", "");
+  const events = [];
+  if ($("evTapB").checked) events.push("tap:B@1.5");
+  if ($("evTapC").checked) events.push("tap:C@1.5");
+  if ($("evTapD").checked) events.push("tap:D@1.5");
+  try {
+    const res = await api("/api/test", {
+      method: "POST",
+      body: JSON.stringify({
+        name: selectedEffect,
+        code: $("codeEditor").value,
+        clip: $("clipSelect").value,
+        knobs: knobValues,
+        events,
+        tail_s: 1.0,
+      }),
+    });
+    if (!res.ok) {
+      setBanner("testBanner", "err", res.error || "Erro na simulação");
+      toast("Erro ao simular áudio", true);
+      return;
+    }
+    drawWave("waveIn", res.wave_in, "#5aa6ff");
+    drawWave("waveOut", res.wave_out, "#35d07f");
+    $("inPeakLabel").textContent = `${res.peak_in_dbfs} dBFS`;
+    $("outPeakLabel").textContent = `${res.peak_out_dbfs} dBFS`;
+    $("mIn").textContent = `${res.peak_in_dbfs} dB`;
+    $("mOut").textContent = `${res.peak_out_dbfs} dB`;
+    $("mClips").textContent = String(res.clips);
+    $("mClips").style.color = res.clips > 0 ? "var(--danger)" : "var(--accent-2)";
+    $("mTime").textContent = `${res.elapsed_ms} ms`;
+    $("audioIn").src = res.in_url;
+    $("audioOut").src = res.out_url;
+    $("audioOut").load();
+    setBanner("testBanner", "ok", `Áudio processado (${res.seconds} s em ${res.elapsed_ms} ms, DC=${res.dc_l}). Clique em play abaixo!`);
+  } catch (err) {
+    setBanner("testBanner", "err", err.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = "&#9654; Testar Código no Áudio Fixo";
+  }
+});
+
+$("btnBuild").addEventListener("click", async () => {
+  const btn = $("btnBuild");
+  btn.disabled = true;
+  btn.textContent = "Compilando...";
+  logConsole("Iniciando transpilação, lint, build e fsim2...");
+  try {
+    const res = await api("/api/build", { method: "POST", body: JSON.stringify({ run_fsim: true }) });
+    let txt = res.log || "";
+    if (res.fsim_log) txt += "\n\n=== fsim2 ===\n" + res.fsim_log;
+    logConsole(txt);
+    await refreshState(true);
+    if (res.ok) toast("Build + fsim2 OK!");
+    else toast("Build falhou — veja o console abaixo", true);
+  } catch (err) {
+    logConsole("ERRO: " + err.message);
+    toast(err.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Compilar + fsim2";
+  }
+});
+
+async function runFlashBat(mode) {
+  try {
+    const res = await api("/api/flash", { method: "POST", body: JSON.stringify({ mode }) });
+    toast(res.message);
+    logConsole(res.message, true);
+  } catch (err) {
+    toast(err.message, true);
+  }
+}
+
+$("btnInstall").addEventListener("click", () => runFlashBat("install"));
+$("btnBackup").addEventListener("click", () => runFlashBat("backup"));
+
+$("btnReport").addEventListener("click", async () => {
+  try {
+    const res = await api("/api/report");
+    if (!res.ok) {
+      logConsole("Relatório: " + (res.error || "indisponível"));
+      toast(res.error || "Sem relatório", true);
+      return;
+    }
+    let txt = `=== ${res.file} ===\n` + res.lines.join("\n");
+    if (res.warns && res.warns.length) txt += "\n\nAVISOS:\n" + res.warns.join("\n");
+    logConsole(txt);
+    toast("Relatório carregado no console.");
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+$("btnClearLog").addEventListener("click", () => { $("consoleLog").textContent = ""; });
+
+$("btnShutdown").addEventListener("click", async () => {
+  if (!confirm("Encerrar o servidor local do Tank-G FX Studio?")) return;
+  try {
+    await api("/api/shutdown", { method: "POST", body: "{}" });
+    toast("Servidor encerrado. Pode fechar esta aba.");
+    logConsole("Servidor local encerrado.");
+    $("btnShutdown").disabled = true;
+    $("btnShutdown").textContent = "Encerrado";
+  } catch (err) {
+    toast("Servidor já encerrado.");
+  }
+});
+
+// ------------------------------------------------------------------ abas e tutorial
+
+let docsSections = [];
+let activeDocId = null;
+
+function escHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function slugify(s) {
+  return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "secao";
+}
+
+function renderInline(text) {
+  const tokens = [];
+  let s = text.replace(/`([^`]+)`/g, (_, code) => {
+    const idx = tokens.length;
+    tokens.push("<code>" + escHtml(code) + "</code>");
+    return "\u0000" + idx + "\u0000";
+  });
+  s = escHtml(s);
+  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => tokens[Number(i)]);
+}
+
+function renderMarkdown(md) {
+  const lines = md.replace(/\r\n/g, "\n").split("\n");
+  const html = [];
+  const toc = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+
+    // Bloco de código
+    if (line.trim().startsWith("```")) {
+      const codeLines = [];
+      i++;
+      while (i < lines.length && !lines[i].trim().startsWith("```")) {
+        codeLines.push(lines[i]);
+        i++;
+      }
+      i++;
+      html.push('<div class="tut-code-wrap"><button class="tut-copy-btn" type="button">Copiar</button><pre><code>'
+        + escHtml(codeLines.join("\n")) + "</code></pre></div>");
+      continue;
+    }
+
+    if (!line.trim()) { i++; continue; }
+
+    // Linha horizontal
+    if (/^---+$/.test(line.trim())) {
+      html.push("<hr>");
+      i++;
+      continue;
+    }
+
+    // Cabeçalho
+    const hm = /^(#{1,4})\s+(.+)$/.exec(line);
+    if (hm) {
+      const lvl = hm[1].length;
+      const rawTitle = hm[2].trim();
+      const id = slugify(rawTitle);
+      if (lvl === 2 || lvl === 3) toc.push({ lvl, id, title: rawTitle.replace(/`/g, "") });
+      html.push(`<h${lvl} id="${id}">${renderInline(rawTitle)}</h${lvl}>`);
+      i++;
+      continue;
+    }
+
+    // Blockquote
+    if (line.trim().startsWith(">")) {
+      const q = [];
+      while (i < lines.length && lines[i].trim().startsWith(">")) {
+        q.push(lines[i].trim().replace(/^>\s?/, ""));
+        i++;
+      }
+      html.push("<blockquote><p>" + q.map(renderInline).join("<br>") + "</p></blockquote>");
+      continue;
+    }
+
+    // Tabela
+    if (line.trim().startsWith("|") && i + 1 < lines.length && /^\|[\s:|\-]+\|$/.test(lines[i + 1].trim())) {
+      const splitRow = r => r.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim());
+      const head = splitRow(line);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && lines[i].trim().startsWith("|")) {
+        rows.push(splitRow(lines[i]));
+        i++;
+      }
+      let t = "<table><thead><tr>" + head.map(c => "<th>" + renderInline(c) + "</th>").join("") + "</tr></thead><tbody>";
+      rows.forEach(r => {
+        t += "<tr>" + r.map(c => "<td>" + renderInline(c) + "</td>").join("") + "</tr>";
+      });
+      t += "</tbody></table>";
+      html.push(t);
+      continue;
+    }
+
+    // Lista não ordenada
+    if (/^[-*]\s+/.test(line.trim())) {
+      html.push("<ul>");
+      while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
+        html.push("<li>" + renderInline(lines[i].trim().replace(/^[-*]\s+/, "")) + "</li>");
+        i++;
+      }
+      html.push("</ul>");
+      continue;
+    }
+
+    // Lista ordenada
+    if (/^\d+\.\s+/.test(line.trim())) {
+      html.push("<ol>");
+      while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+        html.push("<li>" + renderInline(lines[i].trim().replace(/^\d+\.\s+/, "")) + "</li>");
+        i++;
+      }
+      html.push("</ol>");
+      continue;
+    }
+
+    // Parágrafo
+    const p = [];
+    while (i < lines.length && lines[i].trim()
+      && !lines[i].trim().startsWith("```")
+      && !lines[i].trim().startsWith("#")
+      && !lines[i].trim().startsWith(">")
+      && !lines[i].trim().startsWith("|")
+      && !/^---+$/.test(lines[i].trim())
+      && !/^[-*]\s+/.test(lines[i].trim())
+      && !/^\d+\.\s+/.test(lines[i].trim())) {
+      p.push(lines[i].trim());
+      i++;
+    }
+    html.push("<p>" + renderInline(p.join(" ")) + "</p>");
+  }
+
+  return { html: html.join("\n"), toc };
+}
+
+async function loadDocs() {
+  if (docsSections.length) return;
+  try {
+    const res = await api("/api/docs");
+    if (!res.ok || !res.sections || !res.sections.length) {
+      throw new Error(res.error || "Falha ao carregar documentação");
+    }
+    docsSections = res.sections;
+    renderDocSubtabs();
+    showDocSection(docsSections[0].id);
+  } catch (err) {
+    $("tutBody").innerHTML = `<div class="banner show err">${escHtml(err.message)}</div>`;
+  }
+}
+
+function renderDocSubtabs() {
+  const bar = $("docSubtabs");
+  bar.innerHTML = "";
+  docsSections.forEach(sec => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "doc-subtab" + (activeDocId === sec.id ? " active" : "");
+    btn.textContent = sec.title;
+    btn.addEventListener("click", () => showDocSection(sec.id));
+    bar.appendChild(btn);
+  });
+  const cur = docsSections.find(s => s.id === activeDocId);
+  if (cur) {
+    const pill = document.createElement("span");
+    pill.className = "pill doc-path";
+    pill.textContent = cur.path;
+    bar.appendChild(pill);
+  }
+}
+
+function showDocSection(id) {
+  const sec = docsSections.find(s => s.id === id);
+  if (!sec) return;
+  activeDocId = sec.id;
+  renderDocSubtabs();
+  const rendered = renderMarkdown(sec.markdown);
+  $("tutBody").innerHTML = rendered.html;
+  const tocEl = $("tutToc");
+  tocEl.innerHTML = "";
+  rendered.toc.forEach(item => {
+    const a = document.createElement("a");
+    a.href = "#" + item.id;
+    a.textContent = item.title;
+    if (item.lvl === 3) a.className = "lvl3";
+    tocEl.appendChild(a);
+  });
+  $("tutBody").querySelectorAll(".tut-copy-btn").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const code = btn.parentElement.querySelector("code").textContent;
+      try {
+        await navigator.clipboard.writeText(code);
+        btn.textContent = "Copiado!";
+        setTimeout(() => { btn.textContent = "Copiar"; }, 1400);
+      } catch (_) {
+        toast("Não consegui copiar automaticamente.", true);
+      }
+    });
+  });
+  window.scrollTo({ top: 0, behavior: "instant" });
+}
+
+function showTab(which) {
+  const isDocs = which === "docs";
+  $("viewStudio").style.display = isDocs ? "none" : "flex";
+  $("viewDocs").style.display = isDocs ? "flex" : "none";
+  $("tabStudio").className = "nav-tab" + (isDocs ? "" : " active");
+  $("tabDocs").className = "nav-tab" + (isDocs ? " active" : "");
+  if (isDocs) loadDocs();
+}
+
+$("tabStudio").addEventListener("click", () => showTab("studio"));
+$("tabDocs").addEventListener("click", () => showTab("docs"));
+
+// Boot
+(async () => {
+  try {
+    await refreshState(false);
+    const firstPy = appState.effects.find(e => e.origin === "python") || appState.effects[0];
+    if (firstPy) await selectEffect(firstPy.name);
+  } catch (err) {
+    toast("Falha ao carregar estado: " + err.message, true);
+  }
+})();
+</script>
+</body>
+</html>

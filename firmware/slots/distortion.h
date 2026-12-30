@@ -1,0 +1,18 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * AUTO-GENERATED from slots_py/slots_py/distortion.py by tgfx.py
+ * Do not edit manually; edit the .py file and run `python tgfx.py build`.
+ */
+#ifndef DISTORTION_H
+#define DISTORTION_H
+
+#include "../fx_api.h"
+
+#define DISTORTION_KNOBS ( KNOB_BIT(KNOB_VOLUME) )
+
+void distortion_init(struct fx_ctx *ctx);
+void distortion_control(struct fx_ctx *ctx);
+void distortion_process(struct fx_ctx *ctx, s32 *left_buf, s32 *right_buf, u32 num_frames);
+void distortion_on_tap(struct fx_ctx *ctx, u32 button);
+void distortion_on_hold(struct fx_ctx *ctx, u32 button);
+
+#endif

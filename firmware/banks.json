@@ -1,0 +1,44 @@
+{
+  "banks": [
+    {
+      "seg": "P",
+      "rgb": [
+        16,
+        36,
+        64
+      ],
+      "effect": "posthaze",
+      "use_master": true
+    },
+    {
+      "seg": "H",
+      "rgb": [
+        8,
+        56,
+        18
+      ],
+      "effect": "harmonist",
+      "use_master": true
+    },
+    {
+      "seg": "C",
+      "rgb": [
+        6,
+        20,
+        64
+      ],
+      "effect": null,
+      "use_master": true
+    },
+    {
+      "seg": "d",
+      "rgb": [
+        56,
+        28,
+        0
+      ],
+      "effect": null,
+      "use_master": true
+    }
+  ]
+}
