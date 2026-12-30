@@ -150,13 +150,90 @@ y = clamp_s(x, 24576)    # corte seco (hard clip) em -2,5 dBFS
 
 ## 5. Suavização, knobs e memória
 
-### `knob_q12(ctx, k)`
+### `knob_q12(ctx, k[, lo, hi])` e `knob_q15(ctx, k[, lo, hi])`
 - **Onde usar:** `PY + C (transpila)`
-- **Equivalente C:** `fx_knob_q12(const struct fx_ctx *ctx, u32 k)` em `fx_api.h`
-- **O que faz:** Converte o knob `k` (`0..1023`) para **Q12 (`0..4095`)** sem usar divisão: `(v << 2) + (v >> 8)`.
+- **Equivalente C:** `fx_knob_q12(const struct fx_ctx *ctx, u32 k)` e `fx_knob_map(...)` em `fx_api.h`
+- **O que fazem:**
+  - `knob_q12(ctx, k)` converte o knob `k` (`0..1023`) para **Q12 (`0..4095`)** sem divisão: `(v << 2) + (v >> 8)`.
+  - `knob_q15(ctx, k)` converte o knob `k` (`0..1023`) para **Q15 (`0..32767`)**.
+  - Com 4 argumentos (`lo, hi`, podendo ser `int` ou `float` constantes), mapeia o knob diretamente para `[q12(lo) .. q12(hi)]` ou `[q15(lo) .. q15(hi)]` — dobrado para inteiros na transpilação para C.
 ```python
-mix_q12 = knob_q12(ctx, KNOB_DLY_MIX)          # 0 .. 4095
-gain_2x = knob_q12(ctx, KNOB_VOLUME) << 1      # 0 .. 8190 (~2,0x)
+mix_q12 = knob_q12(ctx, KNOB_DLY_MIX)           # 0 .. 4095
+drive = knob_q12(ctx, KNOB_GAIN, 1.0, 5.0)      # Q12: 4096 .. 20480
+coeff = knob_q15(ctx, KNOB_TREBLE, 0.05, 0.9)   # Q15: 1638 .. 29491
+```
+
+### `knob_range(ctx, k, lo, hi)` / `fx_knob_map(ctx, k, lo, hi)`
+- **Onde usar:** `PY + C (transpila)`
+- **Equivalente C:** `fx_knob_map(const struct fx_ctx *ctx, u32 k, s32 lo, s32 hi)` em `fx_api.h`
+- **O que faz:** Mapeia o knob (`0..1023`) linearmente para a faixa inteira **`[lo .. hi]`** com pontas exatas (`0 -> lo`, `1023 -> hi`), usando apenas multiplicação inteira `1023 * 1049601 = 2^30 - 1` e shift `>> 30` (sem `float` e sem divisão). Aceita também faixas negativas ou invertidas (`hi < lo`).
+```python
+modo = knob_range(ctx, KNOB_TYPE, 0, 8)         # 0 .. 8
+freq_hz = knob_range(ctx, KNOB_MIDDLE, 400, 1200)
+```
+
+### `knob_snap(ctx, k, lo, hi)` / `fx_knob_snap(ctx, k, lo, hi, &mem)`
+- **Onde usar:** `PY + C (transpila)` + **Tank-G FX Studio**
+- **Equivalente C:** `fx_knob_snap(const struct fx_ctx *ctx, u32 k, s32 lo, s32 hi, u8 *mem)` em `fx_api.h`
+- **O que faz:** Converte o knob (`0..1023`) em um passo inteiro **`[lo .. hi]`** com **histerese automática de `±10` passos ADC** para evitar oscilação quando o potenciômetro fica parado na borda entre duas opções (ideal para seletores de `TYPE`, modo, escala, oitava, etc.).
+  - Na transpilação para C, o campo `u8 _snap_<knob>` é criado automaticamente em `state` (iniciado em `0` = não inicializado; o primeiro giro/leitura já assume o passo exato sem travar).
+  - Na interface web, o slider trava apenas em números inteiros (`step=1`) e posiciona o ADC no **centro** do degrau.
+  - Limite: até `254` passos (`hi - lo + 1 <= 254`).
+```python
+def control(ctx):
+    modo = knob_snap(ctx, KNOB_TYPE, 0, 3)   # 0, 1, 2 ou 3 com histerese +-10 ADC
+```
+
+### `KNOB_LABELS`, `KNOB_RANGES`, `KNOB_CHOICES` e `knob_val(ctx, k)`
+- **Onde usar:** `PY + C (transpila)` + **Tank-G FX Studio**
+- **O que fazem:** Permitem dar nomes funcionais aos knobs na interface web (mantendo o badge com o knob físico da pedaleira), declarar a faixa/snap de cada knob uma única vez no topo do arquivo Python e exibir opções nomeadas (dropdown) para seletores discretos:
+  - `KNOB_LABELS = {"GAIN": "Drive", "TYPE": "Modo"}` *(ou use `KNOBS = {"GAIN": "Drive"}` diretamente)*
+  - `KNOB_RANGES = {"TYPE": (0, 3, "snap"), "GAIN": (1.0, 5.0, "q12")}`
+    - `(min, max)` com inteiros: escala `"int"` (retorna `min .. max` diretamente).
+    - `(min, max, "snap")`: igual a `"int"`, porém com **histerese automática (`±10` ADC)** no firmware/simulador e slider travado em inteiros (`SNAP`) na interface web.
+    - `(min, max, "q12" | "q15" | "q8" | "q4")`: converte os limites para ponto fixo na transpilação e exibe/permite digitar valores decimais humanos na interface web.
+    - Com `KNOB_RANGES` definido para um knob, `DEFAULT_KNOBS` pode ser escrito **na própria escala do range** (ex.: `DEFAULT_KNOBS = {"GAIN": 2.5, "TYPE": 1}`).
+  - `KNOB_CHOICES = {"TYPE": ["Limpo", "Overdrive", "Distortion", "Fuzz"]}` *(apenas metadado visual na UI; ignorado pelo transpilador C)*: cria um **dropdown** sincronizado com o slider snap na interface web (mesmo esquema usado no **Harmonist** para tonalidades, escalas e intervalos).
+  - `knob_val(ctx, KNOB_X)`: lê o knob já convertido pelo range declarado em `KNOB_RANGES` (`fx_knob_map` para contínuos, `fx_knob_snap` para `"snap"`), ou o valor bruto `0..1023` se não houver range declarado.
+
+```python
+from tankgfx.fixed import *
+
+KNOBS = ["TYPE", "GAIN", "VOLUME"]
+KNOB_LABELS = {
+    "TYPE": "Modo",
+    "GAIN": "Drive",
+    "VOLUME": "Saída",
+}
+KNOB_RANGES = {
+    "TYPE": (0, 3, "snap"),          # inteiro 0..3 com histerese +-10 ADC
+    "GAIN": (1.0, 5.0, "q12"),       # decimal na UI -> 4096..20480 no firmware
+    "VOLUME": (0.0, 1.5, "q12"),     # decimal na UI -> 0..6144 no firmware
+}
+KNOB_CHOICES = {
+    "TYPE": ["Limpo", "Suave", "Duro", "Oitava"],  # dropdown na UI
+}
+DEFAULT_KNOBS = {"TYPE": 1, "GAIN": 2.5, "VOLUME": 1.0}
+
+def control(ctx):
+    st = ctx.state
+    st.modo = knob_val(ctx, KNOB_TYPE)     # chama fx_knob_snap(..., &st->_snap_type)
+    st.drive = knob_val(ctx, KNOB_GAIN)    # chama fx_knob_map(..., 4096, 20480)
+    st.vol = knob_val(ctx, KNOB_VOLUME)    # chama fx_knob_map(..., 0, 6144)
+
+def process(ctx, L, R, n):
+    st = ctx.state
+    for i in range(n):
+        x = mq12(L[i], st.drive)
+        if st.modo == 1:
+            x = soft_clip(x)
+        elif st.modo == 2:
+            x = clamp_s(x, 12000)
+        elif st.modo == 3:
+            x = abs(x)
+        y = clamp_s(mq12(x, st.vol), 32767)
+        L[i] = y
+        R[i] = y
 ```
 
 ### `glide8(cur_x256, target, shift)`

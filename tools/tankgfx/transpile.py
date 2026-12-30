@@ -53,7 +53,7 @@ TYPE_MAP = {
     "int": "s32",
 }
 
-META_GLOBALS = {"USE_MASTER", "KNOBS", "DEFAULT_KNOBS", "STATE", "STATE_TYPES", "RAM_A", "RAM_B"}
+META_GLOBALS = {"USE_MASTER", "KNOBS", "KNOB_LABELS", "KNOB_RANGES", "DEFAULT_KNOBS", "STATE", "STATE_TYPES", "RAM_A", "RAM_B"}
 
 
 class TranspileError(project.TgfxError):
@@ -284,6 +284,8 @@ class _SlotTranspiler(object):
             raise TranspileError("%s:%d: erro de sintaxe Python: %s" % (self.path, exc.lineno or 0, exc.msg))
 
         self.knobs = []
+        self.knob_labels = {}     # "KNOB_GAIN" -> "Drive"
+        self.knob_ranges = {}     # índice 0..15 -> dict de parse_knob_range_spec
         self.consts = {}          # name -> int value
         self.const_exprs = []     # (name, c_expr)
         self.tables = []          # (name, c_type, [ints])
@@ -316,6 +318,67 @@ class _SlotTranspiler(object):
         line = getattr(node, "lineno", 0)
         raise TranspileError("%s:%d: %s" % (self.path, line, msg))
 
+    def _parse_knob_range_node(self, knob_enum, v_node):
+        if not isinstance(v_node, (ast.Tuple, ast.List)) or len(v_node.elts) not in (2, 3):
+            self.err(v_node, "range do knob '%s' inválido: use (min, max) ou (min, max, 'q12'|'q15'|'q8'|'q4'|'int'|'snap')" % knob_enum[5:])
+        elts = v_node.elts
+        # Caso especial: (q12(min), q12(max)) com mesma escala
+        if (len(elts) == 2 and all(isinstance(e, ast.Call) and isinstance(e.func, ast.Name)
+                                   and e.func.id in Q_SCALE_FUNCS and not e.keywords and len(e.args) == 1
+                                   for e in elts)
+                and elts[0].func.id == elts[1].func.id):
+            scale_name = elts[0].func.id
+            try:
+                u0 = _const_eval_num(elts[0].args[0], self.consts, self.path)
+                u1 = _const_eval_num(elts[1].args[0], self.consts, self.path)
+            except _NotConst:
+                self.err(v_node, "limites de KNOB_RANGES['%s'] devem ser constantes" % knob_enum[5:])
+            spec = (u0, u1, scale_name)
+        else:
+            try:
+                u0 = _const_eval_num(elts[0], self.consts, self.path)
+                u1 = _const_eval_num(elts[1], self.consts, self.path)
+            except _NotConst:
+                self.err(v_node, "limites de KNOB_RANGES['%s'] devem ser constantes" % knob_enum[5:])
+            if len(elts) == 3:
+                if not (isinstance(elts[2], ast.Constant) and isinstance(elts[2].value, str)):
+                    self.err(elts[2], "escala do knob '%s' deve ser string ('int', 'snap', 'q12', 'q15', 'q8' ou 'q4')" % knob_enum[5:])
+                spec = (u0, u1, elts[2].value)
+            else:
+                spec = (u0, u1)
+        try:
+            entry = fixed.parse_knob_range_spec(knob_enum[5:], spec)
+        except ValueError as exc:
+            self.err(v_node, str(exc))
+        if entry["fw_lo"] is not None and not (-0x80000000 <= entry["fw_lo"] <= 0x7FFFFFFF):
+            self.err(v_node, "limite mínimo de KNOB_RANGES['%s'] fora de s32: %s" % (knob_enum[5:], entry["fw_lo"]))
+        if entry["fw_hi"] is not None and not (-0x80000000 <= entry["fw_hi"] <= 0x7FFFFFFF):
+            self.err(v_node, "limite máximo de KNOB_RANGES['%s'] fora de s32: %s" % (knob_enum[5:], entry["fw_hi"]))
+        return entry
+
+    def _resolve_const_knob(self, node):
+        if isinstance(node, ast.Name):
+            if node.id.startswith("KNOB_") and node.id != "KNOB_NC":
+                try:
+                    enum_name = project.knob_enum_name(node.id)
+                    return fixed.knob_index(enum_name), enum_name
+                except (project.TgfxError, ValueError):
+                    pass
+            if node.id in self.consts and 0 <= self.consts[node.id] <= 14:
+                idx = int(self.consts[node.id])
+                return idx, "KNOB_" + fixed.KNOB_NAMES[idx]
+        elif isinstance(node, ast.Constant):
+            if isinstance(node.value, int) and not isinstance(node.value, bool) and 0 <= node.value <= 14:
+                idx = int(node.value)
+                return idx, "KNOB_" + fixed.KNOB_NAMES[idx]
+            if isinstance(node.value, str):
+                try:
+                    enum_name = project.knob_enum_name(node.value)
+                    return fixed.knob_index(enum_name), enum_name
+                except (project.TgfxError, ValueError):
+                    pass
+        self.err(node, "knob_val() exige um knob constante (ex.: KNOB_GAIN)")
+
     def collect_module(self):
         state_types_hint = {}
         for stmt in self.tree.body:
@@ -333,13 +396,41 @@ class _SlotTranspiler(object):
                 key = stmt.targets[0].id
                 val = stmt.value
                 if key == "KNOBS":
-                    if not isinstance(val, (ast.List, ast.Tuple)):
-                        self.err(stmt, "KNOBS deve ser uma lista de strings")
-                    for elt in val.elts:
-                        if not (isinstance(elt, ast.Constant) and isinstance(elt.value, str)):
-                            self.err(elt, "cada item de KNOBS deve ser string")
-                        self.knobs.append(project.knob_enum_name(elt.value))
-                elif key == "USE_MASTER" or key == "DEFAULT_KNOBS":
+                    if isinstance(val, (ast.List, ast.Tuple)):
+                        for elt in val.elts:
+                            if not (isinstance(elt, ast.Constant) and isinstance(elt.value, str)):
+                                self.err(elt, "cada item de KNOBS deve ser string")
+                            self.knobs.append(project.knob_enum_name(elt.value))
+                    elif isinstance(val, ast.Dict):
+                        for k_node, v_node in zip(val.keys, val.values):
+                            if not (isinstance(k_node, ast.Constant) and isinstance(k_node.value, str)):
+                                self.err(k_node, "chave de KNOBS deve ser string")
+                            if not (isinstance(v_node, ast.Constant) and isinstance(v_node.value, str)):
+                                self.err(v_node, "label em KNOBS deve ser string")
+                            enum_name = project.knob_enum_name(k_node.value)
+                            self.knobs.append(enum_name)
+                            self.knob_labels[enum_name] = v_node.value.strip()
+                    else:
+                        self.err(stmt, "KNOBS deve ser uma lista de strings ou dict {knob: label}")
+                elif key == "KNOB_LABELS":
+                    if not isinstance(val, ast.Dict):
+                        self.err(stmt, "KNOB_LABELS deve ser um dicionário {knob: label}")
+                    for k_node, v_node in zip(val.keys, val.values):
+                        if not (isinstance(k_node, ast.Constant) and isinstance(k_node.value, str)):
+                            self.err(k_node, "chave de KNOB_LABELS deve ser string")
+                        if not (isinstance(v_node, ast.Constant) and isinstance(v_node.value, str)):
+                            self.err(v_node, "label em KNOB_LABELS deve ser string")
+                        enum_name = project.knob_enum_name(k_node.value)
+                        self.knob_labels[enum_name] = v_node.value.strip()
+                elif key == "KNOB_RANGES":
+                    if not isinstance(val, ast.Dict):
+                        self.err(stmt, "KNOB_RANGES deve ser um dicionário {knob: (min, max[, scale])}")
+                    for k_node, v_node in zip(val.keys, val.values):
+                        if not (isinstance(k_node, ast.Constant) and isinstance(k_node.value, str)):
+                            self.err(k_node, "chave de KNOB_RANGES deve ser string")
+                        enum_name = project.knob_enum_name(k_node.value)
+                        self.knob_ranges[fixed.knob_index(enum_name)] = self._parse_knob_range_node(enum_name, v_node)
+                elif key == "USE_MASTER" or key == "DEFAULT_KNOBS" or key == "KNOB_CHOICES":
                     continue
                 elif key == "STATE":
                     self.state_fields.update(_parse_schema_dict(val, self.consts, self.path, is_ram=False))
@@ -434,6 +525,12 @@ class _SlotTranspiler(object):
                     f = node.args[0].attr
                     if f not in self.ram_a_fields and f not in self.ram_b_fields:
                         self.state_fields[f] = "u32"
+            # Se usar knob_snap ou knob_val de um knob 'snap', reserva u8 _snap_<knob> em state
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("knob_snap", "knob_val"):
+                if len(node.args) >= 2:
+                    idx, c_k = self._resolve_const_knob(node.args[1])
+                    if node.func.id == "knob_snap" or (idx in self.knob_ranges and self.knob_ranges[idx]["scale"] == "snap"):
+                        self.state_fields["_snap_" + c_k[5:].lower()] = "u8"
 
     def _is_st_attr(self, node, ctx_name, st_aliases):
         if not isinstance(node, ast.Attribute):
@@ -617,6 +714,66 @@ class _SlotTranspiler(object):
                 self.err(node, "%s() precisa de valor constante para ser convertido na compilação para C" % fn)
             return self._format_c_int(val, node)
 
+        # Knobs com suporte a faixa (permite literais float constantes em knob_q12/knob_q15)
+        if fn in ("knob_q12", "knob_q15"):
+            if node.keywords:
+                self.err(node, "argumentos nomeados não são suportados em %s()" % fn)
+            bits = 12 if fn == "knob_q12" else 15
+            scale = 1 << bits
+            if len(node.args) == 2:
+                ctx_expr = self._emit_expr(node.args[0])
+                k_expr = self._emit_expr(node.args[1])
+                if fn == "knob_q12":
+                    return "(s32)fx_knob_q12(%s, (u32)(%s))" % (ctx_expr, k_expr)
+                return "fx_knob_map(%s, (u32)(%s), 0, 32767)" % (ctx_expr, k_expr)
+            if len(node.args) == 4:
+                ctx_expr = self._emit_expr(node.args[0])
+                k_expr = self._emit_expr(node.args[1])
+                bounds = []
+                for bnode in (node.args[2], node.args[3]):
+                    try:
+                        val = _const_eval_num(bnode, self.consts, self.path)
+                        bounds.append(self._format_c_int(fixed.q(val, bits), bnode))
+                    except _NotConst:
+                        bounds.append("((%s) * %d)" % (self._emit_expr(bnode), scale))
+                return "fx_knob_map(%s, (u32)(%s), %s, %s)" % (ctx_expr, k_expr, bounds[0], bounds[1])
+            self.err(node, "%s() espera 2 ou 4 argumentos" % fn)
+
+        if fn == "knob_snap":
+            if node.keywords or len(node.args) != 4:
+                self.err(node, "knob_snap() espera exatamente 4 argumentos: knob_snap(ctx, KNOB_X, lo, hi)")
+            ctx_expr = self._emit_expr(node.args[0])
+            idx, c_k = self._resolve_const_knob(node.args[1])
+            lo_expr = self._emit_expr(node.args[2])
+            hi_expr = self._emit_expr(node.args[3])
+            snap_field = "_snap_" + c_k[5:].lower()
+            self.state_fields[snap_field] = "u8"
+            self._fn_need_st = True
+            return "fx_knob_snap(%s, %s, %s, %s, &st->%s)" % (ctx_expr, c_k, lo_expr, hi_expr, snap_field)
+
+        if fn == "knob_val":
+            if node.keywords or len(node.args) != 2:
+                self.err(node, "knob_val() espera exatamente 2 argumentos: knob_val(ctx, KNOB_X)")
+            ctx_expr = self._emit_expr(node.args[0])
+            idx, c_k = self._resolve_const_knob(node.args[1])
+            if idx in self.knob_ranges:
+                entry = self.knob_ranges[idx]
+                if entry["unscaled_float"]:
+                    self.err(
+                        node,
+                        "knob '%s' tem range float sem escala fixa; declare (min, max, 'q12') em KNOB_RANGES "
+                        "ou use knob_q12(ctx, %s, min, max)" % (c_k[5:], c_k),
+                    )
+                lo_c = self._format_c_int(entry["fw_lo"], node)
+                hi_c = self._format_c_int(entry["fw_hi"], node)
+                if entry["scale"] == "snap":
+                    snap_field = "_snap_" + c_k[5:].lower()
+                    self.state_fields[snap_field] = "u8"
+                    self._fn_need_st = True
+                    return "fx_knob_snap(%s, %s, %s, %s, &st->%s)" % (ctx_expr, c_k, lo_c, hi_c, snap_field)
+                return "fx_knob_map(%s, %s, %s, %s)" % (ctx_expr, c_k, lo_c, hi_c)
+            return "(s32)%s->knob[%s]" % (ctx_expr, c_k)
+
         args = [self._emit_expr(a) for a in node.args]
         if node.keywords:
             self.err(node, "argumentos nomeados não são suportados no transpilador")
@@ -649,9 +806,9 @@ class _SlotTranspiler(object):
         if fn == "lp_next":
             need_n(3)
             return "((%s) + mq15((%s) - (%s), (%s)))" % (args[0], args[1], args[0], args[2])
-        if fn == "knob_q12":
-            need_n(2)
-            return "(s32)fx_knob_q12(%s, (u32)(%s))" % (args[0], args[1])
+        if fn == "knob_range":
+            need_n(4)
+            return "fx_knob_map(%s, (u32)(%s), %s, %s)" % (args[0], args[1], args[2], args[3])
         if fn == "cdiv":
             need_n(2)
             return "((%s) / (%s))" % (args[0], args[1])
@@ -957,6 +1114,16 @@ class _SlotTranspiler(object):
             "/* SPDX-License-Identifier: GPL-3.0-only",
             " * %s%s by tgfx.py" % (GENERATED_TAG, rel),
             " * Do not edit manually; edit the .py file and run `python tgfx.py build`.",
+        ]
+        if self.knob_labels:
+            h_lines.append(" *")
+            h_lines.append(" * Mapa de knobs:")
+            ordered = list(self.knobs) + [k for k in self.knob_labels if k not in self.knobs]
+            for k in ordered:
+                if k in self.knob_labels:
+                    safe_lbl = self.knob_labels[k].replace("/*", "/ *").replace("*/", "* /")
+                    h_lines.append(" *   - %s : %s" % (k, safe_lbl))
+        h_lines.extend([
             " */",
             "#ifndef %s_H" % self.NAME,
             "#define %s_H" % self.NAME,
@@ -973,7 +1140,7 @@ class _SlotTranspiler(object):
             "",
             "#endif",
             "",
-        ]
+        ])
 
         c_lines = [
             "/* SPDX-License-Identifier: GPL-3.0-only",

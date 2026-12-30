@@ -42,6 +42,8 @@ class Ctx(object):
         self.ram_a = None            # em C é uma região de 160 KiB; em Python crie listas no init()
         self.ram_b = None
         self.knob = [512] * 16       # 0..1023 como no firmware
+        self._knob_ranges = {}       # índice -> spec normalizado de KNOB_RANGES
+        self._knob_snap = {}         # índice -> último passo snap (histerese)
         self.knob_changed = 0
         self.bank = 0
         self.bypassed = 0
@@ -213,13 +215,28 @@ def parse_event(text):
 
 # ---------------------------------------------------------------- o motor
 
+def configure_ctx_knobs(ctx, mod, knobs_override=None):
+    """Aplica KNOB_RANGES, DEFAULT_KNOBS (na escala do range, se houver) e overrides brutos 0..1023."""
+    ctx._knob_ranges = {}
+    for name, spec in getattr(mod, "KNOB_RANGES", {}).items():
+        idx = knob_index(name)
+        ctx._knob_ranges[idx] = fixed.parse_knob_range_spec(KNOB_NAMES[idx], spec)
+    for name, val in getattr(mod, "DEFAULT_KNOBS", {}).items():
+        idx = knob_index(name)
+        if idx in ctx._knob_ranges:
+            entry = ctx._knob_ranges[idx]
+            ctx.knob[idx] = fixed.ui_to_raw_knob(val, entry["ui_min"], entry["ui_max"], scale=entry["scale"])
+        else:
+            ctx.knob[idx] = max(0, min(1023, int(round(val))))
+    for k, val in (knobs_override or {}).items():
+        idx = k if isinstance(k, int) else knob_index(k)
+        ctx.knob[idx] = max(0, min(1023, int(val)))
+
+
 def run_effect(mod, samples, knobs=None, sweeps=None, events=None, master=None, tail_s=1.0):
     """Processa 'samples' (lista Q15) com o efeito 'mod'. Devolve dict com out_l, out_r e estatísticas."""
     ctx = Ctx()
-    for name, val in getattr(mod, "DEFAULT_KNOBS", {}).items():
-        ctx.knob[knob_index(name)] = val
-    for k, val in (knobs or {}).items():
-        ctx.knob[k] = val
+    configure_ctx_knobs(ctx, mod, knobs)
     use_master = getattr(mod, "USE_MASTER", True) if master is None else master
 
     n_in = len(samples)
@@ -310,5 +327,21 @@ def run_effect(mod, samples, knobs=None, sweeps=None, events=None, master=None, 
 
 
 def describe_knobs(mod):
-    names = getattr(mod, "KNOBS", None)
-    return ", ".join(names) if names else "(não declarado)"
+    raw_knobs = getattr(mod, "KNOBS", None)
+    if not raw_knobs:
+        return "(não declarado)"
+    labels = {}
+    if isinstance(raw_knobs, dict):
+        names = list(raw_knobs.keys())
+        labels.update({str(k).upper().replace("KNOB_", ""): str(v) for k, v in raw_knobs.items()})
+    else:
+        names = list(raw_knobs)
+    extra_labels = getattr(mod, "KNOB_LABELS", None)
+    if isinstance(extra_labels, dict):
+        labels.update({str(k).upper().replace("KNOB_", ""): str(v) for k, v in extra_labels.items()})
+    parts = []
+    for n in names:
+        key = str(n).upper().replace("KNOB_", "")
+        lbl = labels.get(key)
+        parts.append("%s (%s)" % (key, lbl) if lbl else key)
+    return ", ".join(parts)

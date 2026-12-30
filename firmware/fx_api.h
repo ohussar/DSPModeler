@@ -87,6 +87,55 @@ static inline u32 fx_knob_q12(const struct fx_ctx *ctx, u32 k)
     return (v << 2) + (v >> 8);
 }
 
+/* Mapeia um knob de 10 bits (0..1023) linearmente para a faixa inteira [lo .. hi]
+ * com arredondamento exato nas pontas (0 -> lo, 1023 -> hi), sem float e sem divisão.
+ * Usa 1023 * 1049601 = 2^30 - 1 (produto 32x32 -> 64 bits + shift >> 30). */
+static inline s32 fx_knob_map(const struct fx_ctx *ctx, u32 k, s32 lo, s32 hi)
+{
+    u32 v = ctx->knob[k];
+    u32 scaled = (v > 1023u ? 1023u : v) * 1049601u;
+    if (hi >= lo) {
+        u32 span = (u32)hi - (u32)lo;
+        u32 off = (u32)((((unsigned long long)scaled * (unsigned long long)span) + (1ULL << 29)) >> 30);
+        return (s32)((u32)lo + off);
+    } else {
+        u32 span = (u32)lo - (u32)hi;
+        u32 off = (u32)((((unsigned long long)scaled * (unsigned long long)span) + (1ULL << 29)) >> 30);
+        return (s32)((u32)lo - off);
+    }
+}
+
+/* Mapeia um knob de 10 bits (0..1023) para um passo inteiro [lo .. hi] com histerese
+ * de +-10 passos ADC para evitar oscilação nas bordas (ex.: seletores TYPE / ESCALA).
+ * `mem` deve apontar para um u8 em ctx->state (0 = não inicializado; 1..255 = passo + 1). */
+static inline s32 fx_knob_snap(const struct fx_ctx *ctx, u32 k, s32 lo, s32 hi, u8 *mem)
+{
+    u32 v = ctx->knob[k];
+    u32 num_steps, candidate, prev, center, half_width;
+    if (v > 1023u) v = 1023u;
+    if (hi <= lo) return lo;
+    num_steps = (u32)(hi - lo) + 1u;
+    if (num_steps > 254u) return fx_knob_map(ctx, k, lo, hi);
+    candidate = (v * num_steps) >> 10;
+    if (candidate >= num_steps) candidate = num_steps - 1u;
+    if (mem == 0) return lo + (s32)candidate;
+    if (*mem == 0u || (u32)(*mem - 1u) >= num_steps) {
+        *mem = (u8)(candidate + 1u);
+        return lo + (s32)candidate;
+    }
+    prev = (u32)(*mem - 1u);
+    if (candidate != prev) {
+        center = ((prev * 2u + 1u) * 512u) / num_steps;
+        half_width = 512u / num_steps;
+        if ((v > center + half_width + 10u)
+            || (center > half_width + 10u && v < center - half_width - 10u)) {
+            prev = candidate;
+            *mem = (u8)(prev + 1u);
+        }
+    }
+    return lo + (s32)prev;
+}
+
 /* Zera uma região de memória de forma segura (sem gerar chamada a memset). */
 static inline void fx_zero(void *dst, u32 bytes)
 {

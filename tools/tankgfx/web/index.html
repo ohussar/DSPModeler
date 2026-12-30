@@ -122,6 +122,58 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
+    cursor: grab;
+    transition: border-color 0.12s ease, opacity 0.12s ease, box-shadow 0.12s ease;
+  }
+  .bank-card:active { cursor: grabbing; }
+  .bank-card.dragging {
+    opacity: 0.45;
+    border-style: dashed;
+    border-color: var(--accent);
+  }
+  .bank-card.drag-over {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(74, 158, 255, 0.35);
+  }
+  .bank-drag-handle {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1;
+    user-select: none;
+    letter-spacing: -2px;
+    margin-right: 2px;
+  }
+  .bank-foot-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .bank-add-card {
+    background: transparent;
+    border: 1.5px dashed #334059;
+    border-radius: 10px;
+    padding: 12px;
+    min-height: 150px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease;
+  }
+  .bank-add-card:hover {
+    border-color: var(--accent);
+    color: var(--text);
+    background: rgba(74, 158, 255, 0.06);
+  }
+  .bank-add-card .plus {
+    font-size: 26px;
+    line-height: 1;
+    font-weight: 400;
   }
   .bank-top {
     display: flex;
@@ -270,7 +322,7 @@
 
   .knobs-panel {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
     gap: 10px;
     padding: 10px;
     background: #111620;
@@ -278,13 +330,78 @@
     border-radius: 8px;
     margin-bottom: 12px;
   }
-  .knob-slider { display: flex; flex-direction: column; gap: 3px; }
-  .knob-slider label {
+  .knob-slider {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 7px 9px;
+    background: #151c29;
+    border: 1px solid #222d40;
+    border-radius: 7px;
+  }
+  .knob-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .knob-title-wrap {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 2px;
+  }
+  .knob-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.25;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .knob-phys {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    color: #8c9db8;
+    background: #0e131c;
+    border: 1px solid #243044;
+    border-radius: 4px;
+    padding: 1px 4px;
+    align-self: flex-start;
+    line-height: 1.2;
+  }
+  .knob-num {
+    width: 74px;
+    flex-shrink: 0;
+    padding: 3px 5px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    text-align: right;
+    background: #0c1018;
+    border: 1px solid #2c384f;
+    border-radius: 5px;
+    color: var(--text);
+  }
+  .knob-num:focus { border-color: var(--accent); }
+  .knob-select {
+    width: 100%;
+    padding: 4px 6px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    background: #0c1018;
+    border: 1px solid #2c384f;
+    border-radius: 5px;
+    color: var(--text);
+  }
+  .knob-select:focus { border-color: var(--accent); }
+  .knob-range-hint {
     display: flex;
     justify-content: space-between;
-    font-size: 11px;
-    color: #b8c4d9;
     font-family: var(--mono);
+    font-size: 10px;
+    color: #6e7f99;
+    margin-top: -1px;
   }
   .knob-slider input[type="range"] { width: 100%; accent-color: var(--accent); padding: 0; border: none; background: transparent; }
 
@@ -585,12 +702,10 @@
     <div class="section-head">
       <h2>
         Bancos da Pedaleira
-        <span class="hint">(A + B sobe · C + D desce)</span>
+        <span class="hint">(A + B sobe · C + D desce · arraste para reordenar)</span>
         <span class="pill dirty" id="banksDirty" style="display:none;">alterações não salvas</span>
       </h2>
       <div class="row">
-        <button class="small" id="btnRemoveBank">- Banco</button>
-        <button class="small" id="btnAddBank">+ Banco</button>
         <button class="success small" id="btnSaveBanks">Salvar Bancos</button>
       </div>
     </div>
@@ -845,6 +960,8 @@ function renderHeader() {
   }
 }
 
+let dragBankIdx = null;
+
 function renderBanks() {
   const grid = $("banksGrid");
   grid.innerHTML = "";
@@ -853,12 +970,59 @@ function renderBanks() {
   draftBanks.forEach((bk, idx) => {
     const card = document.createElement("div");
     card.className = "bank-card";
+    card.draggable = true;
+
+    card.addEventListener("dragstart", e => {
+      if (e.target && e.target.closest && e.target.closest("input, select, button")) {
+        e.preventDefault();
+        return;
+      }
+      dragBankIdx = idx;
+      card.classList.add("dragging");
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", String(idx));
+      }
+    });
+    card.addEventListener("dragover", e => {
+      if (dragBankIdx === null) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+      if (dragBankIdx !== idx) card.classList.add("drag-over");
+    });
+    card.addEventListener("dragleave", e => {
+      if (!card.contains(e.relatedTarget)) {
+        card.classList.remove("drag-over");
+      }
+    });
+    card.addEventListener("drop", e => {
+      e.preventDefault();
+      card.classList.remove("drag-over");
+      const fromIdx = dragBankIdx;
+      dragBankIdx = null;
+      if (fromIdx === null || fromIdx === idx) return;
+      const moved = draftBanks.splice(fromIdx, 1)[0];
+      draftBanks.splice(idx, 0, moved);
+      markBanksDirty(true);
+      renderBanks();
+    });
+    card.addEventListener("dragend", () => {
+      dragBankIdx = null;
+      grid.querySelectorAll(".bank-card").forEach(el => {
+        el.classList.remove("dragging", "drag-over");
+      });
+    });
 
     const top = document.createElement("div");
     top.className = "bank-top";
 
     const title = document.createElement("div");
     title.className = "bank-title";
+    const grip = document.createElement("span");
+    grip.className = "bank-drag-handle";
+    grip.textContent = "⋮⋮";
+    grip.title = "Arraste para trocar a ordem deste banco";
+    title.appendChild(grip);
     const dot = document.createElement("span");
     dot.className = "ring-dot";
     const col = rgbCss(bk.rgb);
@@ -929,10 +1093,18 @@ function renderBanks() {
     chips.className = "knob-chips";
     const found = effects.find(e => e.name === bk.effect);
     if (found && found.knobs.length) {
+      const kmeta = found.knob_meta || {};
       found.knobs.forEach(k => {
         const ch = document.createElement("span");
         ch.className = "knob-chip";
-        ch.textContent = k;
+        const m = kmeta[k];
+        if (m && m.label && m.label.toUpperCase() !== k) {
+          const shortLbl = m.label.length > 18 ? (m.label.slice(0, 17) + "…") : m.label;
+          ch.textContent = `${k} · ${shortLbl}`;
+          ch.title = m.hint ? `${k}: ${m.hint}` : `${k}: ${m.label}`;
+        } else {
+          ch.textContent = k;
+        }
         chips.appendChild(ch);
       });
     } else {
@@ -957,20 +1129,62 @@ function renderBanks() {
     mLbl.appendChild(mChk);
     mLbl.appendChild(document.createTextNode("MASTER"));
 
+    const footActions = document.createElement("div");
+    footActions.className = "bank-foot-actions";
+
     const openBtn = document.createElement("button");
     openBtn.className = "small";
     openBtn.textContent = bk.effect ? "Abrir / Testar" : "Vazio";
     openBtn.disabled = !bk.effect;
     openBtn.addEventListener("click", () => selectEffect(bk.effect));
 
+    const rmBtn = document.createElement("button");
+    rmBtn.className = "small danger";
+    rmBtn.textContent = "×";
+    rmBtn.title = draftBanks.length <= 1 ? "É preciso manter ao menos 1 banco" : `Remover Banco ${idx + 1}`;
+    rmBtn.disabled = draftBanks.length <= 1;
+    rmBtn.addEventListener("click", () => {
+      if (draftBanks.length <= 1) return;
+      draftBanks.splice(idx, 1);
+      markBanksDirty(true);
+      renderBanks();
+    });
+
+    footActions.appendChild(openBtn);
+    footActions.appendChild(rmBtn);
     foot.appendChild(mLbl);
-    foot.appendChild(openBtn);
+    foot.appendChild(footActions);
     card.appendChild(foot);
     grid.appendChild(card);
   });
 
-  $("btnRemoveBank").disabled = draftBanks.length <= 1;
-  $("btnAddBank").disabled = draftBanks.length >= 16;
+  if (draftBanks.length < 16) {
+    const addCard = document.createElement("button");
+    addCard.type = "button";
+    addCard.className = "bank-add-card";
+    addCard.title = "Adicionar um novo banco";
+    const plus = document.createElement("span");
+    plus.className = "plus";
+    plus.textContent = "+";
+    const lbl = document.createElement("span");
+    lbl.textContent = "Adicionar Banco";
+    addCard.appendChild(plus);
+    addCard.appendChild(lbl);
+    addCard.addEventListener("click", () => {
+      if (draftBanks.length >= 16) return;
+      const n = draftBanks.length + 1;
+      const palette = [[16,36,64],[8,56,18],[6,20,64],[56,28,0],[48,8,48],[64,48,8],[8,48,48],[56,12,12]];
+      draftBanks.push({
+        seg: n <= 9 ? String(n) : "ABCDEF"[(n - 10) % 6],
+        rgb: palette[(n - 1) % palette.length].slice(),
+        effect: null,
+        use_master: true,
+      });
+      markBanksDirty(true);
+      renderBanks();
+    });
+    grid.appendChild(addCard);
+  }
 
   // Atualiza dropdown de banco no form "+ Novo Efeito"
   const newBank = $("newBank");
@@ -1052,9 +1266,83 @@ function updateInAudioPreview() {
   $("audioIn").src = `/api/audio/clip/${encodeURIComponent(id)}?t=${Date.now()}`;
 }
 
-function renderKnobsPanel(detail) {
+function mapKnobRawJs(raw, lo, hi) {
+  const v = BigInt(Math.max(0, Math.min(1023, Math.round(raw))));
+  const loB = BigInt(Math.trunc(lo));
+  const hiB = BigInt(Math.trunc(hi));
+  const scaled = v * 1049601n;
+  if (hiB >= loB) {
+    return Number(loB + ((scaled * (hiB - loB) + (1n << 29n)) >> 30n));
+  }
+  return Number(loB - ((scaled * (loB - hiB) + (1n << 29n)) >> 30n));
+}
+
+function mapKnobSnapJs(raw, lo, hi) {
+  const v = Math.max(0, Math.min(1023, Math.round(raw)));
+  const loI = Math.trunc(lo);
+  const hiI = Math.trunc(hi);
+  if (hiI <= loI) return loI;
+  const n = hiI - loI + 1;
+  let step = (v * n) >> 10;
+  if (step >= n) step = n - 1;
+  return loI + step;
+}
+
+function formatKnobDisplay(raw, meta) {
+  if (!meta || !meta.custom_range || meta.scale === "raw") {
+    return String(Math.max(0, Math.min(1023, Math.round(raw))));
+  }
+  if (meta.scale === "snap") {
+    return String(mapKnobSnapJs(raw, meta.min, meta.max));
+  }
+  if (meta.scale === "int") {
+    return String(mapKnobRawJs(raw, meta.min, meta.max));
+  }
+  if (meta.bits > 0 && meta.fw_lo !== null && meta.fw_hi !== null) {
+    const fw = mapKnobRawJs(raw, meta.fw_lo, meta.fw_hi);
+    return (fw / Math.pow(2, meta.bits)).toFixed(meta.decimals);
+  }
+  const val = meta.min + (Math.max(0, Math.min(1023, raw)) / 1023) * (meta.max - meta.min);
+  return val.toFixed(meta.decimals);
+}
+
+function uiToRawJs(val, meta) {
+  if (!meta || !meta.custom_range || meta.scale === "raw") {
+    return Math.max(0, Math.min(1023, Math.round(val)));
+  }
+  if (meta.scale === "snap") {
+    const loI = Math.trunc(meta.min);
+    const hiI = Math.trunc(meta.max);
+    if (hiI <= loI) return 0;
+    const n = hiI - loI + 1;
+    const step = Math.max(0, Math.min(n - 1, Math.round(val) - loI));
+    return Math.max(0, Math.min(1023, Math.floor(((step * 2 + 1) * 512) / n)));
+  }
+  if (meta.max === meta.min) return 0;
+  const t = Math.max(0, Math.min(1, (val - meta.min) / (meta.max - meta.min)));
+  return Math.round(t * 1023);
+}
+
+function applyKnobInfoFromServer(knobInfo) {
+  if (!knobInfo || !selectedEffectDetail) return;
+  const prevMeta = JSON.stringify(selectedEffectDetail.knob_meta || {});
+  const nextMeta = JSON.stringify(knobInfo.knob_meta || {});
+  const prevKnobs = JSON.stringify(selectedEffectDetail.knobs || []);
+  const nextKnobs = JSON.stringify(knobInfo.knobs || []);
+  if (prevMeta === nextMeta && prevKnobs === nextKnobs && Boolean(selectedEffectDetail.use_master) === Boolean(knobInfo.use_master)) {
+    return;
+  }
+  selectedEffectDetail.knobs = knobInfo.knobs || [];
+  selectedEffectDetail.knob_meta = knobInfo.knob_meta || {};
+  selectedEffectDetail.default_knobs = knobInfo.default_knobs || {};
+  selectedEffectDetail.use_master = Boolean(knobInfo.use_master);
+  renderKnobsPanel(selectedEffectDetail, knobValues);
+}
+
+function renderKnobsPanel(detail, preserveRaw) {
   const panel = $("knobsPanel");
   panel.innerHTML = "";
+  const prevValues = preserveRaw ? Object.assign({}, preserveRaw) : {};
   knobValues = {};
   const list = (detail.knobs && detail.knobs.length) ? detail.knobs.slice() : [];
   if (detail.use_master && !list.includes("MASTER")) {
@@ -1065,30 +1353,200 @@ function renderKnobsPanel(detail) {
     return;
   }
   const defs = detail.default_knobs || {};
+  const kmeta = detail.knob_meta || {};
   list.forEach(k => {
-    const initial = (defs[k] !== undefined) ? defs[k] : 512;
-    knobValues[k] = initial;
+    const meta = kmeta[k] || {
+      label: "",
+      hint: "",
+      min: 0,
+      max: 1023,
+      step: 1,
+      decimals: 0,
+      scale: "raw",
+      bits: 0,
+      fw_lo: 0,
+      fw_hi: 1023,
+      custom_range: false,
+      choices: [],
+    };
+    const choices = Array.isArray(meta.choices) ? meta.choices : [];
+    const hasChoices = choices.length > 0;
+    const isSnap = meta.scale === "snap" || hasChoices;
+    const initial = (prevValues[k] !== undefined)
+      ? prevValues[k]
+      : ((defs[k] !== undefined) ? defs[k] : 512);
+    knobValues[k] = Math.max(0, Math.min(1023, Math.round(initial)));
+
     const wrap = document.createElement("div");
     wrap.className = "knob-slider";
-    const lbl = document.createElement("label");
-    const nameEl = document.createElement("span");
-    nameEl.textContent = k;
-    const valEl = document.createElement("span");
-    valEl.textContent = String(initial);
-    lbl.appendChild(nameEl);
-    lbl.appendChild(valEl);
+    const loBound = Math.min(meta.min, meta.max);
+    const hiBound = Math.max(meta.min, meta.max);
+    const tipParts = [];
+    if (meta.hint) tipParts.push(meta.hint);
+    else if (meta.label) tipParts.push(meta.label);
+    tipParts.push(`Knob físico: ${k}`);
+    if (hasChoices) {
+      tipParts.push(`Opções: ${choices.length} (snap)`);
+    } else if (meta.custom_range) {
+      const scNote = meta.scale === "snap" ? " (SNAP)" : (meta.bits > 0 ? ` (${meta.scale.toUpperCase()})` : "");
+      tipParts.push(`Faixa: ${meta.min} .. ${meta.max}${scNote}`);
+    } else {
+      tipParts.push("Faixa ADC: 0 .. 1023");
+    }
+    wrap.title = tipParts.join(" · ");
+
+    const head = document.createElement("div");
+    head.className = "knob-head";
+
+    const titleWrap = document.createElement("div");
+    titleWrap.className = "knob-title-wrap";
+    const titleEl = document.createElement("span");
+    titleEl.className = "knob-title";
+    const hasCustomLabel = Boolean(meta.label && meta.label.toUpperCase() !== k);
+    titleEl.textContent = hasCustomLabel ? meta.label : k;
+    titleWrap.appendChild(titleEl);
+    if (hasCustomLabel) {
+      const physEl = document.createElement("span");
+      physEl.className = "knob-phys";
+      physEl.textContent = k;
+      titleWrap.appendChild(physEl);
+    }
+
+    head.appendChild(titleWrap);
+
     const rng = document.createElement("input");
     rng.type = "range";
-    rng.min = "0";
-    rng.max = "1023";
-    rng.value = String(initial);
-    rng.addEventListener("input", () => {
-      const v = parseInt(rng.value, 10);
-      knobValues[k] = v;
-      valEl.textContent = String(v);
-    });
-    wrap.appendChild(lbl);
-    wrap.appendChild(rng);
+    if (isSnap && hiBound > loBound) {
+      rng.min = String(loBound);
+      rng.max = String(hiBound);
+      rng.step = "1";
+      rng.value = String(mapKnobSnapJs(knobValues[k], loBound, hiBound));
+    } else {
+      rng.min = "0";
+      rng.max = "1023";
+      rng.value = String(knobValues[k]);
+    }
+
+    if (hasChoices) {
+      const sel = document.createElement("select");
+      sel.className = "knob-select";
+      sel.setAttribute("aria-label", hasCustomLabel ? `${meta.label} (${k})` : k);
+      choices.forEach((lbl, idx) => {
+        const opt = document.createElement("option");
+        opt.value = String(loBound + idx);
+        opt.textContent = lbl;
+        sel.appendChild(opt);
+      });
+      const curIdx = mapKnobSnapJs(knobValues[k], loBound, hiBound);
+      sel.value = String(curIdx);
+
+      sel.addEventListener("change", () => {
+        const chosen = parseInt(sel.value, 10);
+        const raw = uiToRawJs(chosen, meta);
+        knobValues[k] = raw;
+        rng.value = String(chosen);
+      });
+      rng.addEventListener("input", () => {
+        const chosen = parseInt(rng.value, 10);
+        const raw = uiToRawJs(chosen, meta);
+        knobValues[k] = raw;
+        sel.value = String(chosen);
+      });
+
+      wrap.appendChild(head);
+      wrap.appendChild(sel);
+      wrap.appendChild(rng);
+
+      const rHint = document.createElement("div");
+      rHint.className = "knob-range-hint";
+      const minSpan = document.createElement("span");
+      minSpan.textContent = choices[0];
+      const scaleSpan = document.createElement("span");
+      scaleSpan.textContent = `${choices.length} opções`;
+      const maxSpan = document.createElement("span");
+      maxSpan.textContent = choices[choices.length - 1];
+      rHint.appendChild(minSpan);
+      rHint.appendChild(scaleSpan);
+      rHint.appendChild(maxSpan);
+      wrap.appendChild(rHint);
+    } else {
+      const numIn = document.createElement("input");
+      numIn.type = "number";
+      numIn.className = "knob-num";
+      numIn.min = String(loBound);
+      numIn.max = String(hiBound);
+      numIn.step = String(isSnap ? 1 : (meta.step || 1));
+      numIn.value = formatKnobDisplay(knobValues[k], meta);
+      numIn.setAttribute("aria-label", hasCustomLabel ? `${meta.label} (${k})` : k);
+      head.appendChild(numIn);
+
+      const parseNumText = txt => {
+        const normalized = String(txt).trim().replace(",", ".");
+        if (!normalized || normalized === "-" || normalized === "." || normalized === "-.") return NaN;
+        return Number(normalized);
+      };
+
+      const commitNumber = () => {
+        const parsed = parseNumText(numIn.value);
+        if (!Number.isFinite(parsed)) {
+          numIn.value = formatKnobDisplay(knobValues[k], meta);
+          return;
+        }
+        const clamped = Math.max(loBound, Math.min(hiBound, isSnap ? Math.round(parsed) : parsed));
+        const raw = uiToRawJs(clamped, meta);
+        knobValues[k] = raw;
+        rng.value = isSnap ? String(mapKnobSnapJs(raw, loBound, hiBound)) : String(raw);
+        numIn.value = formatKnobDisplay(raw, meta);
+      };
+
+      rng.addEventListener("input", () => {
+        const v = parseInt(rng.value, 10);
+        if (isSnap) {
+          knobValues[k] = uiToRawJs(v, meta);
+          numIn.value = String(v);
+        } else {
+          knobValues[k] = v;
+          numIn.value = formatKnobDisplay(v, meta);
+        }
+      });
+
+      numIn.addEventListener("input", () => {
+        const parsed = parseNumText(numIn.value);
+        if (Number.isFinite(parsed) && parsed >= loBound && parsed <= hiBound) {
+          const raw = uiToRawJs(isSnap ? Math.round(parsed) : parsed, meta);
+          knobValues[k] = raw;
+          rng.value = isSnap ? String(mapKnobSnapJs(raw, loBound, hiBound)) : String(raw);
+        }
+      });
+
+      numIn.addEventListener("change", commitNumber);
+      numIn.addEventListener("blur", commitNumber);
+      numIn.addEventListener("keydown", e => {
+        if (e.key === "Enter") {
+          commitNumber();
+          numIn.blur();
+        }
+      });
+
+      wrap.appendChild(head);
+      wrap.appendChild(rng);
+
+      if (meta.custom_range) {
+        const rHint = document.createElement("div");
+        rHint.className = "knob-range-hint";
+        const minSpan = document.createElement("span");
+        minSpan.textContent = String(meta.min);
+        const scaleSpan = document.createElement("span");
+        scaleSpan.textContent = meta.scale === "snap" ? "SNAP" : (meta.bits > 0 ? meta.scale.toUpperCase() : "");
+        const maxSpan = document.createElement("span");
+        maxSpan.textContent = String(meta.max);
+        rHint.appendChild(minSpan);
+        rHint.appendChild(scaleSpan);
+        rHint.appendChild(maxSpan);
+        wrap.appendChild(rHint);
+      }
+    }
+
     panel.appendChild(wrap);
   });
 }
@@ -1138,27 +1596,6 @@ async function refreshState(keepDraftBanks) {
 }
 
 // ------------------------------------------------------------------ eventos UI
-
-$("btnAddBank").addEventListener("click", () => {
-  if (draftBanks.length >= 16) return;
-  const n = draftBanks.length + 1;
-  const palette = [[16,36,64],[8,56,18],[6,20,64],[56,28,0],[48,8,48],[64,48,8],[8,48,48],[56,12,12]];
-  draftBanks.push({
-    seg: n <= 9 ? String(n) : "ABCDEF"[(n - 10) % 6],
-    rgb: palette[(n - 1) % palette.length].slice(),
-    effect: null,
-    use_master: true,
-  });
-  markBanksDirty(true);
-  renderBanks();
-});
-
-$("btnRemoveBank").addEventListener("click", () => {
-  if (draftBanks.length <= 1) return;
-  draftBanks.pop();
-  markBanksDirty(true);
-  renderBanks();
-});
 
 $("btnSaveBanks").addEventListener("click", async () => {
   try {
@@ -1224,9 +1661,8 @@ async function saveCurrentCode() {
     if (res.state) {
       const updated = res.state.effects.find(e => e.name === selectedEffect);
       if (updated) {
-        // Mantém valores atuais dos sliders que continuam existindo
-        const prev = Object.assign({}, knobValues);
-        renderKnobsPanel(Object.assign({}, updated, { default_knobs: Object.assign({}, updated.default_knobs, prev) }));
+        selectedEffectDetail = Object.assign({}, updated, { code: $("codeEditor").value });
+        renderKnobsPanel(selectedEffectDetail, knobValues);
       }
     }
     toast("Salvo e transpilado!");
@@ -1339,6 +1775,7 @@ $("btnTestAudio").addEventListener("click", async () => {
       toast("Erro ao simular áudio", true);
       return;
     }
+    if (res.knob_info) applyKnobInfoFromServer(res.knob_info);
     drawWave("waveIn", res.wave_in, "#5aa6ff");
     drawWave("waveOut", res.wave_out, "#35d07f");
     $("inPeakLabel").textContent = `${res.peak_in_dbfs} dBFS`;
@@ -1438,6 +1875,7 @@ async function hotReloadLive() {
       toast("Erro ao recarregar código", true);
       return;
     }
+    if (res.knob_info) applyKnobInfoFromServer(res.knob_info);
     $("liveStatus").textContent = "Ao vivo (gire os knobs!)";
     updateLiveFootswitches(res.rgb, res.bypassed);
     setBanner("testBanner", "ok", isC ? "Efeito C recompilado e recarregado sem parar o áudio!" : "Código atualizado em tempo real sem parar o áudio!");
@@ -1564,6 +2002,7 @@ async function startLive() {
     toast("Erro ao iniciar áudio em tempo real", true);
     return;
   }
+  if (res.knob_info) applyKnobInfoFromServer(res.knob_info);
 
   liveSessionGen++;
   livePlaying = true;

@@ -1,0 +1,58 @@
+# .geminiignore — Arquivos e pastas que o assistente não precisa ler nem alterar
+# (mantém o contexto focado no código-fonte ativo e protege backups/dumps da pedaleira)
+
+# Controle de versão
+.git/
+
+# Backups, dumps, logs de gravação e chaves proprietárias da pedaleira
+installer/backup_*/
+installer/backup-run_*/
+installer/install_*/
+installer/status_*/
+*flash_full*.bin
+*tankg_orig*.bin
+*.dump
+*.key
+
+# Pipeline de gravação/flash e simulador offline já validados (alterar só se pedido)
+installer/tankg_flash.cs
+installer/tankg_flash.ps1
+installer/*.bat
+installer/wl82loader.bin
+installer/tankg_fx_app.bin
+tools/fsim2.cs
+tools/run_fsim2.ps1
+
+# Startup/linker XIP, registradores USB de baixo nível e código autogerado
+firmware/crt0.S
+firmware/app.ld
+firmware/tg_usb_hw.h
+firmware/build.ps1
+firmware/fx_slots.c
+firmware/*.bak
+
+# Artefatos de build e compilador host baixado
+firmware/build/
+tools/hostcc/
+*.o
+*.elf
+*.exe
+*.dll
+
+# Áudios WAV binários e ícones
+proto/audio_teste/*.wav
+*.wav
+*.ico
+
+# Texto integral da licença (imutável)
+LICENSE
+
+# Caches e arquivos temporários
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*.bak
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

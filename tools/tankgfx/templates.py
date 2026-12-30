@@ -162,6 +162,7 @@ void ${name}_process(struct fx_ctx *ctx, s32 *left_buf, s32 *right_buf, u32 num_
 
 GAIN_PY = Template(PY_HEAD + '''USE_MASTER = True
 KNOBS = ["VOLUME"]
+KNOB_LABELS = {"VOLUME": "Ganho (0..2x)"}
 DEFAULT_KNOBS = {"VOLUME": 512}
 
 
@@ -234,6 +235,7 @@ void ${name}_process(struct fx_ctx *ctx, s32 *left_buf, s32 *right_buf, u32 num_
 
 LOWPASS_PY = Template(PY_HEAD + '''USE_MASTER = True
 KNOBS = ["TREBLE"]
+KNOB_LABELS = {"TREBLE": "Corte Agudos"}
 DEFAULT_KNOBS = {"TREBLE": 512}
 
 
@@ -315,6 +317,7 @@ void ${name}_process(struct fx_ctx *ctx, s32 *left_buf, s32 *right_buf, u32 num_
 
 TREMOLO_PY = Template(PY_HEAD + '''USE_MASTER = True
 KNOBS = ["MOD_SPEED", "MOD_FX"]
+KNOB_LABELS = {"MOD_SPEED": "Velocidade", "MOD_FX": "Profundidade"}
 DEFAULT_KNOBS = {"MOD_SPEED": 300, "MOD_FX": 800}
 
 
@@ -425,6 +428,7 @@ ECHO_DAMP_COEFF_Q15 = 18000
 
 USE_MASTER = True
 KNOBS = ["DLY_TIME", "DLY_MIX", "MIDDLE"]
+KNOB_LABELS = {"DLY_TIME": "Tempo do Eco", "DLY_MIX": "Mix do Eco", "MIDDLE": "Feedback"}
 DEFAULT_KNOBS = {"DLY_TIME": 300, "DLY_MIX": 500, "MIDDLE": 500}
 
 

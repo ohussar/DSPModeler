@@ -36,7 +36,8 @@ __all__ = [
     "Overflow32", "set_strict", "i32", "u32", "s32", "s16", "u16", "u8", "fx_abs",
     "chk32", "mul32", "cdiv", "clamp_s", "mq12", "mq15",
     "soft_clip", "s24", "glide8", "sin_q12", "hann_q12", "read_delay_q4", "lp_next", "zeros",
-    "knob_q12", "q", "q12", "q15", "q8", "q4",
+    "knob_q12", "knob_q15", "knob_range", "knob_snap", "knob_val", "map_knob_raw", "ui_to_raw_knob",
+    "parse_knob_range_spec", "q", "q12", "q15", "q8", "q4",
     "dbfs", "lowpass_coeff_q15", "lowpass_fc", "db_to_q12", "ms_to_samples",
     "hz_to_lfo_step", "knob_index", "biquad_peaking_q12", "eq_dip_lr",
 ]
@@ -183,10 +184,198 @@ def zeros(n):
     return [0] * n
 
 
-def knob_q12(ctx, k):
-    """Knob 0..1023 -> 0..4095 sem divisão. Espelha fx_knob_q12()."""
-    v = ctx.knob[k]
-    return (v << 2) + (v >> 8)
+def map_knob_raw(v, lo, hi):
+    """Mapeia ADC 0..1023 para [lo .. hi] inteiro (idêntico a fx_knob_map em C)."""
+    if isinstance(lo, float) or isinstance(hi, float):
+        raise ValueError("map_knob_raw() espera inteiros; use knob_q12(ctx, k, lo, hi) ou knob_q15(ctx, k, lo, hi)")
+    vi = max(0, min(1023, int(v)))
+    lo_i = chk32(int(lo), "knob lo")
+    hi_i = chk32(int(hi), "knob hi")
+    scaled = vi * 1049601
+    if hi_i >= lo_i:
+        return chk32(lo_i + (((scaled * (hi_i - lo_i)) + (1 << 29)) >> 30), "fx_knob_map")
+    return chk32(lo_i - (((scaled * (lo_i - hi_i)) + (1 << 29)) >> 30), "fx_knob_map")
+
+
+def ui_to_raw_knob(val, ui_min, ui_max, scale=None):
+    """Converte um valor na escala humana [ui_min .. ui_max] para ADC 0..1023."""
+    if scale == "snap":
+        lo_i = int(round(float(ui_min)))
+        hi_i = int(round(float(ui_max)))
+        if hi_i <= lo_i:
+            return 0
+        num_steps = hi_i - lo_i + 1
+        step = max(0, min(num_steps - 1, int(round(float(val))) - lo_i))
+        return max(0, min(1023, ((step * 2 + 1) * 512) // num_steps))
+    lo, hi = float(ui_min), float(ui_max)
+    if hi == lo:
+        return 0
+    t = max(0.0, min(1.0, (float(val) - lo) / (hi - lo)))
+    return int(round(t * 1023.0))
+
+
+def parse_knob_range_spec(knob_name, spec):
+    """Valida e normaliza um item de KNOB_RANGES: (min, max), (min, max, scale) ou dict."""
+    bits_map = {"int": 0, "snap": 0, "q4": 4, "q8": 8, "q12": 12, "q15": 15}
+    if isinstance(spec, dict):
+        if "min" not in spec or "max" not in spec:
+            raise ValueError("range do knob '%s': dict deve conter 'min' e 'max'" % knob_name)
+        lo = spec["min"]
+        hi = spec["max"]
+        scale_raw = spec.get("scale")
+    elif isinstance(spec, (tuple, list)) and len(spec) in (2, 3):
+        lo = spec[0]
+        hi = spec[1]
+        scale_raw = spec[2] if len(spec) == 3 else None
+    else:
+        raise ValueError(
+            "range do knob '%s' inválido: use (min, max) ou (min, max, 'q12'|'q15'|'q8'|'q4'|'int')"
+            % knob_name
+        )
+
+    if isinstance(lo, bool) or isinstance(hi, bool) or not isinstance(lo, (int, float)) or not isinstance(hi, (int, float)):
+        raise ValueError("range do knob '%s': limites devem ser números" % knob_name)
+
+    if scale_raw is None:
+        if isinstance(lo, int) and isinstance(hi, int):
+            scale = "int"
+            bits = 0
+            ui_min = int(lo)
+            ui_max = int(hi)
+            fw_lo = ui_min
+            fw_hi = ui_max
+            unscaled_float = False
+        else:
+            scale = "float"
+            bits = 0
+            ui_min = float(lo)
+            ui_max = float(hi)
+            fw_lo = None
+            fw_hi = None
+            unscaled_float = True
+    else:
+        sc = str(scale_raw).strip().lower()
+        if sc not in bits_map:
+            raise ValueError(
+                "escala inválida %r no knob '%s' (use 'int', 'snap', 'q12', 'q15', 'q8' ou 'q4')"
+                % (scale_raw, knob_name)
+            )
+        scale = sc
+        bits = bits_map[sc]
+        if sc in ("int", "snap"):
+            ui_min = int(round(float(lo)))
+            ui_max = int(round(float(hi)))
+            fw_lo = ui_min
+            fw_hi = ui_max
+        else:
+            ui_min = float(lo)
+            ui_max = float(hi)
+            fw_lo = q(lo, bits)
+            fw_hi = q(hi, bits)
+        unscaled_float = False
+
+    if scale in ("int", "snap"):
+        decimals = 0
+        step = 1
+    else:
+        span = abs(float(ui_max) - float(ui_min))
+        if round(float(ui_min), 2) != float(ui_min) or round(float(ui_max), 2) != float(ui_max) or span < 1.0:
+            decimals = 3
+            step = 0.001
+        elif span >= 50.0:
+            decimals = 1
+            step = 0.1
+        else:
+            decimals = 2
+            step = 0.01
+
+    return {
+        "ui_min": ui_min,
+        "ui_max": ui_max,
+        "fw_lo": fw_lo,
+        "fw_hi": fw_hi,
+        "scale": scale,
+        "bits": bits,
+        "decimals": decimals,
+        "step": step,
+        "unscaled_float": unscaled_float,
+        "custom_range": True,
+    }
+
+
+def knob_range(ctx, k, lo, hi):
+    """Mapeia o knob k (0..1023) para a faixa inteira [lo .. hi]. Espelha fx_knob_map()."""
+    return map_knob_raw(ctx.knob[k], lo, hi)
+
+
+def knob_snap(ctx, k, lo, hi, hyst=10):
+    """Mapeia o knob k (0..1023) para um passo inteiro [lo .. hi] com histerese (+-10 ADC).
+    Espelha fx_knob_snap() em C.
+    """
+    idx = k if isinstance(k, int) else knob_index(k)
+    v = max(0, min(1023, int(ctx.knob[idx])))
+    lo_i = chk32(int(lo), "knob_snap lo")
+    hi_i = chk32(int(hi), "knob_snap hi")
+    if hi_i <= lo_i:
+        return lo_i
+    num_steps = hi_i - lo_i + 1
+    if num_steps > 254:
+        return map_knob_raw(v, lo_i, hi_i)
+    candidate = (v * num_steps) >> 10
+    if candidate >= num_steps:
+        candidate = num_steps - 1
+    snap_mem = getattr(ctx, "_knob_snap", None)
+    if snap_mem is None:
+        snap_mem = {}
+        ctx._knob_snap = snap_mem
+    prev = snap_mem.get(idx)
+    if prev is None or prev >= num_steps:
+        snap_mem[idx] = candidate
+        return lo_i + candidate
+    if candidate != prev:
+        center = ((prev * 2 + 1) * 512) // num_steps
+        half_width = 512 // num_steps
+        if (v > center + half_width + hyst) or (center > half_width + hyst and v < center - half_width - hyst):
+            prev = candidate
+            snap_mem[idx] = prev
+    return lo_i + prev
+
+
+def knob_q12(ctx, k, lo=None, hi=None):
+    """Knob 0..1023 -> 0..4095 sem divisão, ou [q12(lo) .. q12(hi)] se lo/hi forem passados."""
+    if lo is None and hi is None:
+        v = ctx.knob[k]
+        return (v << 2) + (v >> 8)
+    if lo is None or hi is None:
+        raise ValueError("knob_q12() aceita 2 ou 4 argumentos: knob_q12(ctx, k) ou knob_q12(ctx, k, lo, hi)")
+    return map_knob_raw(ctx.knob[k], q12(lo), q12(hi))
+
+
+def knob_q15(ctx, k, lo=None, hi=None):
+    """Knob 0..1023 -> 0..32767, ou [q15(lo) .. q15(hi)] se lo/hi forem passados."""
+    if lo is None and hi is None:
+        return map_knob_raw(ctx.knob[k], 0, 32767)
+    if lo is None or hi is None:
+        raise ValueError("knob_q15() aceita 2 ou 4 argumentos: knob_q15(ctx, k) ou knob_q15(ctx, k, lo, hi)")
+    return map_knob_raw(ctx.knob[k], q15(lo), q15(hi))
+
+
+def knob_val(ctx, k):
+    """Lê o knob já convertido pelo range declarado em KNOB_RANGES (ou bruto 0..1023)."""
+    idx = k if isinstance(k, int) else knob_index(k)
+    ranges = getattr(ctx, "_knob_ranges", None)
+    if ranges and idx in ranges:
+        entry = ranges[idx]
+        if entry["unscaled_float"]:
+            raise ValueError(
+                "knob '%s' tem range float sem escala fixa; declare (min, max, 'q12') em KNOB_RANGES "
+                "ou use knob_q12(ctx, KNOB_%s, min, max)"
+                % (KNOB_NAMES[idx], KNOB_NAMES[idx])
+            )
+        if entry["scale"] == "snap":
+            return knob_snap(ctx, idx, entry["fw_lo"], entry["fw_hi"])
+        return map_knob_raw(ctx.knob[idx], entry["fw_lo"], entry["fw_hi"])
+    return ctx.knob[idx]
 
 
 def knob_index(name):

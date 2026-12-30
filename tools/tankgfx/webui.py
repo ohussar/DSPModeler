@@ -197,30 +197,284 @@ def clip_path(clip_id):
 
 # ------------------------------------------------------------------ inspeção de efeitos e estado
 
-def _read_py_meta(py_path):
-    """Lê KNOBS, DEFAULT_KNOBS e USE_MASTER de um arquivo .py sem executá-lo."""
-    knobs = []
-    defaults = {}
-    use_master = True
+def _default_master_meta():
+    return {
+        "label": "Volume Master",
+        "hint": "Volume geral do banco (0..2x, unidade em 512)",
+        "min": 0,
+        "max": 1023,
+        "step": 1,
+        "decimals": 0,
+        "scale": "raw",
+        "bits": 0,
+        "fw_lo": 0,
+        "fw_hi": 1023,
+        "custom_range": False,
+        "choices": [],
+    }
+
+
+def _meta_from_range_entry(entry, label="", hint="", choices=None):
+    return {
+        "label": label,
+        "hint": hint or label,
+        "min": entry["ui_min"],
+        "max": entry["ui_max"],
+        "step": entry["step"],
+        "decimals": entry["decimals"],
+        "scale": entry["scale"],
+        "bits": entry["bits"],
+        "fw_lo": entry["fw_lo"],
+        "fw_hi": entry["fw_hi"],
+        "custom_range": True,
+        "choices": list(choices) if choices else [],
+    }
+
+
+def _raw_knob_meta(label="", hint="", choices=None):
+    return {
+        "label": label,
+        "hint": hint or label,
+        "min": 0,
+        "max": 1023,
+        "step": 1,
+        "decimals": 0,
+        "scale": "raw",
+        "bits": 0,
+        "fw_lo": 0,
+        "fw_hi": 1023,
+        "custom_range": False,
+        "choices": list(choices) if choices else [],
+    }
+
+
+def _ast_eval_num_safe(node, env):
     try:
-        tree = ast.parse(py_path.read_text(encoding="utf-8"), filename=str(py_path))
+        return transpile._const_eval_num(node, env, "<webui>")
+    except Exception:
+        return None
+
+
+def _parse_range_ast_safe(knob_name, v_node, env):
+    if not isinstance(v_node, (ast.Tuple, ast.List)) or len(v_node.elts) not in (2, 3):
+        return None
+    elts = v_node.elts
+    if (len(elts) == 2 and all(isinstance(e, ast.Call) and isinstance(e.func, ast.Name)
+                               and e.func.id in transpile.Q_SCALE_FUNCS and not e.keywords and len(e.args) == 1
+                               for e in elts)
+            and elts[0].func.id == elts[1].func.id):
+        u0 = _ast_eval_num_safe(elts[0].args[0], env)
+        u1 = _ast_eval_num_safe(elts[1].args[0], env)
+        if u0 is None or u1 is None:
+            return None
+        spec = (u0, u1, elts[0].func.id)
+    else:
+        u0 = _ast_eval_num_safe(elts[0], env)
+        u1 = _ast_eval_num_safe(elts[1], env)
+        if u0 is None or u1 is None:
+            return None
+        if len(elts) == 3:
+            if not (isinstance(elts[2], ast.Constant) and isinstance(elts[2].value, str)):
+                return None
+            spec = (u0, u1, elts[2].value)
+        else:
+            spec = (u0, u1)
+    try:
+        return fixed.parse_knob_range_spec(knob_name, spec)
+    except Exception:
+        return None
+
+
+def _read_py_meta_text(code_text, filename="<slot>"):
+    """Lê KNOBS, KNOB_LABELS, KNOB_RANGES, KNOB_CHOICES, DEFAULT_KNOBS e USE_MASTER de código Python sem executá-lo."""
+    knobs = []
+    labels = {}
+    ranges = {}
+    choices = {}
+    raw_defaults = {}
+    use_master = True
+    env = {}
+    try:
+        tree = ast.parse(code_text, filename=filename)
         for stmt in tree.body:
             if not (isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name)):
                 continue
             key = stmt.targets[0].id
-            try:
-                val = ast.literal_eval(stmt.value)
-            except Exception:
-                continue
-            if key == "KNOBS" and isinstance(val, (list, tuple)):
-                knobs = [str(x).upper().replace("KNOB_", "") for x in val]
-            elif key == "DEFAULT_KNOBS" and isinstance(val, dict):
-                defaults = {str(k).upper().replace("KNOB_", ""): int(v) for k, v in val.items()}
+            if key == "KNOBS":
+                try:
+                    val = ast.literal_eval(stmt.value)
+                    if isinstance(val, (list, tuple)):
+                        knobs = [str(x).upper().replace("KNOB_", "") for x in val]
+                    elif isinstance(val, dict):
+                        knobs = []
+                        for k, v in val.items():
+                            kn = str(k).upper().replace("KNOB_", "")
+                            knobs.append(kn)
+                            labels[kn] = str(v).strip()
+                except Exception:
+                    pass
+            elif key == "KNOB_LABELS":
+                try:
+                    val = ast.literal_eval(stmt.value)
+                    if isinstance(val, dict):
+                        for k, v in val.items():
+                            kn = str(k).upper().replace("KNOB_", "")
+                            labels[kn] = str(v).strip()
+                except Exception:
+                    pass
+            elif key == "KNOB_RANGES" and isinstance(stmt.value, ast.Dict):
+                for k_node, v_node in zip(stmt.value.keys, stmt.value.values):
+                    if isinstance(k_node, ast.Constant) and isinstance(k_node.value, str):
+                        kn = str(k_node.value).upper().replace("KNOB_", "")
+                        parsed = _parse_range_ast_safe(kn, v_node, env)
+                        if parsed is not None:
+                            ranges[kn] = parsed
+            elif key == "KNOB_CHOICES":
+                try:
+                    val = ast.literal_eval(stmt.value)
+                    if isinstance(val, dict):
+                        for k, v in val.items():
+                            if isinstance(v, (list, tuple)) and v:
+                                kn = str(k).upper().replace("KNOB_", "")
+                                choices[kn] = [str(item) for item in v]
+                except Exception:
+                    pass
+            elif key == "DEFAULT_KNOBS":
+                try:
+                    val = ast.literal_eval(stmt.value)
+                    if isinstance(val, dict):
+                        for k, v in val.items():
+                            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                                raw_defaults[str(k).upper().replace("KNOB_", "")] = v
+                except Exception:
+                    pass
             elif key == "USE_MASTER":
-                use_master = bool(val)
+                try:
+                    use_master = bool(ast.literal_eval(stmt.value))
+                except Exception:
+                    pass
+            elif key not in ("STATE", "STATE_TYPES", "RAM_A", "RAM_B"):
+                num = _ast_eval_num_safe(stmt.value, env)
+                if num is not None:
+                    env[key] = num
+
+        # Infere faixas de chamadas knob_range/knob_snap/knob_q12/knob_q15 para knobs não listados em KNOB_RANGES
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)):
+                continue
+            fn = node.func.id
+            if fn not in ("knob_range", "knob_snap", "knob_q12", "knob_q15") or len(node.args) != 4:
+                continue
+            kn = None
+            arg_k = node.args[1]
+            if isinstance(arg_k, ast.Name) and arg_k.id.startswith("KNOB_"):
+                kn = arg_k.id[5:]
+            elif isinstance(arg_k, ast.Constant) and isinstance(arg_k.value, str):
+                kn = arg_k.value.upper().replace("KNOB_", "")
+            elif isinstance(arg_k, ast.Constant) and isinstance(arg_k.value, int) and 0 <= arg_k.value < len(fixed.KNOB_NAMES):
+                kn = fixed.KNOB_NAMES[arg_k.value]
+            if not kn or kn in ranges:
+                continue
+            u0 = _ast_eval_num_safe(node.args[2], env)
+            u1 = _ast_eval_num_safe(node.args[3], env)
+            if u0 is None or u1 is None:
+                continue
+            scale = "snap" if fn == "knob_snap" else ("int" if fn == "knob_range" else ("q12" if fn == "knob_q12" else "q15"))
+            try:
+                ranges[kn] = fixed.parse_knob_range_spec(kn, (u0, u1, scale))
+            except Exception:
+                pass
     except Exception:
         pass
-    return knobs, defaults, use_master
+
+    knob_meta = {}
+    all_keys = (
+        list(knobs)
+        + [k for k in labels if k not in knobs]
+        + [k for k in ranges if k not in knobs and k not in labels]
+        + [k for k in choices if k not in knobs and k not in labels and k not in ranges]
+    )
+    for kn in all_keys:
+        lbl = labels.get(kn, "")
+        ch = choices.get(kn, [])
+        if kn in ranges:
+            knob_meta[kn] = _meta_from_range_entry(ranges[kn], label=lbl, hint=lbl, choices=ch)
+        elif ch:
+            entry = fixed.parse_knob_range_spec(kn, (0, len(ch) - 1, "snap"))
+            knob_meta[kn] = _meta_from_range_entry(entry, label=lbl, hint=lbl, choices=ch)
+        elif lbl:
+            knob_meta[kn] = _raw_knob_meta(label=lbl, hint=lbl)
+    if use_master and "MASTER" not in knob_meta:
+        knob_meta["MASTER"] = _default_master_meta()
+
+    defaults = {}
+    for kn, val in raw_defaults.items():
+        if kn in ranges:
+            defaults[kn] = fixed.ui_to_raw_knob(val, ranges[kn]["ui_min"], ranges[kn]["ui_max"], scale=ranges[kn]["scale"])
+        else:
+            defaults[kn] = max(0, min(1023, int(round(val))))
+    return knobs, defaults, use_master, knob_meta
+
+
+def _read_py_meta(py_path):
+    """Lê metadados de um arquivo slots_py/*.py sem executá-lo."""
+    try:
+        code_text = py_path.read_text(encoding="utf-8")
+    except Exception:
+        return [], {}, True, {"MASTER": _default_master_meta()}
+    return _read_py_meta_text(code_text, filename=str(py_path))
+
+
+_C_HARMONIST_INTERVALS = [
+    "- Off", "-8ª", "-6ª", "-5ª", "-4ª", "-3ª", "0 Detune", "+3ª", "+4ª", "+5ª", "+6ª", "+8ª"
+]
+
+_C_KNOB_CHOICES = {
+    "harmonist": {
+        "TYPE": ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"],
+        "MOD_FX": [
+            "1 Maior", "2 Menor Nat.", "3 Menor Harm.", "4 Menor Melód.",
+            "5 Dórico", "6 Mixolídio", "7 Frígio", "8 Lídio",
+            "9 Fríg. Dom.", "A Penta Maior", "b Penta Menor", "u Blues Menor", "c Cromático",
+        ],
+        "DLY_TIME": _C_HARMONIST_INTERVALS,
+        "RVB_DECAY": _C_HARMONIST_INTERVALS,
+    },
+}
+
+
+def _read_c_knob_meta(h_path, use_master=True):
+    """Extrai labels documentados nos comentários `- KNOB_X : descrição` de headers C e opções discretas conhecidas."""
+    meta = {}
+    eff_name = h_path.stem.lower() if h_path else ""
+    known_choices = _C_KNOB_CHOICES.get(eff_name, {})
+    if h_path and h_path.exists():
+        try:
+            text = h_path.read_text(encoding="utf-8")
+            for m in re.finditer(r"-\s*KNOB_([A-Z0-9_]+)\s*:\s*([^\r\n*]+)", text):
+                kn = m.group(1).strip().upper()
+                desc = m.group(2).strip()
+                desc = re.sub(r"^\(motor\)\s*", "", desc).strip()
+                hint = desc.rstrip(":").strip()
+                short = re.split(r"\s*\(", hint, maxsplit=1)[0].rstrip(":+ ").strip()
+                if not short:
+                    short = hint
+                if kn and short:
+                    ch = known_choices.get(kn)
+                    if ch:
+                        entry = fixed.parse_knob_range_spec(kn, (0, len(ch) - 1, "snap"))
+                        meta[kn] = _meta_from_range_entry(entry, label=short, hint=hint, choices=ch)
+                    else:
+                        meta[kn] = _raw_knob_meta(label=short, hint=hint)
+        except Exception:
+            pass
+    for kn, ch in known_choices.items():
+        if kn not in meta:
+            entry = fixed.parse_knob_range_spec(kn, (0, len(ch) - 1, "snap"))
+            meta[kn] = _meta_from_range_entry(entry, label=kn, hint=kn, choices=ch)
+    if use_master and "MASTER" not in meta:
+        meta["MASTER"] = _default_master_meta()
+    return meta
 
 
 def _safe_effect_name(name):
@@ -240,17 +494,20 @@ def build_state():
             bank_map.setdefault(eff, []).append(i)
         py_p = project.SLOTS_PY / (eff + ".py") if eff else None
         c_p = project.SLOTS / (eff + ".c") if eff else None
+        use_master = bool(b.get("use_master", True))
+        knob_meta = {}
         if not eff:
             origin = "empty"
             knobs = []
         elif py_p and py_p.exists():
             origin = "python"
-            knobs, _defs, _um = _read_py_meta(py_p)
+            knobs, _defs, _um, knob_meta = _read_py_meta(py_p)
             if not knobs and eff in c_effects:
                 knobs = [k[5:] for k in c_effects[eff].knobs]
         elif c_p and c_p.exists():
             origin = "c"
             knobs = [k[5:] for k in c_effects[eff].knobs] if eff in c_effects else []
+            knob_meta = _read_c_knob_meta(project.SLOTS / (eff + ".h"), use_master=use_master)
         else:
             origin = "missing"
             knobs = []
@@ -259,9 +516,10 @@ def build_state():
             "seg": b.get("seg", " "),
             "rgb": b.get("rgb", [0, 0, 0]),
             "effect": eff,
-            "use_master": bool(b.get("use_master", True)),
+            "use_master": use_master,
             "origin": origin,
             "knobs": knobs,
+            "knob_meta": knob_meta,
         })
 
     # Reúne todos os efeitos (Python e C)
@@ -273,13 +531,14 @@ def build_state():
                 continue
             name = py_file.stem
             seen.add(name)
-            knobs, defaults, um = _read_py_meta(py_file)
+            knobs, defaults, um, knob_meta = _read_py_meta(py_file)
             effects_out.append({
                 "name": name,
                 "origin": "python",
                 "editable": True,
                 "banks": bank_map.get(name, []),
                 "knobs": knobs,
+                "knob_meta": knob_meta,
                 "default_knobs": defaults,
                 "use_master": um,
             })
@@ -287,14 +546,16 @@ def build_state():
     for name, eff in sorted(c_effects.items()):
         if name in seen:
             continue
+        um = csim.effect_use_master(name)
         effects_out.append({
             "name": name,
             "origin": "c",
             "editable": False,
             "banks": bank_map.get(name, []),
             "knobs": [k[5:] for k in eff.knobs],
+            "knob_meta": _read_c_knob_meta(eff.header, use_master=um),
             "default_knobs": {},
-            "use_master": csim.effect_use_master(name),
+            "use_master": um,
         })
 
     bin_path = project.FIRMWARE / "build" / "tankg_fx_app.bin"
@@ -523,6 +784,7 @@ def test_effect_offline(payload):
     for ev in (payload.get("events") or []):
         events.append(sim.parse_event(str(ev)))
 
+    knob_info = None
     if _is_c_effect(name):
         try:
             res = csim.run_c_effect(name, samples, knobs=knobs, events=events, tail_s=tail_s)
@@ -540,6 +802,9 @@ def test_effect_offline(payload):
         else:
             label = "slots_py/%s.py" % (name if _safe_effect_name(name) else "editor")
 
+        k_list, k_defs, k_um, k_meta = _read_py_meta_text(code, label)
+        knob_info = {"knobs": k_list, "knob_meta": k_meta, "default_knobs": k_defs, "use_master": k_um}
+
         try:
             mod = _exec_effect_code(code, label)
         except SyntaxError as exc:
@@ -556,7 +821,7 @@ def test_effect_offline(payload):
     # Forma de onda mono combinada (pico de L/R)
     mono_out = [l if abs(l) >= abs(r) else r for l, r in zip(res["out_l"], res["out_r"])]
     stamp = int(time.time() * 1000)
-    return {
+    resp = {
         "ok": True,
         "peak_in_dbfs": round(fixed.dbfs(res["peak_in"]), 1),
         "peak_out_dbfs": round(fixed.dbfs(res["peak_out"]), 1),
@@ -569,6 +834,9 @@ def test_effect_offline(payload):
         "in_url": "/api/audio/clip/%s?t=%d" % (urllib.parse.quote(clip_id), stamp),
         "out_url": "/api/audio/last?t=%d" % stamp,
     }
+    if knob_info is not None:
+        resp["knob_info"] = knob_info
+    return resp
 
 
 def upload_custom_wav(payload):
@@ -650,10 +918,7 @@ def _load_clip_padded(clip_id):
 
 def _init_live_ctx(mod, knobs_dict):
     ctx = sim.Ctx()
-    for name, val in getattr(mod, "DEFAULT_KNOBS", {}).items():
-        ctx.knob[fixed.knob_index(name)] = max(0, min(1023, int(val)))
-    for k, val in (knobs_dict or {}).items():
-        ctx.knob[fixed.knob_index(k)] = max(0, min(1023, int(val)))
+    sim.configure_ctx_knobs(ctx, mod, knobs_dict)
     for field, spec in getattr(mod, "STATE", {}).items():
         if isinstance(spec, tuple):
             setattr(ctx.state, field, int(spec[1]) if len(spec) > 1 else 0)
@@ -735,6 +1000,9 @@ def live_start(payload):
     else:
         label = "slots_py/%s.py" % (name if _safe_effect_name(name) else "editor")
 
+    k_list, k_defs, k_um, k_meta = _read_py_meta_text(code, label)
+    knob_info = {"knobs": k_list, "knob_meta": k_meta, "default_knobs": k_defs, "use_master": k_um}
+
     try:
         mod = _exec_effect_code(code, label)
     except SyntaxError as exc:
@@ -771,6 +1039,7 @@ def live_start(payload):
         "pos_s": round(pos / float(fixed.FS), 2),
         "bypassed": bypassed,
         "rgb": rgb_copy,
+        "knob_info": knob_info,
     }
 
 
