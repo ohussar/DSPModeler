@@ -1,6 +1,6 @@
 # TANK-G FX BASE (M-VAVE Tank-G v2)
 
-Observação: Este projeto foi desenvolvido com auxílio de modelos de IA generativos.
+Observação: Este projeto foi desenvolvido com auxílio de modelos de IA generativos. Os dois efeitos em C já incluídos (`firmware/slots/posthaze.*` e `firmware/slots/harmonist.*`) foram gerados por IA.
 
 Base bare-metal modular com **sistema de bancos** e **workflow completo em Python** (licença `GPL-3.0-only`, derivada de **GHR AMBIENT 0.11**) para programar quaisquer efeitos na **M-VAVE Tank-G v2** (SoC JieLi AC791N / WL82, `pi32v2`). Testada em hardware real `TANK-Gv2_098`.
 

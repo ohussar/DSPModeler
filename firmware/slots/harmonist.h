@@ -2,6 +2,7 @@
  * Copyright (C) 2026 tankg-fx-base contributors
  *
  * harmonist.h — Banco 2 (display 'H'): Harmonizador Diatônico de 2 vozes
+ * Nota: este efeito foi gerado com auxílio de IA generativa.
  *
  * Harmonizador diatônico inteligente de 2 vozes independentes em 44,1 kHz, com
  * detector de nota monofônico YIN L1-CMNDF em tempo real, 12 tonalidades cromáticas,

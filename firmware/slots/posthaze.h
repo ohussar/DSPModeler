@@ -2,6 +2,7 @@
  * Copyright (C) 2026 tankg-fx-base contributors
  *
  * posthaze.h — Banco 1 (display 'P'): Ambient Ensemble (cordas + drone + reverb)
+ * Nota: este efeito foi gerado com auxílio de IA generativa.
  *
  * Efeito ambiente original (pad de cordas + drone infinito + reverb):
  * combina vozes de cordas polifônicas (oitava abaixo, uníssono e oitava acima),
