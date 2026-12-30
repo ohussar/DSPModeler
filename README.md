@@ -1,5 +1,7 @@
 # TANK-G FX BASE (M-VAVE Tank-G v2)
 
+Observação: Este projeto foi desenvolvido com auxílio de modelos de IA generativos.
+
 Base bare-metal modular com **sistema de bancos** e **workflow completo em Python** (licença `GPL-3.0-only`, derivada de **GHR AMBIENT 0.11**) para programar quaisquer efeitos na **M-VAVE Tank-G v2** (SoC JieLi AC791N / WL82, `pi32v2`). Testada em hardware real `TANK-Gv2_098`.
 
 > O PID USB foi atualizado de `0x000A` para `0x000B` para que o Windows reconheça automaticamente as novas interfaces de áudio ao plugar a pedaleira.
