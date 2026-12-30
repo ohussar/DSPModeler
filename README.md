@@ -55,19 +55,11 @@ Outros comandos úteis: `python tgfx.py assign <banco> <efeito|none>`, `python t
 - Dentro do banco ativo, **todos os 4 footswitches (`A, B, C, D`, tap e hold)** e os **4 anéis RGB** pertencem ao efeito, junto com posse exclusiva da arena de **352 KiB** (`ram_a` 160 KiB + `ram_b` 192 KiB) e `state` de **2 KiB** (zerado automaticamente antes de `init()`).
 - Os bancos são definidos em [`firmware/banks.json`](firmware/banks.json), que gera [`firmware/fx_slots.c`](firmware/fx_slots.c) automaticamente.
 - Com `"use_master": true`, o motor adiciona `KNOB_MASTER` à UI e aplica ganho `0..2×` (unidade em 12h) + `soft_clip()`.
-
-<<<<<<< HEAD
+- 
 ## Aviso de risco e requisitos
-- **Use por sua conta e risco:** sempre execute `1_BACKUP.bat` (ou `python tgfx.py backup`) e guarde seu backup original em local seguro antes de gravar qualquer firmware. Os backups, dumps e logs em `installer/` são bloqueados pelo `.gitignore` e nunca devem ser enviados para o Git.
+- **Use por sua conta e risco:** sempre execute `1_BACKUP.bat` (ou `python tgfx.py backup`) e guarde seu backup original em local seguro antes de gravar qualquer firmware.
 - **Requisitos no Windows:** Python 3.11+ e a toolchain JieLi `pi32v2` instalada em `C:\JL\pi32\bin\` (headers em `C:\JL\pi32\pi32v2-include`).
 - **Sempre utilize com cuidado**: Mesmo quando programando o efeito em Python, certifique-se de que tudo está correto (números, operações, etc.), pois apenas um número errado pode não só distorcer o áudio mas também produzir um volume extremamente alto, então fique atento com overflows, *bit flips* e outros casos.
 
-=======
-
-## Aviso de risco e requisitos
-- **Use por sua conta e risco:** sempre execute `1_BACKUP.bat` (ou `python tgfx.py backup`) e guarde seu backup original em local seguro antes de gravar qualquer firmware. Os backups, dumps e logs em `installer/` são bloqueados pelo `.gitignore` e nunca devem ser enviados para o Git.
-- **Requisitos no Windows:** Python 3.11+ e a toolchain JieLi `pi32v2` instalada em `C:\JL\pi32\bin\` (headers em `C:\JL\pi32\pi32v2-include`).
-- **Sempre utilize com cuidado**: Mesmo quando programando o efeito em python, certifique-se que tudo está correto (números, operações, etc.), pois apenas um número errado pode não só distorcer o áudio mas também produzir um volume extremamente alto, então fique atento com bit - flips e outros casos.
->>>>>>> 5b8e190ce8d41a9948d7be01843c28c6e0f5e3c0
 ## Licença e créditos
 `GPL-3.0-only` — veja [`LICENSING.md`](LICENSING.md) e [`LICENSE`](LICENSE). Créditos: **GerbilHamster Records** (GHR AMBIENT 0.11), **Leo Kuroshita / Hügelton Instruments** (Felucca USB-MIDI) e **kagaimiq** (`jielie` / `jl-uboot-tool`). Áudios de teste DI em `proto/audio_teste/` têm licenças próprias (CC-BY-4.0, CC0 e Domínio Público — veja [`proto/audio_teste/CREDITS.txt`](proto/audio_teste/CREDITS.txt)).
