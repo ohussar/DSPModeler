@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 tankg-fx-base contributors
  *
- * posthaze.c — Motor DSP do efeito Posthaze Infinite Ensemble (Banco 1 'P')
+ * posthaze.c — Motor DSP do efeito Ambient Ensemble (Banco 1 'P')
  *
  * Arquitetura de processamento:
  *   1. Entrada 44,1 kHz -> decimação 2x (filtro passa-baixa anti-aliasing + corte DC) -> 22,05 kHz.
@@ -14,7 +14,7 @@
  *      oitava acima (+1 oct) e oitava abaixo (-1 oct), somadas ao uníssono e filtradas por Tone.
  *   5. Drone infinito: grava continuamente o sinal de cordas quando desligado; ao congelar (botão B),
  *      reproduz 4 grãos defasados e levemente desafinados sobre o trecho capturado.
- *   6. Chorus Ensemble de 3 fases (estilo Solina/ARP BBD): 3 leituras moduladas a 0°, 120° e 240°
+ *   6. Chorus Ensemble de 3 fases (BBD): 3 leituras moduladas a 0°, 120° e 240°
  *      abertas em estéreo L/R.
  *   7. Eco analógico paralelo (até ~1,45 s): delay fracionário modulado com tap secundário 3/4,
  *      filtro passa-baixa no feedback, corte DC e saturação suave (soft_clip).
@@ -148,7 +148,7 @@ struct posthaze_state {
     u8  strings_enabled;
     struct drone_grain grains[DRONE_NUM_GRAINS];
 
-    /* Chorus ensemble de 3 fases (Solina/ARP) */
+    /* Chorus ensemble de 3 fases (BBD) */
     u32 ensemble_write_idx;
     u32 lfo_slow_phase;     /* LFO lento de varredura larga */
     u32 lfo_fast_phase;     /* LFO rápido de brilho/vibrato */

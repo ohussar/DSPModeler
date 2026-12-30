@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 tankg-fx-base contributors
  *
- * harmonist.c — Motor DSP do Harmonist diatônico (Banco 2 'H')
+ * harmonist.c — Motor DSP do Harmonizador Diatônico (Banco 2 'H')
  *
  * Arquitetura de processamento:
  *   1. Áudio principal em 44,1 kHz (latência média do pitch-shifter ~= 24 ms):
@@ -9,7 +9,7 @@
  *        complementar (w0 + w1 = 1,0) acoplada a uma fase de 27 bits, evitando cliques
  *        tanto para cima quanto para baixo.
  *      - S-Bend (botão D) multiplica suavemente a razão das vozes ativas até 2,0x (+1 oct).
- *        Se ambas as vozes estiverem desligadas ou em '-', atua como Whammy standalone.
+ *        Se ambas as vozes estiverem desligadas ou em '-', atua como pitch-glide standalone (+1 oct).
  *   2. Detector de altura monofônico YIN (L1-CMNDF) decimado 4x para 11,025 kHz:
  *      - Filtro passa-baixa de 2 polos (~850 Hz) isola a fundamental da guitarra.
  *      - A busca de lags (8..154 amostras ~= 71,6 Hz .. 1378 Hz) é fatiada em 4 blocos de
@@ -481,7 +481,7 @@ void harmonist_control(struct fx_ctx *ctx)
     st->sbend_step_q16    = 65536u / (1760u + ((glide_raw * glide_raw) >> 10) * 60u);
     harmonist_update_rings(ctx, st);
 
-    /* Modo Whammy standalone caso S-Bend seja ligado sem nenhuma voz ativa */
+    /* Modo pitch-glide standalone (+1 oct) caso S-Bend seja ligado sem nenhuma voz ativa */
     if (st->sbend_enabled
         && (!st->voice1_enabled || st->voice1_interval == 0u)
         && (!st->voice2_enabled || st->voice2_interval == 0u)) {

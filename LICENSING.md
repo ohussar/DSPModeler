@@ -40,4 +40,4 @@ Uses `pid.codes` test VID **`0x1209`**, PID **`0x000B`** (bumped from GHR AMBIEN
 
 ## Trademarks
 
-"M-VAVE" and "Tank-G" belong to their respective owners. "Felucca" and "Hügelton Instruments" belong to Hügelton Instruments. "JieLi" belongs to Zhuhai Jieli Technology. "BOSS" and "Harmonist" belong to Roland Corporation. "Posthaze" is referenced descriptively only. This project is not affiliated with or endorsed by any of them.
+"M-VAVE" and "Tank-G" belong to their respective owners. "Felucca" and "Hügelton Instruments" belong to Hügelton Instruments. "JieLi" belongs to Zhuhai Jieli Technology. Any other third-party product names belong to their respective trademark holders; this project is an independent open-source implementation and is not affiliated with or endorsed by any of them.

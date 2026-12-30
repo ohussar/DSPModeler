@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 tankg-fx-base contributors
  *
- * posthaze.h — Banco 1 (display 'P'): Posthaze Infinite Ensemble
+ * posthaze.h — Banco 1 (display 'P'): Ambient Ensemble (cordas + drone + reverb)
  *
- * Efeito ambiente inspirado no Klowra Posthaze Infinite Ensemble:
+ * Efeito ambiente original (pad de cordas + drone infinito + reverb):
  * combina vozes de cordas polifônicas (oitava abaixo, uníssono e oitava acima),
  * auto-swell (Crescendo), Drone granular infinito, chorus ensemble BBD de 3 fases,
  * eco analógico modulado e reverb estéreo FDN Hadamard de 4 linhas em paralelo.

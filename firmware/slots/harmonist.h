@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 tankg-fx-base contributors
  *
- * harmonist.h — Banco 2 (display 'H'): Harmonist (inspirado no Boss PS-6)
+ * harmonist.h — Banco 2 (display 'H'): Harmonizador Diatônico de 2 vozes
  *
  * Harmonizador diatônico inteligente de 2 vozes independentes em 44,1 kHz, com
  * detector de nota monofônico YIN L1-CMNDF em tempo real, 12 tonalidades cromáticas,
- * 13 escalas e modo S-Bend (+1 oitava com rampa estilo Whammy).
+ * 13 escalas e modo S-Bend (+1 oitava com rampa de pitch-glide).
  *
  * Mapa de knobs (HARMONIST_KNOBS) e o que aparece no display de 7 segmentos:
  *   - KNOB_MASTER     : (motor) Volume geral 0..2x (unidade em 12h) + soft_clip
