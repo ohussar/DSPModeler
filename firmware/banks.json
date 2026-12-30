@@ -29,6 +29,16 @@
       ],
       "effect": "distortion",
       "use_master": true
+    },
+    {
+      "seg": "A",
+      "rgb": [
+        32,
+        0,
+        32
+      ],
+      "effect": "rotary",
+      "use_master": true
     }
   ]
 }

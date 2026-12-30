@@ -663,7 +663,7 @@ public static class TankFlash {
   static bool IsOursId(string id) { return id != null && (id.StartsWith("GHR-") || id.StartsWith("TGFX-")); }
   static bool IsFactoryId(string id) { return id != null && id.StartsWith("TANK-G") && !IsOursId(id); }   // e.g. TANK-Gv2_097 / 098
   static readonly string LOADER_SHA = "d41da6126760c9d66660bcc0cac8d27d221806c5e369a8036921efe68dca5376";
-  public static readonly string OURS_SHA = "2d43935a450ac835d2bf0b4c584ad19c22e334d1a6f5877cdf33409aa72b6b39";
+  public static readonly string OURS_SHA = "f8bd0a0f5a5a6eecc8e3d9db4a9b44d3c6aa43f1b0e122dba534dc95c510fffd";
   const string OURS_FILE = "tankg_fx_app.bin";
   const string HELP = "post the report.txt from this run in an Issue on the project's GitHub page.";
   const string STUCK = "Don't panic: the pedal can always be fixed from its loader. LEAVE IT PLUGGED IN and run 3_RESTORE_FACTORY.bat\r\n     (or the install again) right away. If that stops too, " + HELP;

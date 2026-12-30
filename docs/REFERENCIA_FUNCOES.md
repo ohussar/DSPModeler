@@ -22,24 +22,44 @@ Legenda de disponibilidade na coluna **Onde usar**:
 | `FX_RAM_B_SIZE` | `0x30000` (192 KiB) | `C` | Arena exclusiva de DSP `ctx->ram_b` (não zerada automaticamente). |
 | `FX_BTN_A`, `FX_BTN_B`, `FX_BTN_C`, `FX_BTN_D` | `0, 1, 2, 3` | `PY + C (transpila)` | Índices dos footswitches `A, B, C, D` recebidos em `on_tap` / `on_hold`. |
 | `KNOB_NAMES` | lista de 16 strings | `Só PC / simulação` | Nomes dos 16 canais dos dois multiplexadores 4051 na ordem física do ADC. |
-| `KNOB_MASTER` | `0` | `PY + C (transpila)` | Knob Master (0..1023). Quando `USE_MASTER = True`, o motor aplica `0..2×` + `soft_clip`. |
-| `KNOB_RVB_DECAY` | `1` | `PY + C (transpila)` | Knob *RVB DECAY* (0..1023). |
-| `KNOB_RVB_MIX` | `2` | `PY + C (transpila)` | Knob *RVB MIX* (0..1023). |
-| `KNOB_MOD_SPEED` | `3` | `PY + C (transpila)` | Knob *MOD SPEED* (0..1023). |
-| `KNOB_IR_CAB` | `4` | `PY + C (transpila)` | Knob *IR CAB* (0..1023). |
-| `KNOB_DLY_MIX` | `5` | `PY + C (transpila)` | Knob *DLY MIX* (0..1023). |
-| `KNOB_DLY_TIME` | `6` | `PY + C (transpila)` | Knob *DLY TIME* (0..1023). |
-| `KNOB_MOD_FX` | `7` | `PY + C (transpila)` | Knob *MOD FX* (0..1023). |
-| `KNOB_VOLUME` | `8` | `PY + C (transpila)` | Knob *VOLUME* (0..1023). |
-| `KNOB_GAIN` | `9` | `PY + C (transpila)` | Knob *GAIN* (0..1023). |
-| `KNOB_MIDDLE` | `10` | `PY + C (transpila)` | Knob *MIDDLE* (0..1023). |
-| `KNOB_NOISE_GATE` | `11` | `PY + C (transpila)` | Knob *NOISE GATE* (0..1023). |
-| `KNOB_BASS` | `12` | `PY + C (transpila)` | Knob *BASS* (0..1023). |
-| `KNOB_TYPE` | `13` | `PY + C (transpila)` | Knob *TYPE* (0..1023). |
-| `KNOB_TREBLE` | `14` | `PY + C (transpila)` | Knob *TREBLE* (0..1023). |
-| `KNOB_NC` | `15` | `PY + C (transpila)` | Canal não conectado no multiplexador. |
 | `KNOB_BIT(k)` | `(1u << (k))` | `Só C (firmware)` | Cria a máscara de bits para `FX_BANKS[i].knobs`. |
 | `SEG_A`, `SEG_B`, `SEG_C`, `SEG_D`, `SEG_H`, `SEG_P`, `SEG_DASH`, `SEG_DOT` | máscaras `u8` | `PY + C (transpila)` | Padrões de 7 segmentos (bits `0..6` = `a..g`, bit `7` = ponto decimal). |
+
+### Tabela de Knobs (constante, string e rótulo físico)
+
+Use a coluna **Constante (`PY`/`C`)** dentro do código (`ctx.knob[KNOB_GAIN]`, `knob_val(ctx, KNOB_GAIN)`) e a coluna **String** nas configurações de topo (`KNOBS`, `KNOB_LABELS`, `KNOB_RANGES`, `KNOB_CHOICES`, `DEFAULT_KNOBS`).
+
+| Índice | Constante (`PY` / `C`) | String (para `KNOBS` / dicts) | Rótulo físico na pedaleira | Observação |
+|---|---|---|---|---|
+| `0` | `KNOB_MASTER` | `"MASTER"` | *MASTER* | Reservado ao motor quando `USE_MASTER = True` (ganho `0..2×`, unidade em `512` + `soft_clip`). |
+| `1` | `KNOB_RVB_DECAY` | `"RVB_DECAY"` | *RVB DECAY* | Canal 1 do MUX1 (`0..1023`). |
+| `2` | `KNOB_RVB_MIX` | `"RVB_MIX"` | *RVB MIX* | Canal 2 do MUX1 (`0..1023`). |
+| `3` | `KNOB_MOD_SPEED` | `"MOD_SPEED"` | *MOD SPEED* | Canal 3 do MUX1 (`0..1023`). |
+| `4` | `KNOB_IR_CAB` | `"IR_CAB"` | *IR CAB* | Canal 4 do MUX1 (`0..1023`). |
+| `5` | `KNOB_DLY_MIX` | `"DLY_MIX"` | *DLY MIX* | Canal 5 do MUX1 (`0..1023`). |
+| `6` | `KNOB_DLY_TIME` | `"DLY_TIME"` | *DLY TIME* | Canal 6 do MUX1 (`0..1023`). |
+| `7` | `KNOB_MOD_FX` | `"MOD_FX"` | *MOD FX* | Canal 7 do MUX1 (`0..1023`). |
+| `8` | `KNOB_VOLUME` | `"VOLUME"` | *VOLUME* | Canal 0 do MUX2 (`0..1023`). |
+| `9` | `KNOB_GAIN` | `"GAIN"` | *GAIN* | Canal 1 do MUX2 (`0..1023`). |
+| `10` | `KNOB_MIDDLE` | `"MIDDLE"` | *MIDDLE* | Canal 2 do MUX2 (`0..1023`). |
+| `11` | `KNOB_NOISE_GATE` | `"NOISE_GATE"` | *NOISE GATE* | Canal 3 do MUX2 (`0..1023`). |
+| `12` | `KNOB_BASS` | `"BASS"` | *BASS* | Canal 4 do MUX2 (`0..1023`). |
+| `13` | `KNOB_TYPE` | `"TYPE"` | *TYPE* | Canal 5 do MUX2 (`0..1023`). |
+| `14` | `KNOB_TREBLE` | `"TREBLE"` | *TREBLE* | Canal 6 do MUX2 (`0..1023`). |
+| `15` | `KNOB_NC` | `"NC"` | *(não conectado)* | Canal livre/não ligado no hardware; **não usar**. |
+
+> Dica: nas strings de configuração (`KNOBS`, `KNOB_LABELS`, etc.) você também pode escrever `"KNOB_GAIN"` ou em minúsculas (`"gain"`), mas o padrão recomendado é a string exata em maiúsculas da tabela acima (ex.: `"GAIN"`).
+
+### Variáveis de configuração de knobs no topo do slot Python
+
+| Variável | Tipo / Formato | Onde atua | Descrição |
+|---|---|---|---|
+| `USE_MASTER` | `bool` (padrão `True`) | `PY + C + UI` | Se `True`, o motor aplica `KNOB_MASTER` (`0..2×`) + `soft_clip()` na saída. |
+| `KNOBS` | `list[str]` ou `dict[str, str]` | `PY + C + UI` | Declara quais knobs o efeito usa (ex.: `["GAIN", "TYPE"]` ou `{"GAIN": "Drive", "TYPE": "Modo"}` já com labels). |
+| `KNOB_LABELS` | `dict[str, str]` | `UI` + comentário `.h` | Nome funcional exibido na interface web e no cabeçalho `.h` gerado (ex.: `{"GAIN": "Drive"}`). |
+| `KNOB_RANGES` | `dict[str, tuple]` | `PY + C + UI` | Faixa e escala do knob: `(min, max)` (`"int"`), `(min, max, "snap")` (inteiro com histerese `±10` ADC) ou `(min, max, "q12"\|"q15"\|"q8"\|"q4")`. |
+| `KNOB_CHOICES` | `dict[str, list[str]]` | `UI` (somente visual) | Lista de rótulos para exibir como dropdown sincronizado com o slider `snap` (ex.: `{"TYPE": ["Limpo", "Suave", "Duro"]}`). |
+| `DEFAULT_KNOBS` | `dict[str, int\|float]` | `PY + UI` | Posição inicial dos knobs no simulador e na interface (na escala de `KNOB_RANGES`, ou `0..1023` se sem range). |
 
 ---
 

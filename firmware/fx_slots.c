@@ -11,6 +11,7 @@
 #include "slots/posthaze.h"
 #include "slots/harmonist.h"
 #include "slots/distortion.h"
+#include "slots/rotary.h"
 
 const struct fx_bank FX_BANKS[FX_NUM_BANKS] = {
     /* Banco 1 (display 0x73): posthaze */
@@ -48,5 +49,17 @@ const struct fx_bank FX_BANKS[FX_NUM_BANKS] = {
         .process    = distortion_process,
         .on_tap     = distortion_on_tap,
         .on_hold    = distortion_on_hold,
+    },
+    /* Banco 4 (display 0x77): rotary */
+    {
+        .seg        = SEG_A,
+        .rgb        = { 32u, 0u, 32u },
+        .knobs      = ROTARY_KNOBS,
+        .use_master = 1u,
+        .init       = rotary_init,
+        .control    = rotary_control,
+        .process    = rotary_process,
+        .on_tap     = rotary_on_tap,
+        .on_hold    = rotary_on_hold,
     },
 };
