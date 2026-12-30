@@ -10,6 +10,7 @@
 #include "fx_api.h"
 #include "slots/posthaze.h"
 #include "slots/harmonist.h"
+#include "slots/distortion.h"
 
 const struct fx_bank FX_BANKS[FX_NUM_BANKS] = {
     /* Banco 1 (display 0x73): posthaze */
@@ -36,28 +37,16 @@ const struct fx_bank FX_BANKS[FX_NUM_BANKS] = {
         .on_tap     = harmonist_on_tap,
         .on_hold    = harmonist_on_hold,
     },
-    /* Banco 3 (display 0x39): pass-through (vazio) */
-    {
-        .seg        = SEG_C,
-        .rgb        = { 6u, 20u, 64u },
-        .knobs      = 0u,
-        .use_master = 1u,
-        .init       = 0,
-        .control    = 0,
-        .process    = 0,
-        .on_tap     = 0,
-        .on_hold    = 0,
-    },
-    /* Banco 4 (display 0x5E): pass-through (vazio) */
+    /* Banco 3 (display 0x5E): distortion */
     {
         .seg        = SEG_D,
-        .rgb        = { 56u, 28u, 0u },
-        .knobs      = 0u,
+        .rgb        = { 64u, 0u, 0u },
+        .knobs      = DISTORTION_KNOBS,
         .use_master = 1u,
-        .init       = 0,
-        .control    = 0,
-        .process    = 0,
-        .on_tap     = 0,
-        .on_hold    = 0,
+        .init       = distortion_init,
+        .control    = distortion_control,
+        .process    = distortion_process,
+        .on_tap     = distortion_on_tap,
+        .on_hold    = distortion_on_hold,
     },
 };

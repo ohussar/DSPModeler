@@ -24,7 +24,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import fixed, lint, project, report, runner, segfont, sim, templates, transpile
+from . import csim, fixed, lint, project, report, runner, segfont, sim, templates, transpile
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 INDEX_HTML = WEB_DIR / "index.html"
@@ -294,7 +294,7 @@ def build_state():
             "banks": bank_map.get(name, []),
             "knobs": [k[5:] for k in eff.knobs],
             "default_knobs": {},
-            "use_master": True,
+            "use_master": csim.effect_use_master(name),
         })
 
     bin_path = project.FIRMWARE / "build" / "tankg_fx_app.bin"
@@ -485,6 +485,12 @@ def delete_effect(name):
     return {"ok": True, "state": build_state()}
 
 
+def _is_c_effect(name):
+    if not _safe_effect_name(name):
+        return False
+    return not (project.SLOTS_PY / (name + ".py")).exists() and (project.SLOTS / (name + ".c")).exists()
+
+
 def _exec_effect_code(code, label):
     tools_str = str(project.TOOLS)
     if tools_str not in sys.path:
@@ -508,24 +514,6 @@ def test_effect_offline(payload):
     wav_in = clip_path(clip_id)
     samples, _src_rate = sim.read_wav(wav_in)
 
-    if code is None:
-        if not _safe_effect_name(name):
-            raise project.TgfxError("efeito inválido para teste offline")
-        py_path = project.SLOTS_PY / (name + ".py")
-        if not py_path.exists():
-            raise project.TgfxError("o teste offline em Python suporta slots em slots_py/*.py")
-        code = py_path.read_text(encoding="utf-8")
-        label = str(py_path)
-    else:
-        label = "slots_py/%s.py" % (name if _safe_effect_name(name) else "editor")
-
-    try:
-        mod = _exec_effect_code(code, label)
-    except SyntaxError as exc:
-        return {"ok": False, "error": "Erro de sintaxe na linha %s: %s" % (exc.lineno or "?", exc.msg)}
-    except Exception as exc:
-        return {"ok": False, "error": "Erro ao carregar código: %s" % exc}
-
     knobs = {}
     for k, v in (payload.get("knobs") or {}).items():
         idx = fixed.knob_index(k)
@@ -535,10 +523,34 @@ def test_effect_offline(payload):
     for ev in (payload.get("events") or []):
         events.append(sim.parse_event(str(ev)))
 
-    try:
-        res = sim.run_effect(mod, samples, knobs=knobs, events=events, tail_s=tail_s)
-    except Exception as exc:
-        return {"ok": False, "error": str(exc)}
+    if _is_c_effect(name):
+        try:
+            res = csim.run_c_effect(name, samples, knobs=knobs, events=events, tail_s=tail_s)
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+    else:
+        if code is None:
+            if not _safe_effect_name(name):
+                raise project.TgfxError("efeito inválido para teste offline")
+            py_path = project.SLOTS_PY / (name + ".py")
+            if not py_path.exists():
+                raise project.TgfxError("efeito não encontrado em slots_py/ nem em firmware/slots/: %s" % name)
+            code = py_path.read_text(encoding="utf-8")
+            label = str(py_path)
+        else:
+            label = "slots_py/%s.py" % (name if _safe_effect_name(name) else "editor")
+
+        try:
+            mod = _exec_effect_code(code, label)
+        except SyntaxError as exc:
+            return {"ok": False, "error": "Erro de sintaxe na linha %s: %s" % (exc.lineno or "?", exc.msg)}
+        except Exception as exc:
+            return {"ok": False, "error": "Erro ao carregar código: %s" % exc}
+
+        try:
+            res = sim.run_effect(mod, samples, knobs=knobs, events=events, tail_s=tail_s)
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
 
     sim.write_wav(LAST_OUT_WAV, res["out_l"], res["out_r"])
     # Forma de onda mono combinada (pico de L/R)
@@ -578,7 +590,400 @@ def upload_custom_wav(payload):
         if tmp_path.exists():
             tmp_path.unlink()
     _write_mono_wav(CUSTOM_WAV, samples)
+    _CLIP_CACHE.pop("personalizado", None)
     return {"ok": True, "duration_s": round(len(samples) / float(fixed.FS), 2), "state": build_state()}
+
+
+# ------------------------------------------------------------------ streaming em tempo real
+
+LIVE_CHUNK_BLOCKS = 48                    # 48 * 64 = 3072 frames (~69,66 ms por chunk)
+_CLIP_CACHE = {}                          # clip_id -> (mtime_ns, padded_samples)
+_LIVE_LOCK = threading.Lock()
+_LIVE = {
+    "active": False,
+    "kind": "py",
+    "name": "",
+    "mod": None,
+    "ctx": None,
+    "host": None,
+    "knobs16": [512] * 16,
+    "use_master": True,
+    "last_ctrl": [512] * 16,
+    "clip_id": "",
+    "samples": [],
+    "pos": 0,
+    "total_clips": 0,
+}
+
+
+def _close_live_host_unlocked():
+    host = _LIVE.get("host")
+    _LIVE["host"] = None
+    if host is not None:
+        try:
+            host.close()
+        except Exception:
+            pass
+
+
+def close_live_host():
+    with _LIVE_LOCK:
+        _LIVE["active"] = False
+        _close_live_host_unlocked()
+
+
+def _load_clip_padded(clip_id):
+    p = clip_path(clip_id)
+    mtime_ns = p.stat().st_mtime_ns
+    cached = _CLIP_CACHE.get(clip_id)
+    if cached and cached[0] == mtime_ns:
+        return cached[1]
+    samples, _sr = sim.read_wav(p)
+    pad = (-len(samples)) % fixed.BLOCK
+    if pad:
+        samples = list(samples) + [0] * pad
+    if not samples:
+        samples = [0] * fixed.BLOCK
+    _CLIP_CACHE[clip_id] = (mtime_ns, samples)
+    return samples
+
+
+def _init_live_ctx(mod, knobs_dict):
+    ctx = sim.Ctx()
+    for name, val in getattr(mod, "DEFAULT_KNOBS", {}).items():
+        ctx.knob[fixed.knob_index(name)] = max(0, min(1023, int(val)))
+    for k, val in (knobs_dict or {}).items():
+        ctx.knob[fixed.knob_index(k)] = max(0, min(1023, int(val)))
+    for field, spec in getattr(mod, "STATE", {}).items():
+        if isinstance(spec, tuple):
+            setattr(ctx.state, field, int(spec[1]) if len(spec) > 1 else 0)
+        elif isinstance(spec, int):
+            setattr(ctx.state, field, spec)
+        else:
+            setattr(ctx.state, field, 0)
+    for arena_name in ("RAM_A", "RAM_B"):
+        for field, spec in getattr(mod, arena_name, {}).items():
+            if isinstance(spec, tuple) and len(spec) >= 2:
+                setattr(ctx.state, field, [0] * int(spec[1]))
+            elif isinstance(spec, int):
+                setattr(ctx.state, field, [0] * spec)
+    ctx.knob_changed = 0xFFFF
+    if hasattr(mod, "init"):
+        mod.init(ctx)
+    return ctx
+
+
+def live_start(payload):
+    name = str(payload.get("name", "live")).strip()
+    code = payload.get("code")
+    clip_id = str(payload.get("clip", "di_guitarra_1")).strip()
+    keep_pos = bool(payload.get("keep_pos", False))
+
+    samples = _load_clip_padded(clip_id)
+
+    if _is_c_effect(name):
+        host = None
+        try:
+            csim.ensure_tcc()
+            exe = csim.build_host(name)
+            host = csim.HostProcess(exe)
+            knobs16 = csim.knobs_to_16(payload.get("knobs") or {})
+            use_master = csim.effect_use_master(name)
+            rgb = csim.effect_rgb(name)
+            meta = host.reset(knobs16, use_master=use_master, rgb=rgb, engaged=True)
+        except Exception as exc:
+            if host is not None:
+                host.close()
+            return {"ok": False, "error": str(exc)}
+
+        with _LIVE_LOCK:
+            prev_pos = _LIVE["pos"] if (keep_pos and _LIVE["active"]) else 0
+            pos = ((prev_pos % len(samples)) // fixed.BLOCK) * fixed.BLOCK
+            _close_live_host_unlocked()
+            _LIVE["active"] = True
+            _LIVE["kind"] = "c"
+            _LIVE["name"] = name
+            _LIVE["mod"] = None
+            _LIVE["ctx"] = None
+            _LIVE["host"] = host
+            _LIVE["knobs16"] = knobs16
+            _LIVE["use_master"] = use_master
+            _LIVE["last_ctrl"] = list(knobs16)
+            _LIVE["clip_id"] = clip_id
+            _LIVE["samples"] = samples
+            _LIVE["pos"] = pos
+            _LIVE["total_clips"] = 0 if not keep_pos else _LIVE["total_clips"]
+            rgb_copy = [list(c) for c in meta["rgb"]]
+            bypassed = int(meta["bypassed"])
+
+        return {
+            "ok": True,
+            "duration_s": round(len(samples) / float(fixed.FS), 2),
+            "pos_s": round(pos / float(fixed.FS), 2),
+            "bypassed": bypassed,
+            "rgb": rgb_copy,
+        }
+
+    if code is None:
+        if not _safe_effect_name(name):
+            raise project.TgfxError("efeito inválido para reprodução em tempo real")
+        py_path = project.SLOTS_PY / (name + ".py")
+        if not py_path.exists():
+            raise project.TgfxError("efeito não encontrado em slots_py/ nem em firmware/slots/: %s" % name)
+        code = py_path.read_text(encoding="utf-8")
+        label = str(py_path)
+    else:
+        label = "slots_py/%s.py" % (name if _safe_effect_name(name) else "editor")
+
+    try:
+        mod = _exec_effect_code(code, label)
+    except SyntaxError as exc:
+        return {"ok": False, "error": "Erro de sintaxe na linha %s: %s" % (exc.lineno or "?", exc.msg)}
+    except Exception as exc:
+        return {"ok": False, "error": "Erro ao carregar código: %s" % exc}
+
+    try:
+        ctx = _init_live_ctx(mod, payload.get("knobs") or {})
+    except Exception as exc:
+        return {"ok": False, "error": "Erro em init(ctx): %s" % exc}
+
+    with _LIVE_LOCK:
+        prev_pos = _LIVE["pos"] if (keep_pos and _LIVE["active"]) else 0
+        pos = ((prev_pos % len(samples)) // fixed.BLOCK) * fixed.BLOCK
+        _close_live_host_unlocked()
+        _LIVE["active"] = True
+        _LIVE["kind"] = "py"
+        _LIVE["name"] = name
+        _LIVE["mod"] = mod
+        _LIVE["ctx"] = ctx
+        _LIVE["use_master"] = bool(getattr(mod, "USE_MASTER", True))
+        _LIVE["last_ctrl"] = list(ctx.knob)
+        _LIVE["clip_id"] = clip_id
+        _LIVE["samples"] = samples
+        _LIVE["pos"] = pos
+        _LIVE["total_clips"] = 0 if not keep_pos else _LIVE["total_clips"]
+        rgb_copy = [list(c) for c in ctx.rgb]
+        bypassed = int(ctx.bypassed)
+
+    return {
+        "ok": True,
+        "duration_s": round(len(samples) / float(fixed.FS), 2),
+        "pos_s": round(pos / float(fixed.FS), 2),
+        "bypassed": bypassed,
+        "rgb": rgb_copy,
+    }
+
+
+def live_set_clip(payload):
+    clip_id = str(payload.get("clip", "")).strip()
+    samples = _load_clip_padded(clip_id)
+    with _LIVE_LOCK:
+        _LIVE["clip_id"] = clip_id
+        _LIVE["samples"] = samples
+        _LIVE["pos"] = 0
+        dur_s = round(len(samples) / float(fixed.FS), 2)
+    return {"ok": True, "clip": clip_id, "duration_s": dur_s}
+
+
+def live_step_chunk(payload):
+    """Processa um chunk estéreo s16 interleaved e devolve (pcm_bytes, meta_dict) ou (None, err_dict)."""
+    knobs = payload.get("knobs") or {}
+    raw_events = payload.get("events") or []
+    seek_ratio = payload.get("seek_ratio")
+    req_frames = int(payload.get("frames") or (LIVE_CHUNK_BLOCKS * fixed.BLOCK))
+    n_blocks = max(1, min(96, req_frames // fixed.BLOCK))
+
+    with _LIVE_LOCK:
+        if not _LIVE["active"]:
+            return None, {"ok": False, "error": "sessão em tempo real não iniciada"}
+
+        if _LIVE["kind"] == "c":
+            host = _LIVE["host"]
+            if host is None:
+                _LIVE["active"] = False
+                return None, {"ok": False, "error": "host C não iniciado"}
+            knobs16 = _LIVE["knobs16"]
+            for k, v in knobs.items():
+                idx = fixed.knob_index(k)
+                knobs16[idx] = max(0, min(1023, int(v)))
+
+            ev_bytes = bytearray()
+            for ev in raw_events:
+                txt = str(ev).strip().lower()
+                m = re.fullmatch(r"(tap|hold):([abcd])", txt)
+                if not m:
+                    continue
+                kind, btn_ch = m.group(1), m.group(2)
+                ev_bytes.append(csim.encode_event_byte(kind, "abcd".index(btn_ch)))
+
+            samples = _LIVE["samples"]
+            n_samples = len(samples)
+            pos = _LIVE["pos"]
+            if seek_ratio is not None:
+                sr = max(0.0, min(0.9999, float(seek_ratio)))
+                pos = (int(sr * n_samples) // fixed.BLOCK) * fixed.BLOCK
+
+            block_sz = fixed.BLOCK
+            in_arr = array.array("h")
+            for _ in range(n_blocks):
+                if pos >= n_samples:
+                    pos = 0
+                in_arr.extend(samples[pos:pos + block_sz])
+                pos += block_sz
+
+            try:
+                pcm_bytes, rmeta = host.process(in_arr, knobs16, events=bytes(ev_bytes))
+            except Exception as exc:
+                _LIVE["active"] = False
+                _close_live_host_unlocked()
+                return None, {"ok": False, "error": "Erro em tempo real (C): %s" % exc}
+
+            _LIVE["pos"] = pos
+            _LIVE["total_clips"] += int(rmeta["clips"])
+            meta = {
+                "pos": round(pos / float(n_samples), 4),
+                "pos_s": round(pos / float(fixed.FS), 2),
+                "dur_s": round(n_samples / float(fixed.FS), 2),
+                "peak_in": round(fixed.dbfs(rmeta["peak_in"]), 1),
+                "peak_out": round(fixed.dbfs(rmeta["peak_out"]), 1),
+                "clips": int(_LIVE["total_clips"]),
+                "chunk_clips": int(rmeta["clips"]),
+                "bypassed": int(rmeta["bypassed"]),
+                "rgb": [list(c) for c in rmeta["rgb"]],
+            }
+            return pcm_bytes, meta
+
+        if _LIVE["mod"] is None or _LIVE["ctx"] is None:
+            return None, {"ok": False, "error": "sessão em tempo real não iniciada"}
+        mod = _LIVE["mod"]
+        ctx = _LIVE["ctx"]
+        use_master = _LIVE["use_master"]
+        last_ctrl = _LIVE["last_ctrl"]
+        samples = _LIVE["samples"]
+        n_samples = len(samples)
+        pos = _LIVE["pos"]
+
+        for k, v in knobs.items():
+            idx = fixed.knob_index(k)
+            ctx.knob[idx] = max(0, min(1023, int(v)))
+
+        for ev in raw_events:
+            txt = str(ev).strip().lower()
+            m = re.fullmatch(r"(tap|hold):([abcd])", txt)
+            if not m:
+                continue
+            kind, btn_ch = m.group(1), m.group(2)
+            btn = "abcd".index(btn_ch)
+            fn = getattr(mod, "on_tap" if kind == "tap" else "on_hold", None)
+            try:
+                if fn is not None:
+                    fn(ctx, btn)
+                elif kind == "tap" and btn == 0:
+                    ctx.bypassed ^= 1
+            except Exception as exc:
+                _LIVE["active"] = False
+                return None, {"ok": False, "error": "Erro em on_%s(%s): %s" % (kind, btn_ch.upper(), exc)}
+
+        if seek_ratio is not None:
+            sr = max(0.0, min(0.9999, float(seek_ratio)))
+            pos = (int(sr * n_samples) // fixed.BLOCK) * fixed.BLOCK
+
+        ctrl_fn = getattr(mod, "control", None)
+        proc_fn = mod.process
+        mq12_fn = fixed.mq12
+        sc_fn = fixed.soft_clip
+        clamp_fn = fixed.clamp_s
+        block_sz = fixed.BLOCK
+        pcm = array.array("h")
+        peak_in = 0
+        peak_out = 0
+        chunk_clips = 0
+
+        try:
+            for _ in range(n_blocks):
+                if pos >= n_samples:
+                    pos = 0
+                dry = samples[pos:pos + block_sz]
+                pos += block_sz
+                for v in dry:
+                    av = -v if v < 0 else v
+                    if av > peak_in:
+                        peak_in = av
+
+                if ctx.bypassed:
+                    for v in dry:
+                        cv = clamp_fn(v, 32767)
+                        av = -cv if cv < 0 else cv
+                        if av > peak_out:
+                            peak_out = av
+                        pcm.append(cv)
+                        pcm.append(cv)
+                    continue
+
+                chg = 0
+                for k in range(15):
+                    if abs(ctx.knob[k] - last_ctrl[k]) >= 8:
+                        chg |= 1 << k
+                        last_ctrl[k] = ctx.knob[k]
+                ctx.knob_changed |= chg
+                if ctrl_fn is not None:
+                    ctrl_fn(ctx)
+                ctx.knob_changed = 0
+
+                left = list(dry)
+                right = list(dry)
+                proc_fn(ctx, left, right, block_sz)
+
+                if use_master:
+                    g = ctx.knob[fixed.KNOB_MASTER] * 8
+                    for i in range(block_sz):
+                        lv = sc_fn(mq12_fn(left[i], g))
+                        rv = sc_fn(mq12_fn(right[i], g))
+                        if lv > 32767 or lv < -32767 or rv > 32767 or rv < -32767:
+                            chunk_clips += 1
+                        al = -lv if lv < 0 else lv
+                        ar = -rv if rv < 0 else rv
+                        if al > peak_out:
+                            peak_out = al
+                        if ar > peak_out:
+                            peak_out = ar
+                        pcm.append(clamp_fn(lv, 32767))
+                        pcm.append(clamp_fn(rv, 32767))
+                else:
+                    for i in range(block_sz):
+                        lv = left[i]
+                        rv = right[i]
+                        if lv > 32767 or lv < -32767 or rv > 32767 or rv < -32767:
+                            chunk_clips += 1
+                        al = -lv if lv < 0 else lv
+                        ar = -rv if rv < 0 else rv
+                        if al > peak_out:
+                            peak_out = al
+                        if ar > peak_out:
+                            peak_out = ar
+                        pcm.append(clamp_fn(lv, 32767))
+                        pcm.append(clamp_fn(rv, 32767))
+        except fixed.Overflow32 as exc:
+            _LIVE["active"] = False
+            return None, {"ok": False, "error": "Estouro de 32 bits em tempo real: %s" % exc}
+        except Exception as exc:
+            _LIVE["active"] = False
+            return None, {"ok": False, "error": "Erro em tempo real: %s" % exc}
+
+        _LIVE["pos"] = pos
+        _LIVE["total_clips"] += chunk_clips
+        meta = {
+            "pos": round(pos / float(n_samples), 4),
+            "pos_s": round(pos / float(fixed.FS), 2),
+            "dur_s": round(n_samples / float(fixed.FS), 2),
+            "peak_in": round(fixed.dbfs(peak_in), 1),
+            "peak_out": round(fixed.dbfs(peak_out), 1),
+            "clips": int(_LIVE["total_clips"]),
+            "chunk_clips": int(chunk_clips),
+            "bypassed": int(ctx.bypassed),
+            "rgb": [list(c) for c in ctx.rgb],
+        }
+        return pcm.tobytes(), meta
 
 
 def run_build(payload):
@@ -721,7 +1126,7 @@ class _Handler(BaseHTTPRequestHandler):
             if m:
                 return self._send_json(load_effect_detail(m.group(1)))
             return self._send_json({"ok": False, "error": "não encontrado"}, 404)
-        except (project.TgfxError, sim.SimError, ValueError) as exc:
+        except (project.TgfxError, sim.SimError, csim.CSimError, ValueError) as exc:
             return self._send_json({"ok": False, "error": str(exc)}, 400)
         except Exception as exc:
             return self._send_json({"ok": False, "error": "erro interno: %s" % exc}, 500)
@@ -739,6 +1144,22 @@ class _Handler(BaseHTTPRequestHandler):
                 return self._send_json(save_effect(m.group(1), payload))
             if path == "/api/test":
                 return self._send_json(test_effect_offline(payload))
+            if path == "/api/live/start":
+                return self._send_json(live_start(payload))
+            if path == "/api/live/clip":
+                return self._send_json(live_set_clip(payload))
+            if path == "/api/live/chunk":
+                pcm_bytes, meta = live_step_chunk(payload)
+                if pcm_bytes is None:
+                    return self._send_json(meta, 400)
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-TankG-Meta", json.dumps(meta, separators=(",", ":")))
+                self.send_header("Content-Length", str(len(pcm_bytes)))
+                self.end_headers()
+                self.wfile.write(pcm_bytes)
+                return
             if path == "/api/audio/upload":
                 return self._send_json(upload_custom_wav(payload))
             if path == "/api/build":
@@ -746,10 +1167,11 @@ class _Handler(BaseHTTPRequestHandler):
             if path == "/api/flash":
                 return self._send_json(launch_flash(payload))
             if path == "/api/shutdown":
+                close_live_host()
                 threading.Timer(0.15, self.server.shutdown).start()
                 return self._send_json({"ok": True, "message": "Servidor encerrado."})
             return self._send_json({"ok": False, "error": "não encontrado"}, 404)
-        except (project.TgfxError, sim.SimError, ValueError) as exc:
+        except (project.TgfxError, sim.SimError, csim.CSimError, ValueError) as exc:
             return self._send_json({"ok": False, "error": str(exc)}, 400)
         except Exception as exc:
             return self._send_json({"ok": False, "error": "erro interno: %s" % exc}, 500)
@@ -761,7 +1183,7 @@ class _Handler(BaseHTTPRequestHandler):
             if m:
                 return self._send_json(delete_effect(m.group(1)))
             return self._send_json({"ok": False, "error": "não encontrado"}, 404)
-        except (project.TgfxError, sim.SimError, ValueError) as exc:
+        except (project.TgfxError, sim.SimError, csim.CSimError, ValueError) as exc:
             return self._send_json({"ok": False, "error": str(exc)}, 400)
         except Exception as exc:
             return self._send_json({"ok": False, "error": "erro interno: %s" % exc}, 500)

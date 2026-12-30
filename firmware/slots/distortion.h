@@ -7,7 +7,7 @@
 
 #include "../fx_api.h"
 
-#define DISTORTION_KNOBS ( KNOB_BIT(KNOB_VOLUME) )
+#define DISTORTION_KNOBS ( KNOB_BIT(KNOB_GAIN) | KNOB_BIT(KNOB_TREBLE) | KNOB_BIT(KNOB_MIDDLE) )
 
 void distortion_init(struct fx_ctx *ctx);
 void distortion_control(struct fx_ctx *ctx);

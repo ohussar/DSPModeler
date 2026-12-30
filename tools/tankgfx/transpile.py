@@ -176,6 +176,8 @@ class _SlotTranspiler(object):
         self.const_exprs = []     # (name, c_expr)
         self.tables = []          # (name, c_type, [ints])
         self.state_fields = {}    # field -> type ("s32"|"u32"|...)
+        self.biquad_fields = []   # lista de nomes para struct fx_biquad em state
+        self._eq_stmt_map = {}    # id(ast.Assign) -> "_eq0", "_eq1", ...
         self.ram_a_fields = {}    # field -> (type, count)
         self.ram_b_fields = {}    # field -> (type, count)
         self.helpers = []         # ast.FunctionDef
@@ -304,6 +306,16 @@ class _SlotTranspiler(object):
                     field = node.target.attr
                     if field not in self.ram_a_fields and field not in self.ram_b_fields and field not in self.state_fields:
                         self.state_fields[field] = hints.get(field, "s32")
+            # Chamada L[i], R[i] = eq_dip_lr(st, xL, xR, freq_hz, gain_db, q=2.0)
+            if isinstance(node, ast.Assign) and len(node.targets) == 1 \
+                    and isinstance(node.targets[0], ast.Tuple) \
+                    and isinstance(node.value, ast.Call) \
+                    and isinstance(node.value.func, ast.Name) \
+                    and node.value.func.id == "eq_dip_lr":
+                bq_name = "_eq%d" % len(self.biquad_fields)
+                self.biquad_fields.append(bq_name)
+                self.state_fields[bq_name + "_key"] = "u32"
+                self._eq_stmt_map[id(node)] = bq_name
             # Se st.fase for passada para sin_q12 / hann_q12, garanta u32
             elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("sin_q12", "hann_q12"):
                 if node.args and self._is_st_attr(node.args[0], ctx_name, st_aliases):
@@ -556,6 +568,56 @@ class _SlotTranspiler(object):
             if len(stmt.targets) != 1:
                 self.err(stmt, "atribuição encadeada (a = b = 0) não é suportada; separe em duas linhas")
             tgt, val = stmt.targets[0], stmt.value
+            # a, b = eq_dip_lr(st, xL, xR, freq_hz, gain_db, q=2.0) -> fx_biquad em Q12
+            if isinstance(tgt, ast.Tuple) and len(tgt.elts) == 2 \
+                    and isinstance(val, ast.Call) and isinstance(val.func, ast.Name) and val.func.id == "eq_dip_lr":
+                if len(val.args) not in (5, 6):
+                    self.err(val, "eq_dip_lr() espera 5 ou 6 argumentos: (st, L, R, freq_hz, gain_db[, q])")
+                bq_name = self._eq_stmt_map.get(id(stmt))
+                if not bq_name:
+                    self.err(stmt, "erro interno: biquad não registrado para eq_dip_lr()")
+                q_node = val.args[5] if len(val.args) == 6 else None
+                for kw in val.keywords:
+                    if kw.arg == "q":
+                        q_node = kw.value
+                    elif kw.arg == "fs":
+                        continue
+                    else:
+                        self.err(kw, "argumento nomeado não suportado em eq_dip_lr(): %s" % kw.arg)
+                if q_node is None:
+                    q_expr = "20u"
+                elif isinstance(q_node, ast.Constant) and isinstance(q_node.value, (int, float)):
+                    q_x10 = max(5, min(100, int(round(float(q_node.value) * 10.0))))
+                    q_expr = "%du" % q_x10
+                else:
+                    q_expr = "(u32)((%s) * 10)" % self._emit_expr(q_node)
+                self._fn_need_st = True
+                xl_expr = self._emit_expr(val.args[1])
+                xr_expr = self._emit_expr(val.args[2])
+                freq_expr = self._emit_expr(val.args[3])
+                gain_expr = self._emit_expr(val.args[4])
+                lhs_l = self._emit_expr(tgt.elts[0])
+                lhs_r = self._emit_expr(tgt.elts[1])
+                for elt in tgt.elts:
+                    if isinstance(elt, ast.Name) and elt.id not in self._fn_locals and elt.id not in self._fn_params:
+                        self._fn_locals[elt.id] = "s32"
+                return [
+                    "%s{" % indent,
+                    "%s    u32 _eq_f = (u32)(%s);" % (indent, freq_expr),
+                    "%s    s32 _eq_g = (s32)(%s);" % (indent, gain_expr),
+                    "%s    u32 _eq_q = (u32)(%s);" % (indent, q_expr),
+                    "%s    u32 _eq_k = (_eq_f << 16) ^ (((u32)(_eq_g + 128) & 0xFFu) << 8) ^ _eq_q;" % indent,
+                    "%s    s32 _eq_l = %s;" % (indent, xl_expr),
+                    "%s    s32 _eq_r = %s;" % (indent, xr_expr),
+                    "%s    if (st->%s_key != _eq_k) {" % (indent, bq_name),
+                    "%s        st->%s_key = _eq_k;" % (indent, bq_name),
+                    "%s        fx_biquad_peaking(&st->%s, _eq_f, _eq_g, _eq_q);" % (indent, bq_name),
+                    "%s    }" % indent,
+                    "%s    fx_biquad_process_lr(&st->%s, &_eq_l, &_eq_r);" % (indent, bq_name),
+                    "%s    %s = _eq_l;" % (indent, lhs_l),
+                    "%s    %s = _eq_r;" % (indent, lhs_r),
+                    "%s}" % indent,
+                ]
             # alias: st = ctx.state
             if isinstance(tgt, ast.Name) and isinstance(val, ast.Attribute) \
                     and isinstance(val.value, ast.Name) and val.value.id == self._fn_ctx_name and val.attr == "state":
@@ -789,10 +851,12 @@ class _SlotTranspiler(object):
                 c_lines.append("static const %s %s[%d] = { %s };" % (_c_type(tp), k, len(items), vals))
             c_lines.append("")
 
-        if self.state_fields:
+        if self.state_fields or self.biquad_fields:
             c_lines.append("struct %s_state {" % self.name)
             for field, tp in self.state_fields.items():
                 c_lines.append("    %s %s;" % (_c_type(tp), field))
+            for bq_name in self.biquad_fields:
+                c_lines.append("    struct fx_biquad %s;" % bq_name)
             c_lines.append("};")
             c_lines.append("typedef char %s_state_fits[(sizeof(struct %s_state) <= FX_STATE_SIZE) ? 1 : -1];"
                            % (self.name, self.name))

@@ -195,7 +195,7 @@ L[i] = st.lp              # LP (~2,4 kHz)
 ```
 
 ### `eq_dip_lr(st, left, right, freq_hz, gain_db, q=2.0, fs=44100)`
-- **Onde usar:** `Só PC / simulação` *(usa `float` para recalcular coeficientes dinamicamente; na pedaleira use `fx_biquad_peaking` + `fx_biquad_process_lr` em C ou coeficientes fixos de `biquad_peaking_q12`)*
+- **Onde usar:** `PY + C (transpila)` *(em Python usa RBJ float; ao transpilar para C, vira automaticamente `fx_biquad_peaking` + `fx_biquad_process_lr` 100% inteiros em Q12, com cache de coeficientes em `st`)*
 - **O que faz:** Aplica um filtro **peaking / dip** estéreo em uma frequência específica (`freq_hz`) com ganho em dB (`gain_db < 0` corta/faz *dip*, `> 0` reforça) e largura `q`. Guarda automaticamente a memória do filtro em `st` e devolve **`(novo_L, novo_R)`**.
 ```python
 L[i], R[i] = eq_dip_lr(st, L[i], R[i], 1000, -6, q=2.0)
@@ -268,3 +268,19 @@ Use estas funções no terminal Python ou fora de `process()` para descobrir os 
 | `db_to_q12(db)` | `Só PC / simulação` | Ganho em dB → fator Q12 (`4096 = 0 dB`) | `db_to_q12(-6)` → `2053` |
 | `ms_to_samples(ms, fs=44100)` | `Só PC / simulação` | Milissegundos → número de amostras | `ms_to_samples(250)` → `11025` |
 | `hz_to_lfo_step(hz, fs=44100)` | `Só PC / simulação` | Frequência do LFO (Hz) → passo `u32` | `hz_to_lfo_step(2.0)` → `194783` |
+
+---
+
+## Preview de efeitos C
+
+Efeitos escritos diretamente em C (`firmware/slots/*.c`, como `posthaze.c` e `harmonist.c`) também podem ser testados no PC sem gravar na pedaleira, tanto no **Tank-G FX Studio** (Renderizar WAV A/B e Tempo Real com knobs/footswitches) quanto pela CLI:
+
+```powershell
+# Baixar e conferir o compilador TinyCC 0.9.27 win64 (tools/hostcc/, ~1,5 MB, ignorado pelo git)
+python tgfx.py hostcc
+
+# Simular um efeito C sobre um WAV ou tom sintético (suporta --knob e --event; --sweep não é suportado)
+python tgfx.py proto firmware/slots/posthaze.c --in proto/audio_teste/di_guitarra_1.wav --out out.wav
+```
+
+Cada efeito é compilado para `firmware/build/hostsim/<nome>_<hash>.exe` com o harness `tools/tankgfx/host/tg_host.c` (que reproduz `bank_activate` e `audio_process_block` de `firmware/main.c`) e executado em um subprocesso isolado por pipe binário. Se o código C travar ou acessar memória inválida, apenas o subprocesso é encerrado. O código em `firmware/` não é alterado e o uso real de CPU nos 360 MHz continua sendo verificado via `python tgfx.py report`.

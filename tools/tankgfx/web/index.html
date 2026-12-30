@@ -411,6 +411,46 @@
   .doc-subtab.active { background: #1d7a47; border-color: #2ecc71; color: #fff; }
   .doc-path { margin-left: auto; }
 
+  .doc-path { margin-left: auto; }
+
+  /* Live real-time player & virtual footswitches */
+  .live-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .live-actions .live-main { flex: 1; min-width: 190px; padding: 10px; font-size: 14px; }
+  .live-box {
+    padding: 10px;
+    background: #101622;
+    border: 1px solid #26344a;
+    border-radius: 8px;
+    margin-bottom: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .live-box.playing { border-color: #2ecc71; box-shadow: 0 0 0 1px rgba(46,204,113,.2); }
+  .live-seek-row { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .live-seek-row input[type="range"] { flex: 1; accent-color: var(--accent-2); padding: 0; border: none; background: transparent; }
+  .fs-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .fs-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 4px;
+    font-size: 12px;
+    background: #171e2c;
+    border: 1px solid #2d384d;
+    border-radius: 7px;
+  }
+  .fs-btn:hover { background: #212b3f; }
+  .fs-led {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #232b3b;
+    border: 1px solid rgba(255,255,255,.15);
+    flex-shrink: 0;
+  }
+
   /* Tutorial / Documentação */
   .view-panel { display: flex; flex-direction: column; gap: 18px; }
   .tut-layout {
@@ -605,7 +645,7 @@
       </div>
 
       <div class="banner warn" id="cOnlyBanner">
-        Este efeito está em C puro (firmware/slots/*.c), somente leitura aqui. O teste offline executa slots em Python (slots_py/*.py).
+        Efeito em C (firmware/slots/*.c): somente leitura aqui, edite no VS Code. O preview compila este C para o PC (TinyCC; na 1ª vez baixa ~1,5 MB) e roda o mesmo código da pedaleira. Após salvar o .c, clique em &#8635; Atualizar.
       </div>
 
       <div class="audio-controls-top" style="margin-top:8px;">
@@ -619,15 +659,31 @@
       </div>
 
       <div class="events-row">
-        <span>Eventos durante o áudio:</span>
+        <span>Eventos (render WAV):</span>
         <label><input type="checkbox" id="evTapB"> Tap B (1,5 s)</label>
         <label><input type="checkbox" id="evTapC"> Tap C (1,5 s)</label>
         <label><input type="checkbox" id="evTapD"> Tap D (1,5 s)</label>
       </div>
 
-      <button class="primary" id="btnTestAudio" style="width:100%; padding:10px; font-size:14px;">
-        &#9654; Testar Código no Áudio Fixo
-      </button>
+      <div class="live-actions">
+        <button class="success live-main" id="btnLiveToggle">&#9654; Tocar em Tempo Real (Loop)</button>
+        <button class="small" id="btnLiveReload" disabled title="Recarrega o código do editor sem parar o áudio">&#8635; Atualizar</button>
+        <button class="primary" id="btnTestAudio" title="Gera o WAV completo para comparar Original vs Processado">Renderizar WAV A/B</button>
+      </div>
+
+      <div class="live-box" id="liveBox">
+        <div class="live-seek-row">
+          <span id="liveStatus">Tempo real parado</span>
+          <input type="range" id="liveSeek" min="0" max="1000" value="0" disabled>
+          <span id="liveTime">0:00 / 0:00</span>
+        </div>
+        <div class="fs-row" title="Clique = Tap | Shift+Clique = Hold (~0,6 s)">
+          <button type="button" class="fs-btn" data-btn="A"><span class="fs-led" id="fsLedA"></span>A (Bypass)</button>
+          <button type="button" class="fs-btn" data-btn="B"><span class="fs-led" id="fsLedB"></span>B</button>
+          <button type="button" class="fs-btn" data-btn="C"><span class="fs-led" id="fsLedC"></span>C</button>
+          <button type="button" class="fs-btn" data-btn="D"><span class="fs-led" id="fsLedD"></span>D</button>
+        </div>
+      </div>
 
       <div class="banner" id="testBanner"></div>
 
@@ -664,7 +720,7 @@
       <h2>Console (Build / fsim2 / Relatório)</h2>
       <button class="small" id="btnClearLog">Limpar</button>
     </div>
-    <pre class="console" id="consoleLog">Pronto. Edite um efeito em Python e clique em "Testar Código no Áudio Fixo" para ouvir sem gravar na pedaleira.</pre>
+    <pre class="console" id="consoleLog">Pronto. Selecione um efeito em Python ou C e clique em "Tocar em Tempo Real (Loop)" ou "Renderizar WAV A/B" para ouvir sem gravar na pedaleira.</pre>
   </section>
   </div>
 
@@ -1039,6 +1095,7 @@ function renderKnobsPanel(detail) {
 
 async function selectEffect(name) {
   try {
+    if (livePlaying && selectedEffect !== name) stopLive("Efeito alterado — reprodução parada.");
     const detail = await api(`/api/effect/${encodeURIComponent(name)}`);
     selectedEffect = name;
     selectedEffectDetail = detail;
@@ -1046,8 +1103,12 @@ async function selectEffect(name) {
     $("codeEditor").readOnly = !detail.editable;
     $("btnSaveCode").disabled = !detail.editable;
     $("btnDeleteEff").disabled = !detail.editable;
-    $("btnTestAudio").disabled = !detail.editable;
+    $("btnTestAudio").disabled = false;
+    $("btnLiveToggle").disabled = false;
     $("cOnlyBanner").className = "banner warn" + (detail.editable ? "" : " show");
+    if (!detail.editable) {
+      $("cOnlyBanner").textContent = `Efeito em C (firmware/slots/${name}.c): somente leitura aqui, edite no VS Code. O preview compila este C para o PC (TinyCC; na 1ª vez baixa ~1,5 MB) e roda o mesmo código da pedaleira. Após salvar o .c, clique em \u21BB Atualizar.`;
+    }
     const where = detail.banks.length ? detail.banks.map(b => `Banco ${b}`).join(", ") : "fora dos bancos";
     $("editorLabel").textContent = `${detail.origin === "python" ? "slots_py/" + name + ".py" : "firmware/slots/" + name + ".c (somente leitura)"} · ${where}`;
     setBanner("editorBanner", "", "");
@@ -1169,6 +1230,9 @@ async function saveCurrentCode() {
       }
     }
     toast("Salvo e transpilado!");
+    if (livePlaying) {
+      await hotReloadLive();
+    }
   } catch (err) {
     setBanner("editorBanner", "err", err.message);
     toast(err.message, true);
@@ -1208,7 +1272,20 @@ $("codeEditor").addEventListener("keydown", e => {
   }
 });
 
-$("clipSelect").addEventListener("change", updateInAudioPreview);
+$("clipSelect").addEventListener("change", async () => {
+  updateInAudioPreview();
+  if (livePlaying) {
+    try {
+      const res = await api("/api/live/clip", {
+        method: "POST",
+        body: JSON.stringify({ clip: $("clipSelect").value }),
+      });
+      if (res.ok) toast(`Loop trocado para ${$("clipSelect").value} (${res.duration_s} s)`);
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+});
 
 $("btnUploadWav").addEventListener("click", () => $("wavUpload").click());
 $("wavUpload").addEventListener("change", e => {
@@ -1236,10 +1313,10 @@ $("wavUpload").addEventListener("change", e => {
 });
 
 $("btnTestAudio").addEventListener("click", async () => {
-  if (!selectedEffectDetail || !selectedEffectDetail.editable) return;
+  if (!selectedEffectDetail) return;
   const btn = $("btnTestAudio");
   btn.disabled = true;
-  btn.textContent = "Processando áudio...";
+  btn.textContent = selectedEffectDetail.editable ? "Processando áudio..." : "Compilando efeito C...";
   setBanner("testBanner", "", "");
   const events = [];
   if ($("evTapB").checked) events.push("tap:B@1.5");
@@ -1250,7 +1327,7 @@ $("btnTestAudio").addEventListener("click", async () => {
       method: "POST",
       body: JSON.stringify({
         name: selectedEffect,
-        code: $("codeEditor").value,
+        code: selectedEffectDetail.editable ? $("codeEditor").value : null,
         clip: $("clipSelect").value,
         knobs: knobValues,
         events,
@@ -1279,8 +1356,260 @@ $("btnTestAudio").addEventListener("click", async () => {
     setBanner("testBanner", "err", err.message);
   } finally {
     btn.disabled = false;
-    btn.innerHTML = "&#9654; Testar Código no Áudio Fixo";
+    btn.textContent = "Renderizar WAV A/B";
   }
+});
+
+// ------------------------------------------------------------------ reprodução em tempo real (Web Audio)
+
+let audioCtx = null;
+let livePlaying = false;
+let liveInFlight = false;
+let liveNextTime = 0;
+let liveTimer = null;
+let livePendingEvents = [];
+let livePendingSeek = null;
+let liveSources = new Set();
+let liveUserSeeking = false;
+let liveSessionGen = 0;
+
+function fmtTime(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function updateLiveFootswitches(rgb, bypassed) {
+  const letters = ["A", "B", "C", "D"];
+  letters.forEach((ch, idx) => {
+    const led = $("fsLed" + ch);
+    if (!led) return;
+    let c = (rgb && rgb[idx]) ? rgb[idx].slice() : [0, 0, 0];
+    if (bypassed) {
+      c = idx === 0 ? c.map(v => v ? Math.max(12, Math.floor(v / 3)) : 0) : [0, 0, 0];
+    }
+    const maxV = Math.max(c[0], c[1], c[2]);
+    if (maxV <= 0) {
+      led.style.background = "#232b3b";
+      led.style.boxShadow = "none";
+    } else {
+      const col = rgbCss(c);
+      led.style.background = col;
+      led.style.boxShadow = `0 0 8px ${col}`;
+    }
+  });
+}
+
+function stopLive(statusText) {
+  livePlaying = false;
+  liveSessionGen++;
+  liveInFlight = false;
+  if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
+  liveSources.forEach(src => { try { src.stop(); } catch (_) {} });
+  liveSources.clear();
+  livePendingEvents = [];
+  livePendingSeek = null;
+  $("liveBox").className = "live-box";
+  $("liveStatus").textContent = statusText || "Tempo real parado";
+  $("liveSeek").disabled = true;
+  $("btnLiveReload").disabled = true;
+  const btn = $("btnLiveToggle");
+  btn.className = "success live-main";
+  btn.innerHTML = "&#9654; Tocar em Tempo Real (Loop)";
+}
+
+async function hotReloadLive() {
+  if (!livePlaying || !selectedEffectDetail) return;
+  const isC = !selectedEffectDetail.editable;
+  if (isC) $("liveStatus").textContent = "Compilando efeito C...";
+  try {
+    const res = await api("/api/live/start", {
+      method: "POST",
+      body: JSON.stringify({
+        name: selectedEffect,
+        code: isC ? null : $("codeEditor").value,
+        clip: $("clipSelect").value,
+        knobs: knobValues,
+        keep_pos: true,
+      }),
+    });
+    if (!res.ok) {
+      if (isC) $("liveStatus").textContent = "Erro ao compilar C";
+      setBanner("testBanner", "err", res.error || "Falha ao recarregar código ao vivo");
+      toast("Erro ao recarregar código", true);
+      return;
+    }
+    $("liveStatus").textContent = "Ao vivo (gire os knobs!)";
+    updateLiveFootswitches(res.rgb, res.bypassed);
+    setBanner("testBanner", "ok", isC ? "Efeito C recompilado e recarregado sem parar o áudio!" : "Código atualizado em tempo real sem parar o áudio!");
+  } catch (err) {
+    setBanner("testBanner", "err", err.message);
+  }
+}
+
+async function pumpLive() {
+  if (!livePlaying || liveInFlight || !audioCtx) return;
+  const lookahead = liveNextTime - audioCtx.currentTime;
+  if (lookahead >= 0.16) return;
+
+  const gen = liveSessionGen;
+  liveInFlight = true;
+  const events = livePendingEvents.splice(0);
+  const seek = livePendingSeek;
+  livePendingSeek = null;
+
+  try {
+    const res = await fetch("/api/live/chunk", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        knobs: knobValues,
+        events,
+        seek_ratio: seek,
+        frames: 3072,
+      }),
+    });
+    if (!livePlaying || gen !== liveSessionGen) return;
+
+    if (!res.ok) {
+      let msg = "Erro no streaming em tempo real";
+      try {
+        const j = await res.json();
+        if (j && j.error) msg = j.error;
+      } catch (_) {}
+      stopLive("Parado (erro)");
+      setBanner("testBanner", "err", msg);
+      toast("Tempo real interrompido", true);
+      return;
+    }
+
+    const metaRaw = res.headers.get("X-TankG-Meta");
+    const ab = await res.arrayBuffer();
+    if (!livePlaying || gen !== liveSessionGen) return;
+
+    const pcm = new Int16Array(ab);
+    const frames = pcm.length >> 1;
+    if (frames > 0) {
+      const buf = audioCtx.createBuffer(2, frames, 44100);
+      const chL = buf.getChannelData(0);
+      const chR = buf.getChannelData(1);
+      for (let i = 0; i < frames; i++) {
+        chL[i] = pcm[i * 2] / 32768.0;
+        chR[i] = pcm[i * 2 + 1] / 32768.0;
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      src.connect(audioCtx.destination);
+      const now = audioCtx.currentTime;
+      if (liveNextTime < now + 0.015) liveNextTime = now + 0.045;
+      src.start(liveNextTime);
+      liveNextTime += buf.duration;
+      liveSources.add(src);
+      src.onended = () => liveSources.delete(src);
+    }
+
+    if (metaRaw) {
+      const m = JSON.parse(metaRaw);
+      $("mIn").textContent = `${m.peak_in} dB`;
+      $("mOut").textContent = `${m.peak_out} dB`;
+      $("mClips").textContent = String(m.clips);
+      $("mClips").style.color = m.clips > 0 ? "var(--danger)" : "var(--accent-2)";
+      $("mTime").textContent = m.bypassed ? "BYPASS" : "ATIVO";
+      $("liveTime").textContent = `${fmtTime(m.pos_s)} / ${fmtTime(m.dur_s)}`;
+      if (!liveUserSeeking) {
+        $("liveSeek").value = String(Math.round((m.pos || 0) * 1000));
+      }
+      updateLiveFootswitches(m.rgb, m.bypassed);
+    }
+  } catch (err) {
+    if (livePlaying && gen === liveSessionGen) {
+      stopLive("Parado (conexão perdida)");
+      setBanner("testBanner", "err", err.message);
+    }
+  } finally {
+    if (gen === liveSessionGen) {
+      liveInFlight = false;
+      if (livePlaying && (liveNextTime - audioCtx.currentTime) < 0.16) {
+        pumpLive();
+      }
+    }
+  }
+}
+
+async function startLive() {
+  if (!selectedEffectDetail) return;
+  const isC = !selectedEffectDetail.editable;
+  setBanner("testBanner", "", "");
+  $("audioIn").pause();
+  $("audioOut").pause();
+  if (!audioCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new Ctx({ sampleRate: 44100 });
+  }
+  if (audioCtx.state === "suspended") await audioCtx.resume();
+
+  if (isC) $("liveStatus").textContent = "Compilando efeito C...";
+  const res = await api("/api/live/start", {
+    method: "POST",
+    body: JSON.stringify({
+      name: selectedEffect,
+      code: isC ? null : $("codeEditor").value,
+      clip: $("clipSelect").value,
+      knobs: knobValues,
+      keep_pos: false,
+    }),
+  });
+  if (!res.ok) {
+    if (isC) $("liveStatus").textContent = "Tempo real parado";
+    setBanner("testBanner", "err", res.error || "Falha ao iniciar tempo real");
+    toast("Erro ao iniciar áudio em tempo real", true);
+    return;
+  }
+
+  liveSessionGen++;
+  livePlaying = true;
+  liveInFlight = false;
+  livePendingEvents = [];
+  livePendingSeek = null;
+  liveNextTime = audioCtx.currentTime + 0.06;
+  $("liveBox").className = "live-box playing";
+  $("liveStatus").textContent = "Ao vivo (gire os knobs!)";
+  $("liveSeek").disabled = false;
+  $("btnLiveReload").disabled = false;
+  const btn = $("btnLiveToggle");
+  btn.className = "danger live-main";
+  btn.innerHTML = "&#9632; Parar Tempo Real";
+  updateLiveFootswitches(res.rgb, res.bypassed);
+  pumpLive();
+  liveTimer = setInterval(pumpLive, 20);
+}
+
+$("btnLiveToggle").addEventListener("click", () => {
+  if (livePlaying) stopLive();
+  else startLive().catch(err => setBanner("testBanner", "err", err.message));
+});
+
+$("btnLiveReload").addEventListener("click", hotReloadLive);
+
+$("liveSeek").addEventListener("pointerdown", () => { liveUserSeeking = true; });
+$("liveSeek").addEventListener("pointerup", () => {
+  liveUserSeeking = false;
+  if (livePlaying) livePendingSeek = parseInt($("liveSeek").value, 10) / 1000.0;
+});
+$("liveSeek").addEventListener("change", () => {
+  liveUserSeeking = false;
+  if (livePlaying) livePendingSeek = parseInt($("liveSeek").value, 10) / 1000.0;
+});
+
+document.querySelectorAll(".fs-btn").forEach(btn => {
+  btn.addEventListener("click", e => {
+    const ch = btn.getAttribute("data-btn");
+    if (!livePlaying) {
+      toast("Inicie 'Tocar em Tempo Real' para usar os footswitches.");
+      return;
+    }
+    const kind = e.shiftKey ? "hold" : "tap";
+    livePendingEvents.push(`${kind}:${ch}`);
+  });
 });
 
 $("btnBuild").addEventListener("click", async () => {
@@ -1339,6 +1668,7 @@ $("btnClearLog").addEventListener("click", () => { $("consoleLog").textContent =
 
 $("btnShutdown").addEventListener("click", async () => {
   if (!confirm("Encerrar o servidor local do Tank-G FX Studio?")) return;
+  stopLive("Servidor encerrado");
   try {
     await api("/api/shutdown", { method: "POST", body: "{}" });
     toast("Servidor encerrado. Pode fechar esta aba.");

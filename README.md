@@ -17,6 +17,7 @@ A interface abre em `http://127.0.0.1:8765/` e mostra:
 - Em qual **banco** cada efeito está (display 7-seg, cor do anel RGB, `MASTER` e botões `+ Banco` / `- Banco`).
 - Editor de slots Python com salvamento e transpilação imediata (efeitos C manuais como `posthaze.c` e `harmonist.c` ficam somente leitura).
 - Testador offline com **5 gravações reais de guitarra elétrica DI clean** (44,1 kHz, créditos em [`proto/audio_teste/CREDITS.txt`](proto/audio_teste/CREDITS.txt)) + **3 áudios sintéticos** + botão **Carregar WAV** (suporta PCM inteiro e IEEE float 32-bit), sliders dos knobs, forma de onda antes/depois, player A/B e contagem de clips.
+- Preview em **tempo real e WAV A/B também para efeitos em C** (`firmware/slots/*.c`, incluindo `posthaze` e `harmonist`): compilados localmente para o PC com TinyCC (baixado automaticamente na 1ª vez, ~1,5 MB) e rodados em subprocesso isolado.
 - Botões para **Compilar + fsim2**, **Backup**, **Instalar na Pedaleira** e **Ler Relatório**.
 
 ## Programando em Python (`tgfx.py`)

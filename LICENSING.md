@@ -29,6 +29,7 @@ The reference audio files in `proto/audio_teste/` are licensed separately from t
 | What | Source |
 | --- | --- |
 | `wl82loader.bin` (JieLi USB RAM loader) | Downloaded at runtime by the installer from [kagaimiq/jl-uboot-tool](https://github.com/kagaimiq/jl-uboot-tool) (commit `adb3f18`), verified by SHA-256 `d41da6126760c9d66660bcc0cac8d27d221806c5e369a8036921efe68dca5376`. |
+| TinyCC 0.9.27 win64 (`tcc-0.9.27-win64-bin.zip`) | **LGPL-2.1**. Downloaded at runtime into `tools/hostcc/` (ignored by `.gitignore`, never redistributed or committed) for PC preview of C effects, verified by SHA-256 `34a721949a2583fdff725312da092fa0f5f1f284b702e6f811c6954714faabb2`. |
 | M-VAVE factory firmware & settings | Never shipped or committed. Built locally from the user's own pedal backup (ignored by `.gitignore`). |
 | JieLi toolchain / SDK | Only the compiler/linker (`C:\JL\pi32\bin\`) is used to build. Nothing from the SDK or libc is linked in (`-nostdlib`). |
 

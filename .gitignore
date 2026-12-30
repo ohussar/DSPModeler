@@ -10,6 +10,7 @@ installer/status_*/
 
 # Binários externos baixados em tempo de execução
 installer/wl82loader.bin
+tools/hostcc/
 
 # Saídas de build e binários compilados
 firmware/build/

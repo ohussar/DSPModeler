@@ -13,7 +13,7 @@
 
 #define FX_SAMPLE_RATE  44100u
 #define FX_BLOCK_FRAMES 64u
-#define FX_NUM_BANKS    4u
+#define FX_NUM_BANKS    3u
 
 #define FX_STATE_SIZE   2048u      /* 2 KiB, zeroed automatically before init() */
 #define FX_RAM_A_SIZE   0x28000u   /* 160 KiB, NOT auto-zeroed */

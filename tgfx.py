@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "tools"))
 
-from tankgfx import lint, project, report, runner, segfont, sim, templates, transpile, webui  # noqa: E402
+from tankgfx import csim, lint, project, report, runner, segfont, sim, templates, transpile, webui  # noqa: E402
 from tankgfx.fixed import dbfs  # noqa: E402
 
 
@@ -181,7 +181,6 @@ def cmd_set_banks(args):
 
 
 def cmd_proto(args):
-    mod = sim.load_effect(args.file)
     if args.input:
         samples, src_rate = sim.read_wav(args.input)
         print("Entrada: %s (%d amostras, taxa original %d Hz)" % (args.input, len(samples), src_rate))
@@ -193,14 +192,33 @@ def cmd_proto(args):
     sweeps = [sim.parse_sweep(s) for s in (args.sweep or [])]
     events = [sim.parse_event(e) for e in (args.event or [])]
 
-    res = sim.run_effect(mod, samples, knobs=knobs, sweeps=sweeps, events=events, tail_s=args.tail)
-    print("Knobs declarados: %s" % sim.describe_knobs(mod))
+    p = Path(args.file)
+    if p.suffix.lower() == ".c":
+        if sweeps:
+            raise project.TgfxError("--sweep ainda não é suportado para efeitos em C; use --knob ou --event")
+        name = p.stem
+        res = csim.run_c_effect(name, samples, knobs=knobs, events=events, tail_s=args.tail)
+        effects = project.discover_effects()
+        eff = effects.get(name)
+        print("Efeito C: %s (knobs: %s)" % (name, ", ".join(k[5:] for k in eff.knobs) if eff and eff.knobs else "(não declarado)"))
+    else:
+        mod = sim.load_effect(args.file)
+        res = sim.run_effect(mod, samples, knobs=knobs, sweeps=sweeps, events=events, tail_s=args.tail)
+        print("Knobs declarados: %s" % sim.describe_knobs(mod))
     print("Duração: %.2f s (processado em %.2f s)" % (res["seconds"], res["elapsed"]))
     print("Níveis: entrada %.1f dBFS | saída %.1f dBFS | clips=%d | DC=%.1f"
           % (dbfs(res["peak_in"]), dbfs(res["peak_out"]), res["clips"], res["dc_l"]))
     if args.out:
         sim.write_wav(args.out, res["out_l"], res["out_r"])
         print("Salvo: %s" % args.out)
+
+
+def cmd_hostcc(_args):
+    exe = csim.ensure_tcc()
+    ver = csim.tcc_version()
+    print("TinyCC pronto: %s" % exe)
+    print("Versão: %s" % ver)
+    return 0
 
 
 def cmd_lint(_args):
@@ -349,8 +367,8 @@ def build_parser():
     sp.add_argument("count", type=int, help="nova quantidade de bancos (1..16)")
     sp.set_defaults(fn=cmd_set_banks)
 
-    sp = sub.add_parser("proto", help="simula um efeito Python em áudio WAV ou tom sintético")
-    sp.add_argument("file", help="arquivo .py do efeito (ex.: slots_py/overdrive_exemplo.py)")
+    sp = sub.add_parser("proto", help="simula um efeito Python (.py) ou C (.c) em áudio WAV ou tom sintético")
+    sp.add_argument("file", help="arquivo .py ou .c do efeito (ex.: slots_py/overdrive_exemplo.py ou firmware/slots/posthaze.c)")
     sp.add_argument("--in", dest="input", help="arquivo WAV de entrada (PCM)")
     sp.add_argument("--tone", type=float, default=220.0, help="frequência do tom sintético (Hz)")
     sp.add_argument("--seconds", type=float, default=4.0, help="duração do tom sintético (s)")
@@ -390,6 +408,9 @@ def build_parser():
     sp = sub.add_parser("shortcut", help="cria o ícone/atalho Tank-G FX Studio na Área de Trabalho")
     sp.set_defaults(fn=cmd_shortcut)
 
+    sp = sub.add_parser("hostcc", help="baixa/verifica o compilador TinyCC local para preview de efeitos C")
+    sp.set_defaults(fn=cmd_hostcc)
+
     return p
 
 
@@ -398,7 +419,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         rc = args.fn(args)
-    except (project.TgfxError, sim.SimError, ValueError) as exc:
+    except (project.TgfxError, sim.SimError, csim.CSimError, ValueError) as exc:
         print("ERRO: %s" % exc, file=sys.stderr)
         return 1
     return 0 if rc is None else int(rc)
