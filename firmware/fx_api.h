@@ -1,10 +1,16 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 tankg-fx-base contributors
- * fx_api.h: Bank-based single-effect API for M-VAVE Tank-G v2.
  *
- * A + B steps Bank Up, C + D steps Bank Down. Inside the active bank, all 4 individual
- * footswitches (A..D, tap & hold) and all 4 RGB rings belong to that effect, with exclusive
- * ownership of state (2 KiB, auto-zeroed), ram_a (160 KiB), and ram_b (192 KiB).
+ * fx_api.h: API de efeitos por banco para a M-VAVE Tank-G v2.
+ *
+ * Modelo de operação:
+ *   - A + B sobe de banco; C + D desce de banco.
+ *   - Dentro do banco ativo, todos os 4 footswitches (A..D, toque curto e longo) e os
+ *     4 anéis RGB pertencem exclusivamente ao efeito.
+ *   - Cada efeito recebe 3 áreas de memória exclusivas quando está ativo:
+ *       * state (2 KiB)  : zerada automaticamente antes de init();
+ *       * ram_a (160 KiB): arena DSP (NÃO é zerada automaticamente);
+ *       * ram_b (192 KiB): arena DSP (NÃO é zerada automaticamente).
  */
 #ifndef FX_API_H
 #define FX_API_H
@@ -13,12 +19,13 @@
 
 #define FX_SAMPLE_RATE  44100u
 #define FX_BLOCK_FRAMES 64u
-#define FX_NUM_BANKS    3u
+#define FX_NUM_BANKS 3u
 
-#define FX_STATE_SIZE   2048u      /* 2 KiB, zeroed automatically before init() */
-#define FX_RAM_A_SIZE   0x28000u   /* 160 KiB, NOT auto-zeroed */
-#define FX_RAM_B_SIZE   0x30000u   /* 192 KiB, NOT auto-zeroed */
+#define FX_STATE_SIZE   2048u      /* 2 KiB, zerada automaticamente antes de init() */
+#define FX_RAM_A_SIZE   0x28000u   /* 160 KiB, NÃO zerada automaticamente */
+#define FX_RAM_B_SIZE   0x30000u   /* 192 KiB, NÃO zerada automaticamente */
 
+/* Índices dos 4 footswitches recebidos em on_tap() e on_hold(). */
 enum fx_btn {
     FX_BTN_A = 0,
     FX_BTN_B = 1,
@@ -26,7 +33,7 @@ enum fx_btn {
     FX_BTN_D = 3
 };
 
-/* Hardware knob indices (panel labels, matching 2x 4051 ADC mux order). */
+/* Índices dos knobs físicos (na ordem dos 2 multiplexadores ADC 4051). */
 enum fx_knob {
     KNOB_MASTER = 0,
     KNOB_RVB_DECAY,
@@ -43,12 +50,12 @@ enum fx_knob {
     KNOB_BASS,
     KNOB_TYPE,
     KNOB_TREBLE,
-    KNOB_NC = 15
+    KNOB_NC = 15               /* posição não conectada do mux */
 };
 
 #define KNOB_BIT(k) (1u << (k))
 
-/* 7-segment display bit masks (bits 0..6 = segments a..g, bit 7 = dot). */
+/* Máscaras do display de 7 segmentos (bits 0..6 = segmentos a..g, bit 7 = ponto). */
 #define SEG_A    0x77u
 #define SEG_B    0x7Cu
 #define SEG_C    0x39u
@@ -58,43 +65,45 @@ enum fx_knob {
 #define SEG_DASH 0x40u
 #define SEG_DOT  0x80u
 
+/* Contexto entregue pelo motor em todas as chamadas de callback do efeito. */
 struct fx_ctx {
-    void *state;           /* FX_STATE_SIZE (2 KiB), zeroed before init() */
-    void *ram_a;           /* FX_RAM_A_SIZE (160 KiB), exclusive DSP buffer */
-    void *ram_b;           /* FX_RAM_B_SIZE (192 KiB), exclusive DSP buffer */
-    const u16 *knob;       /* filtered knobs 0..1023 (index with KNOB_*) */
-    u16 knob_changed;      /* bitmask of knobs that moved since last control() */
-    u8  bank;              /* active bank index (0..FX_NUM_BANKS-1) */
-    u8  bypassed;          /* 1 = pedal bypassed (dry unity), 0 = engaged */
-    u8  rgb[4][3];         /* live RGB color {R, G, B} for rings A, B, C, D */
-    u16 popup_t;           /* >0 overrides 7-seg readout with popup_seg (blocks, ~689 = 1 s) */
-    u8  popup_seg;         /* custom 7-seg + SEG_DOT pattern */
-    u32 dbg[4];            /* exported to STAT[48..51] for 4_READ_REPORT.bat */
+    void *state;           /* FX_STATE_SIZE (2 KiB), zerada antes de init() */
+    void *ram_a;           /* FX_RAM_A_SIZE (160 KiB), buffer DSP exclusivo */
+    void *ram_b;           /* FX_RAM_B_SIZE (192 KiB), buffer DSP exclusivo */
+    const u16 *knob;       /* valores filtrados 0..1023 (indexe com KNOB_*) */
+    u16 knob_changed;      /* máscara de bits dos knobs que se moveram desde control() */
+    u8  bank;              /* índice do banco ativo (0..FX_NUM_BANKS-1) */
+    u8  bypassed;          /* 1 = pedal em bypass (som limpo), 0 = efeito ativo */
+    u8  rgb[4][3];         /* cor RGB {R, G, B} ao vivo dos anéis A, B, C e D */
+    u16 popup_t;           /* >0 exibe popup_seg no display (blocos, ~689 = 1 s) */
+    u8  popup_seg;         /* padrão customizado de 7 segmentos (+ SEG_DOT) */
+    u32 dbg[4];            /* valores de depuração enviados para STAT[48..51] */
 };
 
-/* Helper: scale a 10-bit knob (0..1023) to Q12 (0..4095) with no division. */
+/* Converte um knob de 10 bits (0..1023) para Q12 (0..4095) sem divisão. */
 static inline u32 fx_knob_q12(const struct fx_ctx *ctx, u32 k)
 {
     u32 v = ctx->knob[k];
     return (v << 2) + (v >> 8);
 }
 
-/* Helper: clear a memory region safely without emitting implicit memset(). */
+/* Zera uma região de memória de forma segura (sem gerar chamada a memset). */
 static inline void fx_zero(void *dst, u32 bytes)
 {
     mem_zero(dst, bytes);
 }
 
+/* Descritor de um banco na tabela FX_BANKS (gerada em fx_slots.c a partir de banks.json). */
 struct fx_bank {
-    u8  seg;               /* 7-seg character shown for this bank */
-    u8  rgb[3];            /* default Ring A color {R, G, B} */
-    u16 knobs;             /* bitmask of knobs this effect uses: KNOB_BIT(...) */
-    u8  use_master;        /* 1 = engine applies MASTER (0..2x) + soft_clip; 0 = effect owns level */
-    void (*init)(struct fx_ctx *ctx);
-    void (*control)(struct fx_ctx *ctx);
-    void (*process)(struct fx_ctx *ctx, s32 *L, s32 *R, u32 n);
-    void (*on_tap)(struct fx_ctx *ctx, u32 btn);    /* btn = 0..3 (A..D); NULL -> A toggles bypass */
-    void (*on_hold)(struct fx_ctx *ctx, u32 btn);   /* btn = 0..3 (A..D), held ~0.6 s; optional */
+    u8  seg;               /* caractere exibido no display de 7 segmentos para o banco */
+    u8  rgb[3];            /* cor padrão {R, G, B} do anel A ao ativar o banco */
+    u16 knobs;             /* máscara dos knobs usados pelo efeito (KNOB_BIT(...)) */
+    u8  use_master;        /* 1 = motor aplica MASTER (0..2x) + soft_clip; 0 = efeito controla nível */
+    void (*init)(struct fx_ctx *ctx);                               /* chamado ao entrar no banco */
+    void (*control)(struct fx_ctx *ctx);                            /* chamado 1x por bloco antes de process */
+    void (*process)(struct fx_ctx *ctx, s32 *L, s32 *R, u32 n);     /* processa n amostras estéreo Q15 */
+    void (*on_tap)(struct fx_ctx *ctx, u32 btn);                    /* toque curto A..D; NULL -> A alterna bypass */
+    void (*on_hold)(struct fx_ctx *ctx, u32 btn);                   /* toque longo (~0,6 s) A..D; opcional */
 };
 
 extern const struct fx_bank FX_BANKS[FX_NUM_BANKS];

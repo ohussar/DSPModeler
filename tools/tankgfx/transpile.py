@@ -24,7 +24,7 @@ import ast
 import re
 from pathlib import Path
 
-from . import project
+from . import fixed, project
 
 GENERATED_TAG = "AUTO-GENERATED from slots_py/"
 FX_STATE_SIZE = 2048
@@ -34,6 +34,14 @@ FX_RAM_B_SIZE = 0x30000
 VALID_TYPES = {"s32", "u32", "s16", "u16", "s8", "u8", "int"}
 TYPE_SIZES = {"s32": 4, "u32": 4, "int": 4, "s16": 2, "u16": 2, "s8": 1, "u8": 1}
 CALLBACKS = {"init", "control", "process", "on_tap", "on_hold"}
+
+Q_SCALE_FUNCS = {"q12": 12, "q15": 15, "q8": 8, "q4": 4}
+CONST_UNIT_FUNCS = {
+    "db_to_q12": (fixed.db_to_q12, 1, 1),
+    "lowpass_coeff_q15": (fixed.lowpass_coeff_q15, 1, 2),
+    "ms_to_samples": (fixed.ms_to_samples, 1, 2),
+    "hz_to_lfo_step": (fixed.hz_to_lfo_step, 1, 2),
+}
 
 TYPE_MAP = {
     "s32": "s32",
@@ -58,6 +66,101 @@ def _c_type(t):
     return TYPE_MAP[t]
 
 
+class _NotConst(Exception):
+    """Expressão depende de variável em tempo de execução (não é constante)."""
+
+
+def _const_eval_num(node, env, path):
+    """Avalia expressão numérica constante (int ou float) para dobramento em tempo de transpilação."""
+    if isinstance(node, ast.Constant):
+        if isinstance(node.value, bool):
+            return int(node.value)
+        if isinstance(node.value, (int, float)):
+            return node.value
+        raise _NotConst()
+    if isinstance(node, ast.Name):
+        if node.id in env:
+            return env[node.id]
+        if node.id == "FS":
+            return fixed.FS
+        if node.id == "BLOCK":
+            return fixed.BLOCK
+        raise _NotConst()
+    if isinstance(node, ast.UnaryOp):
+        v = _const_eval_num(node.operand, env, path)
+        if isinstance(node.op, ast.USub):
+            return -v
+        if isinstance(node.op, ast.UAdd):
+            return v
+        raise _NotConst()
+    if isinstance(node, ast.BinOp):
+        a = _const_eval_num(node.left, env, path)
+        b = _const_eval_num(node.right, env, path)
+        if isinstance(node.op, ast.Add):
+            return a + b
+        if isinstance(node.op, ast.Sub):
+            return a - b
+        if isinstance(node.op, ast.Mult):
+            return a * b
+        if isinstance(node.op, ast.Div):
+            return a / b
+        if isinstance(node.op, ast.FloorDiv):
+            return a // b
+        if isinstance(node.op, ast.Pow):
+            return a ** b
+        raise _NotConst()
+    if isinstance(node, ast.Call):
+        return _eval_const_call(node, env, path)
+    raise _NotConst()
+
+
+def _eval_const_call(node, env, path):
+    """Dobra chamadas constantes a q12/q15/q8/q4/q e conversores musicais em inteiros."""
+    if not isinstance(node.func, ast.Name):
+        raise _NotConst()
+    fn = node.func.id
+    if fn in Q_SCALE_FUNCS:
+        if node.keywords or len(node.args) != 1:
+            raise TranspileError("%s:%d: %s() espera exatamente 1 argumento" % (path, node.lineno, fn))
+        val = _const_eval_num(node.args[0], env, path)
+        return fixed.q(val, Q_SCALE_FUNCS[fn])
+    if fn == "q":
+        if len(node.args) not in (1, 2):
+            raise TranspileError("%s:%d: q() espera 1 ou 2 argumentos: q(x, bits=12)" % (path, node.lineno))
+        bits_node = node.args[1] if len(node.args) == 2 else None
+        for kw in node.keywords:
+            if kw.arg == "bits":
+                if bits_node is not None:
+                    raise TranspileError("%s:%d: argumento 'bits' duplicado em q()" % (path, node.lineno))
+                bits_node = kw.value
+            else:
+                raise TranspileError("%s:%d: argumento nomeado não suportado em q(): %s" % (path, node.lineno, kw.arg))
+        val = _const_eval_num(node.args[0], env, path)
+        bits = 12 if bits_node is None else _const_eval_int(bits_node, env, path)
+        try:
+            return fixed.q(val, bits)
+        except ValueError as exc:
+            raise TranspileError("%s:%d: %s" % (path, node.lineno, exc))
+    if fn in CONST_UNIT_FUNCS:
+        helper, min_args, max_args = CONST_UNIT_FUNCS[fn]
+        if not (min_args <= len(node.args) <= max_args):
+            raise TranspileError("%s:%d: %s() espera entre %d e %d argumento(s)" % (path, node.lineno, fn, min_args, max_args))
+        vals = [_const_eval_num(a, env, path) for a in node.args]
+        kwargs = {}
+        for kw in node.keywords:
+            if kw.arg == "fs" and max_args == 2:
+                if len(node.args) >= 2:
+                    raise TranspileError("%s:%d: argumento 'fs' duplicado em %s()" % (path, node.lineno, fn))
+                kwargs["fs"] = _const_eval_num(kw.value, env, path)
+            else:
+                raise TranspileError("%s:%d: argumento nomeado não suportado em %s(): %s" % (path, node.lineno, fn, kw.arg))
+        try:
+            return int(helper(*vals, **kwargs))
+        except (ValueError, ZeroDivisionError, OverflowError) as exc:
+            raise TranspileError("%s:%d: erro em %s(): %s" % (path, node.lineno, fn, exc))
+    raise _NotConst()
+
+
 def _const_eval_int(node, env, path):
     """Avalia expressão inteira em tempo de transpilação (para tamanhos de buffer/constantes)."""
     if isinstance(node, ast.Constant):
@@ -69,7 +172,16 @@ def _const_eval_int(node, env, path):
     if isinstance(node, ast.Name):
         if node.id in env:
             return env[node.id]
+        if node.id == "FS":
+            return fixed.FS
+        if node.id == "BLOCK":
+            return fixed.BLOCK
         raise TranspileError("%s:%d: constante desconhecida '%s'" % (path, node.lineno, node.id))
+    if isinstance(node, ast.Call):
+        try:
+            return _eval_const_call(node, env, path)
+        except _NotConst:
+            raise TranspileError("%s:%d: chamada constante não suportada" % (path, node.lineno))
     if isinstance(node, ast.UnaryOp):
         v = _const_eval_int(node.operand, env, path)
         if isinstance(node.op, ast.USub):
@@ -468,10 +580,43 @@ class _SlotTranspiler(object):
 
         self.err(node, "expressão não suportada: %s" % type(node).__name__)
 
+    def _format_c_int(self, v, node):
+        if v > 0xFFFFFFFF or v < -0x80000000:
+            self.err(node, "valor constante fora de 32 bits: %d" % v)
+        if v > 0x7FFFFFFF:
+            return "%du" % v
+        if v == -0x80000000:
+            return "(-2147483647 - 1)"
+        return str(v)
+
     def _emit_call(self, node):
         if not isinstance(node.func, ast.Name):
             self.err(node, "chamada de método não suportada")
         fn = node.func.id
+
+        # Dobramento em tempo de transpilação para helpers de ponto fixo e unidades musicais
+        if fn in Q_SCALE_FUNCS or fn == "q" or fn in CONST_UNIT_FUNCS:
+            try:
+                val = _eval_const_call(node, self.consts, self.path)
+            except _NotConst:
+                if fn in Q_SCALE_FUNCS:
+                    if node.keywords or len(node.args) != 1:
+                        self.err(node, "%s() espera exatamente 1 argumento" % fn)
+                    return "((%s) * %d)" % (self._emit_expr(node.args[0]), 1 << Q_SCALE_FUNCS[fn])
+                if fn == "q":
+                    bits_node = node.args[1] if len(node.args) == 2 else None
+                    for kw in node.keywords:
+                        if kw.arg == "bits" and bits_node is None:
+                            bits_node = kw.value
+                        else:
+                            self.err(node, "argumento inválido em q(): %s" % kw.arg)
+                    bits = 12 if bits_node is None else _const_eval_int(bits_node, self.consts, self.path)
+                    if not (0 <= bits <= 30):
+                        self.err(node, "bits deve estar entre 0 e 30, recebi %d" % bits)
+                    return "((%s) * %d)" % (self._emit_expr(node.args[0]), 1 << bits)
+                self.err(node, "%s() precisa de valor constante para ser convertido na compilação para C" % fn)
+            return self._format_c_int(val, node)
+
         args = [self._emit_expr(a) for a in node.args]
         if node.keywords:
             self.err(node, "argumentos nomeados não são suportados no transpilador")

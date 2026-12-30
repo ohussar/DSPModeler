@@ -256,18 +256,26 @@ tap_r = read_delay_q4(buf, ECHO_MASK, st.write_idx, (st.delay_cur_q4 * 3) >> 2)
 
 ---
 
-## 8. Conversores de unidades musicais (auxiliares de PC)
+## 8. Conversores de ponto fixo e unidades musicais
 
-Use estas funções no terminal Python ou fora de `process()` para descobrir os números inteiros exatos para usar nos seus efeitos:
+Helpers para converter números decimais e unidades musicais para inteiros em ponto fixo **sem fazer conta na mão**.
+Quando recebem valores constantes (como `q12(0.1954)` ou `lowpass_coeff_q15(800)`), o transpilador já substitui a chamada pelo número inteiro exato no código C — sem nenhum `float` no firmware.
 
 | Função | Onde usar | Entrada → Saída | Exemplo |
 |---|---|---|---|
+| `q12(x)` | `PY + C (transpila)` | Número → inteiro Q12 (`1.0` = `4096`) | `q12(0.1954)` → `800` |
+| `q15(x)` | `PY + C (transpila)` | Número → inteiro Q15 (`1.0` = `32768`) | `q15(0.5)` → `16384` |
+| `q8(x)` | `PY + C (transpila)` | Número → inteiro Q8 (`1.0` = `256`) | `q8(1.5)` → `384` |
+| `q4(x)` | `PY + C (transpila)` | Número → inteiro Q4 (`1.0` = `16`) | `q4(2.5)` → `40` |
+| `q(x, bits=12)` | `PY + C (transpila)` | Número → inteiro `Q<bits>` (`0..30`) | `q(0.5, 10)` → `512` |
 | `dbfs(peak)` | `Só PC / simulação` | Pico Q15 (`0..32767`) → dBFS | `dbfs(16384)` → `-6.0` |
-| `lowpass_coeff_q15(fc_hz, fs=44100)` | `Só PC / simulação` | Frequência de corte (Hz) → `coeff_q15` | `lowpass_coeff_q15(1000)` → `4345` |
+| `lowpass_coeff_q15(fc_hz, fs=44100)` | `PY + C (constante transpila)` | Frequência de corte (Hz) → `coeff_q15` | `lowpass_coeff_q15(1000)` → `4345` |
 | `lowpass_fc(coeff_q15, fs=44100)` | `Só PC / simulação` | `coeff_q15` → frequência de corte (Hz) | `lowpass_fc(18000)` → `~5590 Hz` |
-| `db_to_q12(db)` | `Só PC / simulação` | Ganho em dB → fator Q12 (`4096 = 0 dB`) | `db_to_q12(-6)` → `2053` |
-| `ms_to_samples(ms, fs=44100)` | `Só PC / simulação` | Milissegundos → número de amostras | `ms_to_samples(250)` → `11025` |
-| `hz_to_lfo_step(hz, fs=44100)` | `Só PC / simulação` | Frequência do LFO (Hz) → passo `u32` | `hz_to_lfo_step(2.0)` → `194783` |
+| `db_to_q12(db)` | `PY + C (constante transpila)` | Ganho em dB → fator Q12 (`4096 = 0 dB`) | `db_to_q12(-6)` → `2053` |
+| `ms_to_samples(ms, fs=44100)` | `PY + C (constante transpila)` | Milissegundos → número de amostras | `ms_to_samples(250)` → `11025` |
+| `hz_to_lfo_step(hz, fs=44100)` | `PY + C (constante transpila)` | Frequência do LFO (Hz) → passo `u32` | `hz_to_lfo_step(2.0)` → `194783` |
+
+> Se `q12(x)`, `q15(x)`, `q8(x)`, `q4(x)` ou `q(x, bits)` receberem uma **variável** (não constante) em tempo de execução, o transpilador emite `((x) * 4096)` (ou a escala correspondente) em inteiro puro.
 
 ---
 

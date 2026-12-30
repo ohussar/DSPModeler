@@ -36,7 +36,8 @@ __all__ = [
     "Overflow32", "set_strict", "i32", "u32", "s32", "s16", "u16", "u8", "fx_abs",
     "chk32", "mul32", "cdiv", "clamp_s", "mq12", "mq15",
     "soft_clip", "s24", "glide8", "sin_q12", "hann_q12", "read_delay_q4", "lp_next", "zeros",
-    "knob_q12", "dbfs", "lowpass_coeff_q15", "lowpass_fc", "db_to_q12", "ms_to_samples",
+    "knob_q12", "q", "q12", "q15", "q8", "q4",
+    "dbfs", "lowpass_coeff_q15", "lowpass_fc", "db_to_q12", "ms_to_samples",
     "hz_to_lfo_step", "knob_index", "biquad_peaking_q12", "eq_dip_lr",
 ]
 
@@ -201,6 +202,34 @@ def knob_index(name):
 
 
 # ---------------------------------------------------------------- unidades musicais -> números do firmware
+
+def q(x, bits=12):
+    """Converte um número (int ou float) para ponto fixo Q<bits> (ex.: q(0.5, 12) -> 2048)."""
+    b = int(bits)
+    if not (0 <= b <= 30):
+        raise ValueError("bits deve estar entre 0 e 30, recebi %r" % (bits,))
+    return int(round(float(x) * (1 << b)))
+
+
+def q12(x):
+    """Converte um número para Q12 (1.0 -> 4096; ex.: q12(0.1954) -> 800)."""
+    return int(round(float(x) * 4096))
+
+
+def q15(x):
+    """Converte um número para Q15 (1.0 -> 32768; ex.: q15(0.5) -> 16384)."""
+    return int(round(float(x) * 32768))
+
+
+def q8(x):
+    """Converte um número para Q8 (1.0 -> 256; ex.: q8(1.5) -> 384)."""
+    return int(round(float(x) * 256))
+
+
+def q4(x):
+    """Converte um número para Q4 (1.0 -> 16; ex.: q4(2.5) -> 40)."""
+    return int(round(float(x) * 16))
+
 
 def dbfs(peak):
     """Nível de pico em dBFS (32767 = 0 dBFS)."""
