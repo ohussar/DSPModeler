@@ -51,28 +51,17 @@ def process(ctx, L, R, n):
 
     for i in range(n):
         x = (L[i] >> 1) + (R[i] >> 1)
-
-        # 1. Fixed tap (dry doubled voice)
         r1 = (st.w - st.delay) & BUFF_MASK
         val1 = st.buf[r1]
-
-        # 2. Modulated tap using Q16.16 fixed-point counter
         int_offset = st.counter >> FRAC_BITS
         frac = st.counter & (FRAC_ONE - 1)
-
         idx0 = (st.w - st.delay - int_offset) & BUFF_MASK
-        idx1 = (idx0 - 1) & BUFF_MASK  # Next older sample
-
-        # Linear interpolation between idx0 and idx1
+        idx1 = (idx0 - 1) & BUFF_MASK 
         s0 = st.buf[idx0]
         s1 = st.buf[idx1]
         val2 = s0 + (((s1 - s0) * frac) >> FRAC_BITS)
-
-        # Write new sample
         st.buf[st.w] = clamp_s(x, SAMPLE_CEILING)
         st.w = (st.w + 1) & BUFF_MASK
-
-        # 3. Slow triangle LFO (e.g., rate = 200 gives ~1.5 Hz sweep over 32 samples)
         if st.phase == 0:
             st.counter += st.rate
             if st.counter >= (st.depth << FRAC_BITS):

@@ -92,55 +92,7 @@ const struct fx_desc FX_CATALOG[] = {
 const u32 FX_CATALOG_COUNT = 6u;
 
 const struct chain_slot FX_DEFAULT_CHAINS[FX_NUM_BANKS] = {
-    /* Cadeia 1 (display 0x73): distortion -> doubler */
-    {
-        .fx1_id     = 0u,
-        .fx2_id     = 1u,
-        .seg        = SEG_P,
-        .rgb        = { 16u, 36u, 64u },
-        .flags      = CHAIN_FLAG_MASTER | CHAIN_FLAG_HAS_K1 | CHAIN_FLAG_HAS_K2 | CHAIN_FLAG_HAS_BTNS,
-        .knob_focus = 3u,
-        .btn_map    = { { FX_BTN_PACK(FX_ACT_BYPASS, FX_ACT_FOCUS), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_TAP_B), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE) }, { FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_BYPASS, FX_ACT_FOCUS), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE) } },
-        .knobs1     = { 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u },
-        .knobs2     = { 512u, 512u, 512u, 79u, 512u, 512u, 512u, 0u, 1023u, 512u, 512u, 512u, 512u, 512u, 512u, 512u },
-    },
-    /* Cadeia 2 (display 0x76): distortion -> harmonist */
-    {
-        .fx1_id     = 0u,
-        .fx2_id     = 2u,
-        .seg        = SEG_H,
-        .rgb        = { 8u, 56u, 18u },
-        .flags      = CHAIN_FLAG_MASTER | CHAIN_FLAG_HAS_K1 | CHAIN_FLAG_HAS_K2 | CHAIN_FLAG_HAS_BTNS,
-        .knob_focus = 3u,
-        .btn_map    = { { FX_BTN_PACK(FX_ACT_BYPASS, FX_ACT_FOCUS), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_TAP_B, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE) }, { FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_BYPASS, FX_ACT_FOCUS), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_TAP_D, FX_ACT_TAP_B) } },
-        .knobs1     = { 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 83u, 512u, 512u, 512u, 512u, 512u, 512u },
-        .knobs2     = { 512u, 640u, 1023u, 512u, 512u, 0u, 512u, 39u, 512u, 512u, 512u, 512u, 512u, 640u, 512u, 512u },
-    },
-    /* Cadeia 3 (display 0x5E): distortion */
-    {
-        .fx1_id     = 0u,
-        .fx2_id     = FX_ID_NONE,
-        .seg        = SEG_D,
-        .rgb        = { 64u, 0u, 0u },
-        .flags      = CHAIN_FLAG_MASTER | CHAIN_FLAG_HAS_K1 | CHAIN_FLAG_HAS_BTNS,
-        .knob_focus = 3u,
-        .btn_map    = { { FX_BTN_PACK(FX_ACT_BYPASS, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_TAP_B, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE) }, { FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE) } },
-        .knobs1     = { 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u },
-        .knobs2     = { 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u },
-    },
-    /* Cadeia 4 (display 0x77): rotary */
-    {
-        .fx1_id     = 5u,
-        .fx2_id     = FX_ID_NONE,
-        .seg        = SEG_A,
-        .rgb        = { 32u, 0u, 32u },
-        .flags      = CHAIN_FLAG_MASTER | CHAIN_FLAG_HAS_K1 | CHAIN_FLAG_HAS_BTNS,
-        .knob_focus = 3u,
-        .btn_map    = { { FX_BTN_PACK(FX_ACT_BYPASS, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE) }, { FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE) } },
-        .knobs1     = { 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u },
-        .knobs2     = { 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u },
-    },
-    /* Cadeia 5 (display 0x6D): rotary */
+    /* Cadeia 1 (display 0x6D): rotary */
     {
         .fx1_id     = 5u,
         .fx2_id     = FX_ID_NONE,
@@ -152,7 +104,7 @@ const struct chain_slot FX_DEFAULT_CHAINS[FX_NUM_BANKS] = {
         .knobs1     = { 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u },
         .knobs2     = { 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u },
     },
-    /* Cadeia 6 (display 0x7D): posthaze -> rotary */
+    /* Cadeia 2 (display 0x7D): posthaze -> rotary */
     {
         .fx1_id     = 4u,
         .fx2_id     = 5u,
@@ -164,90 +116,22 @@ const struct chain_slot FX_DEFAULT_CHAINS[FX_NUM_BANKS] = {
         .knobs1     = { 1023u, 1023u, 169u, 448u, 512u, 1023u, 337u, 1023u, 512u, 512u, 1023u, 332u, 1023u, 1023u, 512u, 512u },
         .knobs2     = { 1023u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u },
     },
+    /* Cadeia 3 (display 0x4F): doubler */
+    {
+        .fx1_id     = 1u,
+        .fx2_id     = FX_ID_NONE,
+        .seg        = 0x4Fu,
+        .rgb        = { 64u, 0u, 0u },
+        .flags      = CHAIN_FLAG_MASTER | CHAIN_FLAG_HAS_K1 | CHAIN_FLAG_HAS_BTNS,
+        .knob_focus = 3u,
+        .btn_map    = { { FX_BTN_PACK(FX_ACT_BYPASS, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE) }, { FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE) } },
+        .knobs1     = { 512u, 512u, 512u, 79u, 512u, 512u, 512u, 0u, 1023u, 512u, 512u, 512u, 512u, 512u, 512u, 512u },
+        .knobs2     = { 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u },
+    },
 };
 
 const struct fx_bank FX_BANKS[FX_NUM_BANKS] = {
-    /* Banco 1 (display 0x73): distortion -> doubler (cadeia) */
-    {
-        .seg         = SEG_P,
-        .rgb         = { 16u, 36u, 64u },
-        .knobs       = DISTORTION_KNOBS,
-        .knobs2      = DOUBLER_KNOBS,
-        .use_master  = 1u,
-        .ram_a_split = 0u,
-        .ram_b_split = 0u,
-        .init        = distortion_init,
-        .control     = distortion_control,
-        .process     = distortion_process,
-        .on_tap      = distortion_on_tap,
-        .on_hold     = distortion_on_hold,
-        .init2       = doubler_init,
-        .control2    = doubler_control,
-        .process2    = doubler_process,
-        .on_tap2     = doubler_on_tap,
-        .on_hold2    = doubler_on_hold,
-    },
-    /* Banco 2 (display 0x76): distortion -> harmonist (cadeia) */
-    {
-        .seg         = SEG_H,
-        .rgb         = { 8u, 56u, 18u },
-        .knobs       = DISTORTION_KNOBS,
-        .knobs2      = HARMONIST_KNOBS,
-        .use_master  = 1u,
-        .ram_a_split = 0u,
-        .ram_b_split = 0u,
-        .init        = distortion_init,
-        .control     = distortion_control,
-        .process     = distortion_process,
-        .on_tap      = distortion_on_tap,
-        .on_hold     = distortion_on_hold,
-        .init2       = harmonist_init,
-        .control2    = harmonist_control,
-        .process2    = harmonist_process,
-        .on_tap2     = harmonist_on_tap,
-        .on_hold2    = harmonist_on_hold,
-    },
-    /* Banco 3 (display 0x5E): distortion */
-    {
-        .seg         = SEG_D,
-        .rgb         = { 64u, 0u, 0u },
-        .knobs       = DISTORTION_KNOBS,
-        .knobs2      = 0u,
-        .use_master  = 1u,
-        .ram_a_split = 0u,
-        .ram_b_split = 0u,
-        .init        = distortion_init,
-        .control     = distortion_control,
-        .process     = distortion_process,
-        .on_tap      = distortion_on_tap,
-        .on_hold     = distortion_on_hold,
-        .init2       = 0,
-        .control2    = 0,
-        .process2    = 0,
-        .on_tap2     = 0,
-        .on_hold2    = 0,
-    },
-    /* Banco 4 (display 0x77): rotary */
-    {
-        .seg         = SEG_A,
-        .rgb         = { 32u, 0u, 32u },
-        .knobs       = ROTARY_KNOBS,
-        .knobs2      = 0u,
-        .use_master  = 1u,
-        .ram_a_split = 0u,
-        .ram_b_split = 0u,
-        .init        = rotary_init,
-        .control     = rotary_control,
-        .process     = rotary_process,
-        .on_tap      = rotary_on_tap,
-        .on_hold     = rotary_on_hold,
-        .init2       = 0,
-        .control2    = 0,
-        .process2    = 0,
-        .on_tap2     = 0,
-        .on_hold2    = 0,
-    },
-    /* Banco 5 (display 0x6D): rotary */
+    /* Banco 1 (display 0x6D): rotary */
     {
         .seg         = 0x6Du,
         .rgb         = { 56u, 28u, 0u },
@@ -267,7 +151,7 @@ const struct fx_bank FX_BANKS[FX_NUM_BANKS] = {
         .on_tap2     = 0,
         .on_hold2    = 0,
     },
-    /* Banco 6 (display 0x7D): posthaze -> rotary (cadeia) */
+    /* Banco 2 (display 0x7D): posthaze -> rotary (cadeia) */
     {
         .seg         = 0x7Du,
         .rgb         = { 8u, 48u, 48u },
@@ -286,5 +170,25 @@ const struct fx_bank FX_BANKS[FX_NUM_BANKS] = {
         .process2    = rotary_process,
         .on_tap2     = rotary_on_tap,
         .on_hold2    = rotary_on_hold,
+    },
+    /* Banco 3 (display 0x4F): doubler */
+    {
+        .seg         = 0x4Fu,
+        .rgb         = { 64u, 0u, 0u },
+        .knobs       = DOUBLER_KNOBS,
+        .knobs2      = 0u,
+        .use_master  = 1u,
+        .ram_a_split = 0u,
+        .ram_b_split = 0u,
+        .init        = doubler_init,
+        .control     = doubler_control,
+        .process     = doubler_process,
+        .on_tap      = doubler_on_tap,
+        .on_hold     = doubler_on_hold,
+        .init2       = 0,
+        .control2    = 0,
+        .process2    = 0,
+        .on_tap2     = 0,
+        .on_hold2    = 0,
     },
 };

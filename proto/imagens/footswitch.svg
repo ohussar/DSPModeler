@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 288 432">
+  <defs>
+    <style>
+      .cls-1{fill:#999999;stroke:#999999;stroke-miterlimit:10}
+      .cls-2{fill:#e6e6e6;stroke:#e6e6e6;stroke-miterlimit:10}
+    </style>
+  </defs>
+  <title>Artboard 1</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <g>
+      <circle cx="144" cy="279.949" r="12" class="cls-1"/>
+      <circle cx="144" cy="279.949" r="7" class="cls-2"/>
+    </g>
+  </g>
+</svg>

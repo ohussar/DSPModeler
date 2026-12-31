@@ -9,7 +9,7 @@
 
 #define ROTARY_RAM_A_BYTES 8192u
 #define ROTARY_RAM_B_BYTES 0u
-#define ROTARY_KNOBS ( KNOB_BIT(KNOB_VOLUME) | KNOB_BIT(KNOB_MOD_SPEED) | KNOB_BIT(KNOB_MOD_FX) )
+#define ROTARY_KNOBS ( KNOB_BIT(KNOB_VOLUME) | KNOB_BIT(KNOB_MOD_SPEED) | KNOB_BIT(KNOB_MOD_FX) | KNOB_BIT(KNOB_DLY_MIX) )
 
 void rotary_init(struct fx_ctx *ctx);
 void rotary_control(struct fx_ctx *ctx);

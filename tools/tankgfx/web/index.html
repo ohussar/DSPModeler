@@ -224,25 +224,183 @@
   .chain-flow {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 12px;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+    padding: 18px 16px 14px;
     background: #10151e;
     border: 1px solid var(--border);
     border-radius: 10px;
     margin-bottom: 10px;
   }
-  .chain-node {
-    flex: 1;
-    min-width: 185px;
+  .chain-ep-col {
+    display: flex;
+    align-items: center;
+    height: 152px;
+  }
+  .chain-ep {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    padding: 6px 10px;
+    border: 2px dashed #3a4a66;
+    border-radius: 8px;
+    background: #0c1017;
+    letter-spacing: .5px;
+    white-space: nowrap;
+  }
+  .chain-wire {
+    display: flex;
+    align-items: center;
+    height: 152px;
+    flex-shrink: 0;
+  }
+  .chain-wire-line {
+    width: 26px;
+    height: 5px;
+    background: #05070b;
+    border-top: 1px solid #2b364a;
+    border-bottom: 1px solid #2b364a;
+  }
+  .chain-wire-mid {
+    display: flex;
+    align-items: center;
+    height: 152px;
+    gap: 0;
+    flex-shrink: 0;
+  }
+  .chain-wire-mid .chain-wire-line { width: 16px; }
+  .chain-swap-btn {
+    padding: 4px 8px;
+    font-size: 13px;
+    border-radius: 7px;
+    z-index: 1;
+  }
+  .chain-pedal-col {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    align-items: center;
+    gap: 10px;
+    width: 176px;
+    flex-shrink: 0;
   }
-  .chain-node label { font-size: 11px; color: var(--muted); font-weight: 600; }
-  .chain-node select { width: 100%; font-size: 13px; padding: 6px 8px; }
-  .chain-arrow { font-family: var(--mono); font-size: 16px; color: var(--accent); user-select: none; }
-  .chain-ep { font-family: var(--mono); font-size: 11px; color: var(--muted); padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: #0c1017; }
+  .mini-pedal {
+    position: relative;
+    width: 116px;
+    height: 152px;
+    padding: 12px 10px 10px;
+    background: #ffffff;
+    border-radius: 14px;
+    box-shadow: 0 5px 0 #cbd5e1, 0 10px 20px rgba(0, 0, 0, 0.45);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    user-select: none;
+    transition: transform .1s ease, box-shadow .12s ease;
+  }
+  .mini-pedal.empty {
+    background: transparent;
+    border: 2px dashed rgba(226, 232, 240, 0.42);
+    box-shadow: none;
+    justify-content: center;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 700;
+    text-align: center;
+    padding: 10px;
+    line-height: 1.3;
+  }
+  .mini-pedal.focused {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
+  .mini-pedal-knobs {
+    width: 100%;
+    height: 36px;
+    display: block;
+    flex-shrink: 0;
+  }
+  .mini-pedal-mid {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    margin-top: -2px;
+  }
+  .mini-led {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #ef4444;
+    border: 1px solid #991b1b;
+    box-shadow: 0 0 8px rgba(239, 68, 68, 0.9);
+    transition: background .12s, box-shadow .12s;
+  }
+  .mini-led.on {
+    background: #22c55e;
+    border-color: #15803d;
+    box-shadow: 0 0 8px rgba(34, 197, 94, 0.95);
+  }
+  .mini-label {
+    width: 94%;
+    padding: 3px 5px;
+    background: #27272a;
+    color: #f8fafc;
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mini-fsw {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform .06s ease;
+  }
+  .mini-fsw:hover { background: transparent; transform: scale(1.06); }
+  .mini-fsw:active { transform: scale(0.92); }
+  .mini-fsw svg { width: 100%; height: 100%; display: block; }
+  .chain-select-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    width: 100%;
+  }
+  .chain-select-row select {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+    padding: 5px 6px;
+  }
+  .chain-select-row button { padding: 4px 7px; flex-shrink: 0; }
+  .chain-slot-caption {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: .3px;
+    text-transform: uppercase;
+    margin-top: -5px;
+  }
+  @media (max-width: 680px) {
+    .chain-flow { gap: 8px; }
+    .chain-wire, .chain-ep-col { display: none; }
+  }
 
   /* Compact Audio + Live Test + Volume + MIDI bar right inside active chain */
   .audio-bar {
@@ -353,7 +511,7 @@
     gap: 12px;
     transition: border-color .15s, opacity .15s;
   }
-  .pedal-box.bypassed { opacity: .68; }
+  .pedal-box.bypassed { opacity: .82; }
   .pedal-box.focused { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(76, 154, 255, 0.25); }
   .pedal-head {
     display: flex;
@@ -371,57 +529,140 @@
     height: 11px;
     border-radius: 50%;
     flex-shrink: 0;
-    background: #232c3d;
-    border: 1px solid rgba(255,255,255,.2);
+    background: #ef4444;
+    border: 1px solid rgba(0,0,0,.35);
+    box-shadow: 0 0 8px rgba(239, 68, 68, 0.75);
+    transition: background .12s, box-shadow .12s;
+  }
+  .pedal-led.on {
+    background: #22c55e;
+    box-shadow: 0 0 8px rgba(34, 197, 94, 0.8);
   }
   .pedal-actions { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
 
+  /* Interactive rotary knob bank inside each pedal parameter card */
   .knobs-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-    gap: 9px;
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+    gap: 10px;
   }
-  .knob-card {
+  .knob-unit {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 8px 9px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 10px 8px 9px;
     background: #10151f;
     border: 1px solid #222d40;
-    border-radius: 8px;
+    border-radius: 10px;
+    min-width: 0;
+    user-select: none;
+    transition: border-color .12s ease;
   }
-  .knob-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
-  .knob-name-wrap { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+  .knob-unit:hover { border-color: #354663; }
+  .knob-unit:focus-within { border-color: var(--accent); }
   .knob-label {
-    font-size: 12px;
-    font-weight: 600;
+    font-size: 11px;
+    font-weight: 700;
     color: var(--text);
+    text-align: center;
+    line-height: 1.2;
+    max-width: 100%;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .knob-phys { font-family: var(--mono); font-size: 9.5px; color: #7a8ba6; }
-  .knob-num {
-    width: 64px;
-    flex-shrink: 0;
-    padding: 2px 5px;
+  .knob-phys {
     font-family: var(--mono);
-    font-size: 11px;
-    text-align: right;
+    font-size: 9px;
+    color: #74849e;
+    margin-top: -4px;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .knob-dial {
+    position: relative;
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: ns-resize;
+    touch-action: none;
+    outline: none;
+    transition: box-shadow .12s ease;
+  }
+  .knob-dial svg.knob-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    overflow: visible;
+    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.5));
+  }
+  .knob-dial:hover {
+    box-shadow: 0 0 0 3px rgba(76, 154, 255, 0.25);
+  }
+  .knob-dial:focus-visible,
+  .knob-dial.dragging {
+    box-shadow: 0 0 0 3px rgba(76, 154, 255, 0.72);
+  }
+  .knob-rotor {
+    transform-origin: 50% 50%;
+  }
+  .knob-val-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    width: 100%;
+  }
+  .knob-num {
+    width: 72px;
+    padding: 3px 5px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 700;
+    text-align: center;
+    color: var(--text);
     background: #0a0d13;
     border: 1px solid #2c384f;
-    border-radius: 5px;
+    border-radius: 6px;
+    -moz-appearance: textfield;
+  }
+  .knob-num:focus { border-color: var(--accent); }
+  .knob-num::-webkit-outer-spin-button,
+  .knob-num::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
   }
   .knob-select {
     width: 100%;
-    padding: 4px 6px;
+    padding: 3px 5px;
     font-family: var(--mono);
-    font-size: 11.5px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--text);
     background: #0a0d13;
     border: 1px solid #2c384f;
+    border-radius: 6px;
+    text-align: center;
   }
-  .knob-card input[type="range"] { width: 100%; accent-color: var(--accent); padding: 0; border: none; background: transparent; }
-  .knob-range-hint { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 9.5px; color: #687994; }
+  .knob-range-hint {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: #687994;
+    text-align: center;
+    line-height: 1;
+  }
+  .knobs-drag-hint {
+    font-size: 10.5px;
+    color: var(--muted);
+    margin-top: -4px;
+  }
 
   .pedal-foot {
     display: flex;
@@ -550,6 +791,32 @@
   }
   .eff-chip:hover { border-color: #46587a; }
   .eff-chip.active { border-color: var(--accent); background: #1c2c45; }
+  .eff-color-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 1px solid rgba(255,255,255,.35);
+  }
+  .pedal-color-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 7px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--panel-2);
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .pedal-color-bar input[type="color"] {
+    width: 24px;
+    height: 22px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+  }
   .new-form {
     display: none;
     flex-wrap: wrap;
@@ -702,12 +969,12 @@
         <div class="telemetry-title">
           <span class="live-dot" id="telDot"></span>
           <h2>CPU &amp; Memória</h2>
-          <span class="pill" id="telSourcePill">offline (use MIDI ou Relatório)</span>
+          <span class="pill" id="telSourcePill">offline</span>
           <span class="pill" id="telSyncPill">Pedaleira: — · Site: —</span>
         </div>
         <div class="row">
           <span class="hint" id="telMetaTxt"></span>
-          <button type="button" class="small" id="btnMidiDefaults" style="display:none;" title="Recarrega na Flash da pedaleira as cadeias padrão compiladas (SysEx 0x04)">Restaurar Padrão</button>
+          <button type="button" class="small" id="btnMidiDefaults" style="display:none;">Padrão</button>
         </div>
       </div>
       <div class="meters-grid">
@@ -719,22 +986,22 @@
         <div class="meter-box">
           <div class="meter-top"><span class="meter-lbl">RAM_A</span><span class="meter-val" id="mRamAVal">—</span></div>
           <div class="meter-track"><div class="meter-fill" id="mRamABar"></div></div>
-          <div class="meter-sub" id="mRamASub">arena DSP (máx 160 KB)</div>
+          <div class="meter-sub" id="mRamASub">máx 160 KB</div>
         </div>
         <div class="meter-box">
           <div class="meter-top"><span class="meter-lbl">RAM_B</span><span class="meter-val" id="mRamBVal">—</span></div>
           <div class="meter-track"><div class="meter-fill" id="mRamBBar"></div></div>
-          <div class="meter-sub" id="mRamBSub">arena DSP (máx 192 KB)</div>
+          <div class="meter-sub" id="mRamBSub">máx 192 KB</div>
         </div>
         <div class="meter-box">
           <div class="meter-top"><span class="meter-lbl">SRAM</span><span class="meter-val" id="mSramVal">—</span></div>
           <div class="meter-track"><div class="meter-fill" id="mSramBar"></div></div>
-          <div class="meter-sub" id="mSramSub">.ramtext + .bss (máx 16 KB)</div>
+          <div class="meter-sub" id="mSramSub">máx 16 KB</div>
         </div>
         <div class="meter-box">
-          <div class="meter-top"><span class="meter-lbl">Flash App</span><span class="meter-val" id="mFlashVal">—</span></div>
+          <div class="meter-top"><span class="meter-lbl">Flash</span><span class="meter-val" id="mFlashVal">—</span></div>
           <div class="meter-track"><div class="meter-fill" id="mFlashBar"></div></div>
-          <div class="meter-sub" id="mFlashSub">firmware compilado</div>
+          <div class="meter-sub" id="mFlashSub">app</div>
         </div>
       </div>
     </section>
@@ -775,29 +1042,43 @@
       </div>
 
       <div class="chain-flow">
-        <span class="chain-ep">IN</span>
-        <span class="chain-arrow">→</span>
-        <div class="chain-node">
-          <label for="fx1Select">Pedal 1 · Entrada (Footswitch A)</label>
-          <select id="fx1Select"></select>
+        <div class="chain-ep-col"><span class="chain-ep">IN</span></div>
+        <div class="chain-wire"><span class="chain-wire-line"></span></div>
+
+        <div class="chain-pedal-col">
+          <div id="miniPedal1"></div>
+          <div class="chain-select-row">
+            <select id="fx1Select" aria-label="Pedal 1"></select>
+          </div>
+          <span class="chain-slot-caption">Pedal 1</span>
         </div>
-        <button type="button" class="small" id="btnSwapFx" title="Inverter ordem Pedal 1 ↔ Pedal 2">⇄</button>
-        <div class="chain-node">
-          <label for="fx2Select">Pedal 2 · Saída (Footswitch B)</label>
-          <select id="fx2Select"></select>
+
+        <div class="chain-wire-mid">
+          <span class="chain-wire-line"></span>
+          <button type="button" class="small chain-swap-btn" id="btnSwapFx" title="Inverter ordem Pedal 1 ↔ Pedal 2">⇄</button>
+          <span class="chain-wire-line"></span>
         </div>
-        <button type="button" class="small" id="btnClearFx2" title="Remover Pedal 2 (efeito único)">×</button>
-        <span class="chain-arrow">→</span>
-        <span class="chain-ep" id="outEpLabel">MASTER</span>
+
+        <div class="chain-pedal-col">
+          <div id="miniPedal2"></div>
+          <div class="chain-select-row">
+            <select id="fx2Select" aria-label="Pedal 2"></select>
+            <button type="button" class="small" id="btnClearFx2" title="Remover Pedal 2 (efeito único)">×</button>
+          </div>
+          <span class="chain-slot-caption">Pedal 2</span>
+        </div>
+
+        <div class="chain-wire"><span class="chain-wire-line"></span></div>
+        <div class="chain-ep-col"><span class="chain-ep" id="outEpLabel">MASTER</span></div>
       </div>
 
       <!-- Barra compacta: Áudio + Teste Real + Volume + MIDI -->
       <div class="audio-bar" id="audioBar">
         <select id="clipSelect" title="Áudio de teste em loop"></select>
         <input type="file" id="wavUpload" accept=".wav,audio/wav" style="display:none;">
-        <button type="button" class="small" id="btnUploadWav" title="Carregar seu próprio WAV">+ WAV</button>
-        <button type="button" class="success small" id="btnLiveToggle">&#9654; Testar ao Vivo</button>
-        <div class="vol-inline" id="masterVolWrap" title="Volume MASTER (0..2x, unidade em 1.00x)">
+        <button type="button" class="small" id="btnUploadWav">+ WAV</button>
+        <button type="button" class="success small" id="btnLiveToggle">&#9654; Ao Vivo</button>
+        <div class="vol-inline" id="masterVolWrap">
           <span class="hint">Vol</span>
           <input type="range" id="masterVolSlider" min="0" max="1023" value="512">
           <span class="vol-val" id="masterVolVal">1.00×</span>
@@ -822,10 +1103,15 @@
   <div id="viewCode" class="view-panel" style="display:none;">
     <section class="card">
       <div class="chain-strip-head">
-        <h2>Editor de Efeitos</h2>
+        <h2>Efeitos</h2>
         <div class="row">
-          <button class="small primary" id="btnToggleNew">+ Novo Efeito</button>
-          <button class="small success" id="btnSaveCode">Salvar e Transpilar</button>
+          <span class="pedal-color-bar" id="editorColorWrap" style="display:none;">
+            <span>Cor</span>
+            <input type="color" id="editorPedalColor" value="#3b82f6">
+            <button type="button" class="small" id="btnRandomPedalColor" title="Cor aleatória">Aleatória</button>
+          </span>
+          <button class="small primary" id="btnToggleNew">+ Novo</button>
+          <button class="small success" id="btnSaveCode">Salvar</button>
           <button class="small danger" id="btnDeleteEff">Excluir</button>
         </div>
       </div>
@@ -834,15 +1120,15 @@
 
       <div class="new-form" id="newForm">
         <div class="field">
-          <label for="newName">Nome (minúsculas e _)</label>
-          <input id="newName" type="text" placeholder="ex.: meu_eco" style="width:140px;">
+          <label for="newName">Nome</label>
+          <input id="newName" type="text" placeholder="meu_eco" style="width:140px;">
         </div>
         <div class="field">
           <label for="newTemplate">Modelo</label>
           <select id="newTemplate"></select>
         </div>
         <div class="field">
-          <label for="newBank">Colocar na cadeia</label>
+          <label for="newBank">Cadeia</label>
           <select id="newBank"></select>
         </div>
         <button class="small primary" id="btnCreateEff">Criar</button>
@@ -850,16 +1136,16 @@
       </div>
 
       <div class="row" style="justify-content:space-between;margin-bottom:6px;">
-        <span class="hint" id="editorLabel">Selecione um efeito acima</span>
-        <span class="hint">Tab = 4 espaços · Ctrl+S = salvar</span>
+        <span class="hint" id="editorLabel">Selecione um efeito</span>
+        <span class="hint">Ctrl+S salvar</span>
       </div>
-      <textarea class="code-editor" id="codeEditor" spellcheck="false" placeholder="Selecione um efeito para editar..."></textarea>
+      <textarea class="code-editor" id="codeEditor" spellcheck="false" placeholder="Selecione um efeito..."></textarea>
       <div class="banner" id="editorBanner" style="margin-top:8px;"></div>
     </section>
 
     <section class="card">
       <div class="chain-strip-head">
-        <h2>Console (Build / Relatório)</h2>
+        <h2>Console</h2>
         <button class="small" id="btnClearLog">Limpar</button>
       </div>
       <pre class="console" id="consoleLog">Pronto.</pre>
@@ -1378,8 +1664,8 @@ function renderActiveChain() {
 
   const fx1Sel = $("fx1Select");
   const fx2Sel = $("fx2Select");
-  fx1Sel.innerHTML = '<option value="">(vazio — som limpo)</option>';
-  fx2Sel.innerHTML = '<option value="">(nenhum — pedal único)</option>';
+  fx1Sel.innerHTML = '<option value="">Vazio</option>';
+  fx2Sel.innerHTML = '<option value="">Nenhum</option>';
   (appState.effects || []).forEach(e => {
     const label = `${e.name} [${e.origin === "python" ? "PY" : "C"}]`;
     const o1 = document.createElement("option");
@@ -1395,6 +1681,9 @@ function renderActiveChain() {
   $("btnSwapFx").disabled = !(ch.effect && ch.effect2);
   $("btnClearFx2").disabled = !ch.effect2;
   $("btnLiveToggle").disabled = !ch.effect;
+
+  renderMiniPedal("miniPedal1", 0, ch.effect, !!(ch.effect && ch.effect2));
+  renderMiniPedal("miniPedal2", 1, ch.effect2, !!(ch.effect && ch.effect2));
 
   // Compact RAM / shared knob notice
   const notices = $("chainNotices");
@@ -1420,50 +1709,220 @@ function renderActiveChain() {
         const sp = document.createElement("span");
         sp.className = "ram-pill warn";
         sp.title = "No teste do PC os knobs são independentes. Na pedaleira real, use Hold A / Hold B para focar em um pedal.";
-        sp.textContent = `Knobs compartilhados na pedaleira: ${shared.join(", ")} (Hold A/B para focar)`;
+        sp.textContent = `Knobs em comum: ${shared.join(", ")}`;
         notices.appendChild(sp);
       }
     }
   }
 }
 
+function knobAngleFromRaw(raw, meta, lo, hi, isSnap) {
+  if (isSnap && hi > lo) {
+    const step = mapKnobSnapJs(raw, lo, hi);
+    return -135 + ((step - lo) / (hi - lo)) * 270;
+  }
+  const r = Math.max(0, Math.min(1023, Number(raw) || 0));
+  return -135 + (r / 1023) * 270;
+}
+
 function buildKnobCard(knobName, meta, rawVal, onChange) {
-  const card = document.createElement("div");
-  card.className = "knob-card";
+  const unit = document.createElement("div");
+  unit.className = "knob-unit";
 
   const choices = Array.isArray(meta.choices) ? meta.choices : [];
   const hasChoices = choices.length > 0;
   const isSnap = meta.scale === "snap" || hasChoices;
+  const isInt = isSnap || meta.scale === "int" || meta.scale === "raw" || !meta.custom_range;
   const lo = Math.min(meta.min, meta.max);
   const hi = Math.max(meta.min, meta.max);
   const hasLabel = Boolean(meta.label && meta.label.toUpperCase() !== knobName);
+  const stepUi = isSnap ? 1 : (isInt ? 1 : (meta.step > 0 ? meta.step : Math.pow(10, -(meta.decimals || 2))));
 
-  const head = document.createElement("div");
-  head.className = "knob-head";
-  const nw = document.createElement("div");
-  nw.className = "knob-name-wrap";
   const lbl = document.createElement("span");
   lbl.className = "knob-label";
   lbl.textContent = hasLabel ? meta.label : knobName;
   lbl.title = meta.hint || knobName;
-  nw.appendChild(lbl);
+  unit.appendChild(lbl);
+
   if (hasLabel) {
     const ph = document.createElement("span");
     ph.className = "knob-phys";
     ph.textContent = knobName;
-    nw.appendChild(ph);
+    unit.appendChild(ph);
   }
-  head.appendChild(nw);
 
-  const rng = document.createElement("input");
-  rng.type = "range";
-  if (isSnap && hi > lo) {
-    rng.min = String(lo); rng.max = String(hi); rng.step = "1";
-    rng.value = String(mapKnobSnapJs(rawVal, lo, hi));
-  } else {
-    rng.min = "0"; rng.max = "1023";
-    rng.value = String(rawVal);
-  }
+  let curRaw = Math.max(0, Math.min(1023, Math.round(rawVal)));
+
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const dial = document.createElement("div");
+  dial.className = "knob-dial";
+  dial.tabIndex = 0;
+  dial.setAttribute("role", "slider");
+  dial.setAttribute("aria-label", hasLabel ? meta.label : knobName);
+  dial.setAttribute("aria-valuemin", String(lo));
+  dial.setAttribute("aria-valuemax", String(hi));
+  dial.title = "Arraste ↑/↓ • Shift = fino • Duplo clique = meio";
+
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 28 28");
+  svg.setAttribute("class", "knob-svg");
+
+  // Outer tick marks for min / center / max (legible on dark panel)
+  [-135, 0, 135].forEach(deg => {
+    const rad = ((deg - 90) * Math.PI) / 180;
+    const x1 = 14 + Math.cos(rad) * 11.4;
+    const y1 = 14 + Math.sin(rad) * 11.4;
+    const x2 = 14 + Math.cos(rad) * 13.4;
+    const y2 = 14 + Math.sin(rad) * 13.4;
+    const tk = document.createElementNS(SVG_NS, "line");
+    tk.setAttribute("x1", x1.toFixed(2));
+    tk.setAttribute("y1", y1.toFixed(2));
+    tk.setAttribute("x2", x2.toFixed(2));
+    tk.setAttribute("y2", y2.toFixed(2));
+    tk.setAttribute("stroke", "#64748b");
+    tk.setAttribute("stroke-width", "1.2");
+    tk.setAttribute("stroke-linecap", "round");
+    svg.appendChild(tk);
+  });
+
+  // Subtle rim so the black knob from knob.svg stands out cleanly on the dark card
+  const rim = document.createElementNS(SVG_NS, "circle");
+  rim.setAttribute("cx", "14");
+  rim.setAttribute("cy", "14");
+  rim.setAttribute("r", "10.3");
+  rim.setAttribute("fill", "none");
+  rim.setAttribute("stroke", "#475569");
+  rim.setAttribute("stroke-width", "0.9");
+  svg.appendChild(rim);
+
+  const rotor = document.createElementNS(SVG_NS, "g");
+  rotor.setAttribute("class", "knob-rotor");
+  const circle = document.createElementNS(SVG_NS, "circle");
+  circle.setAttribute("cx", "14");
+  circle.setAttribute("cy", "14");
+  circle.setAttribute("r", "9.6");
+  circle.setAttribute("fill", "#05070a");
+  circle.setAttribute("stroke", "#1e293b");
+  circle.setAttribute("stroke-width", "0.7");
+  rotor.appendChild(circle);
+
+  const ptr = document.createElementNS(SVG_NS, "line");
+  ptr.setAttribute("x1", "14");
+  ptr.setAttribute("y1", "4.8");
+  ptr.setAttribute("x2", "14");
+  ptr.setAttribute("y2", "13.0");
+  ptr.setAttribute("stroke", "#ffffff");
+  ptr.setAttribute("stroke-width", "1.6");
+  ptr.setAttribute("stroke-linecap", "round");
+  rotor.appendChild(ptr);
+  svg.appendChild(rotor);
+  dial.appendChild(svg);
+  unit.appendChild(dial);
+
+  const valWrap = document.createElement("div");
+  valWrap.className = "knob-val-wrap";
+
+  let syncUi = () => {};
+
+  const applyRaw = (nextRaw, immediate, skipInputSync) => {
+    const clamped = Math.max(0, Math.min(1023, Math.round(nextRaw)));
+    curRaw = clamped;
+    syncUi(clamped, skipInputSync);
+    onChange(clamped, immediate);
+  };
+
+  const clampUi = v => {
+    if (!Number.isFinite(v)) return lo;
+    const c = Math.max(lo, Math.min(hi, v));
+    return isInt ? Math.round(c) : c;
+  };
+
+  const currentUiVal = () => {
+    if (isSnap) return mapKnobSnapJs(curRaw, lo, hi);
+    if (!meta || !meta.custom_range || meta.scale === "raw") return curRaw;
+    if (meta.scale === "int") return mapKnobRawJs(curRaw, meta.min, meta.max);
+    return Number(formatKnobDisplay(curRaw, meta));
+  };
+
+  const stepBy = (deltaSteps, big) => {
+    const mult = big ? (isSnap ? Math.max(1, Math.round((hi - lo) / 5)) : 10) : 1;
+    const nextUi = clampUi(currentUiVal() + deltaSteps * stepUi * mult);
+    applyRaw(uiToRawJs(nextUi, meta), true, false);
+  };
+
+  const handleKey = e => {
+    if (e.key === "ArrowUp" || e.key === "ArrowRight") {
+      e.preventDefault();
+      stepBy(1, e.shiftKey);
+    } else if (e.key === "ArrowDown" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      stepBy(-1, e.shiftKey);
+    } else if (e.key === "PageUp") {
+      e.preventDefault();
+      stepBy(1, true);
+    } else if (e.key === "PageDown") {
+      e.preventDefault();
+      stepBy(-1, true);
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      applyRaw(uiToRawJs(lo, meta), true, false);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      applyRaw(uiToRawJs(hi, meta), true, false);
+    }
+  };
+
+  // Drag up/down to rotate the knob
+  let dragging = false;
+  let dragStartY = 0;
+  let dragStartRaw = 0;
+  let dragStartStep = 0;
+  let dragLastStep = 0;
+
+  dial.addEventListener("pointerdown", e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    dial.focus();
+    dragging = true;
+    dragStartY = e.clientY;
+    dragStartRaw = curRaw;
+    dragStartStep = mapKnobSnapJs(curRaw, lo, hi);
+    dragLastStep = dragStartStep;
+    dial.classList.add("dragging");
+    dial.setPointerCapture(e.pointerId);
+  });
+
+  dial.addEventListener("pointermove", e => {
+    if (!dragging) return;
+    const dy = dragStartY - e.clientY; // up = positive
+    if (isSnap && hi > lo) {
+      const pxPerStep = Math.max(12, Math.min(34, 150 / Math.max(1, hi - lo))) * (e.shiftKey ? 2.5 : 1);
+      const nextStep = Math.max(lo, Math.min(hi, dragStartStep + Math.round(dy / pxPerStep)));
+      if (nextStep !== dragLastStep) {
+        dragLastStep = nextStep;
+        applyRaw(uiToRawJs(nextStep, meta), false, false);
+      }
+    } else {
+      const pxFull = e.shiftKey ? 700 : 180;
+      const nextRaw = Math.max(0, Math.min(1023, Math.round(dragStartRaw + (dy / pxFull) * 1023)));
+      if (nextRaw !== curRaw) applyRaw(nextRaw, false, false);
+    }
+  });
+
+  const endDrag = e => {
+    if (!dragging) return;
+    dragging = false;
+    dial.classList.remove("dragging");
+    try { if (dial.hasPointerCapture(e.pointerId)) dial.releasePointerCapture(e.pointerId); } catch (_) {}
+    onChange(curRaw, true);
+  };
+  dial.addEventListener("pointerup", endDrag);
+  dial.addEventListener("pointercancel", endDrag);
+  dial.addEventListener("keydown", handleKey);
+  dial.addEventListener("dblclick", () => {
+    const defRaw = isSnap ? uiToRawJs(mapKnobSnapJs(512, lo, hi), meta) : 512;
+    applyRaw(defRaw, true, false);
+  });
 
   if (hasChoices) {
     const sel = document.createElement("select");
@@ -1474,69 +1933,206 @@ function buildKnobCard(knobName, meta, rawVal, onChange) {
       o.textContent = txt;
       sel.appendChild(o);
     });
-    sel.value = String(mapKnobSnapJs(rawVal, lo, hi));
+    syncUi = raw => {
+      const step = mapKnobSnapJs(raw, lo, hi);
+      rotor.style.transform = `rotate(${knobAngleFromRaw(raw, meta, lo, hi, true).toFixed(1)}deg)`;
+      dial.setAttribute("aria-valuenow", String(step));
+      dial.setAttribute("aria-valuetext", choices[step - lo] || String(step));
+      sel.value = String(step);
+    };
     sel.addEventListener("change", () => {
-      const chosen = parseInt(sel.value, 10);
-      rng.value = String(chosen);
-      onChange(uiToRawJs(chosen, meta), true);
+      const chosen = clampUi(parseInt(sel.value, 10));
+      applyRaw(uiToRawJs(chosen, meta), true, false);
     });
-    rng.addEventListener("input", () => {
-      const chosen = parseInt(rng.value, 10);
-      sel.value = String(chosen);
-      onChange(uiToRawJs(chosen, meta), false);
-    });
-    card.appendChild(head);
-    card.appendChild(sel);
-    card.appendChild(rng);
+    valWrap.appendChild(sel);
   } else {
     const num = document.createElement("input");
     num.type = "number";
     num.className = "knob-num";
-    num.min = String(lo); num.max = String(hi);
-    num.step = String(isSnap ? 1 : (meta.step || 1));
-    num.value = formatKnobDisplay(rawVal, meta);
-    head.appendChild(num);
+    num.min = String(lo);
+    num.max = String(hi);
+    num.step = String(stepUi);
 
     const parseTxt = t => {
       const s = String(t).trim().replace(",", ".");
       return (!s || s === "-" || s === ".") ? NaN : Number(s);
     };
+    syncUi = (raw, skipInput) => {
+      rotor.style.transform = `rotate(${knobAngleFromRaw(raw, meta, lo, hi, isSnap).toFixed(1)}deg)`;
+      const disp = formatKnobDisplay(raw, meta);
+      dial.setAttribute("aria-valuenow", disp);
+      if (!skipInput) num.value = disp;
+    };
     const commit = () => {
       const p = parseTxt(num.value);
-      if (!Number.isFinite(p)) return;
-      const clamped = Math.max(lo, Math.min(hi, isSnap ? Math.round(p) : p));
-      const raw = uiToRawJs(clamped, meta);
-      rng.value = isSnap ? String(mapKnobSnapJs(raw, lo, hi)) : String(raw);
-      num.value = formatKnobDisplay(raw, meta);
-      onChange(raw, true);
+      if (!Number.isFinite(p)) {
+        num.value = formatKnobDisplay(curRaw, meta);
+        return;
+      }
+      const clamped = clampUi(p);
+      applyRaw(uiToRawJs(clamped, meta), true, false);
     };
-    rng.addEventListener("input", () => {
-      const v = parseInt(rng.value, 10);
-      const raw = isSnap ? uiToRawJs(v, meta) : v;
-      num.value = isSnap ? String(v) : formatKnobDisplay(raw, meta);
-      onChange(raw, false);
-    });
     num.addEventListener("input", () => {
       const p = parseTxt(num.value);
-      if (Number.isFinite(p) && p >= lo && p <= hi) {
-        const raw = uiToRawJs(isSnap ? Math.round(p) : p, meta);
-        rng.value = isSnap ? String(mapKnobSnapJs(raw, lo, hi)) : String(raw);
-        onChange(raw, false);
+      if (!Number.isFinite(p)) return;
+      const clamped = clampUi(p);
+      const raw = uiToRawJs(clamped, meta);
+      curRaw = raw;
+      rotor.style.transform = `rotate(${knobAngleFromRaw(raw, meta, lo, hi, isSnap).toFixed(1)}deg)`;
+      dial.setAttribute("aria-valuenow", formatKnobDisplay(raw, meta));
+      onChange(raw, false);
+    });
+    num.addEventListener("keydown", e => {
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        stepBy(1, e.shiftKey);
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        stepBy(-1, e.shiftKey);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        commit();
+        num.blur();
+      } else if (e.key === "Home" && e.ctrlKey) {
+        e.preventDefault();
+        applyRaw(uiToRawJs(lo, meta), true, false);
+      } else if (e.key === "End" && e.ctrlKey) {
+        e.preventDefault();
+        applyRaw(uiToRawJs(hi, meta), true, false);
       }
     });
     num.addEventListener("change", commit);
     num.addEventListener("blur", commit);
-    card.appendChild(head);
-    card.appendChild(rng);
+    valWrap.appendChild(num);
   }
 
   if (meta.custom_range) {
-    const rh = document.createElement("div");
+    const rh = document.createElement("span");
     rh.className = "knob-range-hint";
-    rh.innerHTML = `<span>${meta.min}</span><span>${meta.scale === "snap" ? "SNAP" : (meta.bits > 0 ? meta.scale.toUpperCase() : "")}</span><span>${meta.max}</span>`;
-    card.appendChild(rh);
+    const tag = meta.scale === "snap" ? "SNAP" : (meta.bits > 0 ? meta.scale.toUpperCase() : "");
+    rh.textContent = `${lo}–${hi}${tag ? " · " + tag : ""}`;
+    valWrap.appendChild(rh);
   }
-  return card;
+
+  unit.appendChild(valWrap);
+  syncUi(curRaw, false);
+  return unit;
+}
+
+function togglePedalBypass(slotIdx) {
+  const nextByp = liveBypass[slotIdx] ? 0 : 1;
+  if (midiOutput) sendMidiCC(103, slotIdx === 0 ? (nextByp ? 1 : 0) : (nextByp ? 3 : 2));
+  if (livePlaying) livePendingEvents.push(`byp:${slotIdx}`);
+  else {
+    liveBypass[slotIdx] = nextByp;
+    updatePedalLedsOnly();
+    renderPedals();
+  }
+}
+
+function darkenHex(hex, factor) {
+  const m = /^#([0-9a-f]{6})$/i.exec(String(hex || "").trim());
+  if (!m) return "#cbd5e1";
+  const n = parseInt(m[1], 16);
+  const r = Math.max(0, Math.min(255, Math.round(((n >> 16) & 255) * factor)));
+  const g = Math.max(0, Math.min(255, Math.round(((n >> 8) & 255) * factor)));
+  const b = Math.max(0, Math.min(255, Math.round((n & 255) * factor)));
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+function renderMiniPedal(containerId, slotIdx, effName, isChained) {
+  const host = $(containerId);
+  if (!host) return;
+  host.innerHTML = "";
+  if (!effName) {
+    const empty = document.createElement("div");
+    empty.className = "mini-pedal empty";
+    empty.textContent = slotIdx === 0 ? "Vazio" : "Pedal 2";
+    host.appendChild(empty);
+    return;
+  }
+
+  const effObj = findEffect(effName);
+  const bg = (effObj && effObj.pedal_color) ? effObj.pedal_color : "#ffffff";
+  const lip = (bg.toLowerCase() === "#ffffff") ? "#cbd5e1" : darkenHex(bg, 0.72);
+  const byp = !!liveBypass[slotIdx];
+  const focusBit = slotIdx === 0 ? 1 : 2;
+  const isFocused = isChained && !!midiOutput && midiFocus === focusBit;
+
+  const p = document.createElement("div");
+  p.className = "mini-pedal" + (isFocused ? " focused" : "");
+  p.id = slotIdx === 0 ? "miniCard1" : "miniCard2";
+  p.style.background = bg;
+  p.style.boxShadow = `0 5px 0 ${lip}, 0 10px 20px rgba(0, 0, 0, 0.45)`;
+
+  // 3 decorative knobs from proto/imagens/knob.svg layout in pedal_base.svg
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const kSvg = document.createElementNS(SVG_NS, "svg");
+  kSvg.setAttribute("viewBox", "88 168 112 42");
+  kSvg.setAttribute("class", "mini-pedal-knobs");
+  [
+    [114.356, 180.695, -40],
+    [173.661, 180.695, 35],
+    [144, 198.681, 0],
+  ].forEach(([cx, cy, ang]) => {
+    const g = document.createElementNS(SVG_NS, "g");
+    g.setAttribute("transform", `rotate(${ang} ${cx} ${cy})`);
+    const c = document.createElementNS(SVG_NS, "circle");
+    c.setAttribute("cx", String(cx));
+    c.setAttribute("cy", String(cy));
+    c.setAttribute("r", "9.6");
+    c.setAttribute("fill", "#111111");
+    const ln = document.createElementNS(SVG_NS, "line");
+    ln.setAttribute("x1", String(cx));
+    ln.setAttribute("y1", String(cy - 9.2));
+    ln.setAttribute("x2", String(cx));
+    ln.setAttribute("y2", String(cy - 1.0));
+    ln.setAttribute("stroke", "#ffffff");
+    ln.setAttribute("stroke-width", "1.6");
+    ln.setAttribute("stroke-linecap", "round");
+    g.appendChild(c);
+    g.appendChild(ln);
+    kSvg.appendChild(g);
+  });
+  p.appendChild(kSvg);
+
+  // LED (red = bypass, green = active) + middle label
+  const mid = document.createElement("div");
+  mid.className = "mini-pedal-mid";
+  const led = document.createElement("span");
+  led.className = "mini-led" + (byp ? "" : " on");
+  led.id = slotIdx === 0 ? "miniLed1" : "miniLed2";
+  led.title = byp ? "Bypass ativado (vermelho)" : "Efeito ativo (verde)";
+  mid.appendChild(led);
+
+  const lbl = document.createElement("span");
+  lbl.className = "mini-label";
+  lbl.textContent = effName;
+  lbl.title = effName;
+  mid.appendChild(lbl);
+  p.appendChild(mid);
+
+  // Metallic footswitch from proto/imagens/footswitch.svg (click toggles bypass)
+  const fsw = document.createElement("button");
+  fsw.type = "button";
+  fsw.className = "mini-fsw";
+  fsw.title = byp ? `Ativar ${effName}` : `Colocar ${effName} em bypass`;
+  fsw.setAttribute("aria-label", `Alternar bypass de ${effName}`);
+  const fSvg = document.createElementNS(SVG_NS, "svg");
+  fSvg.setAttribute("viewBox", "0 0 28 28");
+  const outer = document.createElementNS(SVG_NS, "circle");
+  outer.setAttribute("cx", "14"); outer.setAttribute("cy", "14"); outer.setAttribute("r", "12");
+  outer.setAttribute("fill", "#999999"); outer.setAttribute("stroke", "#7b7b7b"); outer.setAttribute("stroke-width", "0.7");
+  const inner = document.createElementNS(SVG_NS, "circle");
+  inner.setAttribute("cx", "14"); inner.setAttribute("cy", "14"); inner.setAttribute("r", "7");
+  inner.setAttribute("fill", "#e6e6e6"); inner.setAttribute("stroke", "#d1d5db"); inner.setAttribute("stroke-width", "0.5");
+  fSvg.appendChild(outer);
+  fSvg.appendChild(inner);
+  fsw.appendChild(fSvg);
+  fsw.addEventListener("click", () => togglePedalBypass(slotIdx));
+  p.appendChild(fsw);
+
+  host.appendChild(p);
 }
 
 function updateFocusBadges() {
@@ -1547,6 +2143,8 @@ function updateFocusBadges() {
     const isFocused = isChained && !!midiOutput && midiFocus === focusBit;
     const box = $(slotIdx === 0 ? "pedalBox1" : "pedalBox2");
     if (box) box.classList.toggle("focused", isFocused);
+    const mini = $(slotIdx === 0 ? "miniCard1" : "miniCard2");
+    if (mini) mini.classList.toggle("focused", isFocused);
     const focBtn = $(slotIdx === 0 ? "btnFocusMidi1" : "btnFocusMidi2");
     if (focBtn) {
       focBtn.classList.toggle("active-toggle", isFocused);
@@ -1578,13 +2176,9 @@ function buildPedalBox(slotIdx, effObj, isChained, ringRgb) {
   const title = document.createElement("div");
   title.className = "pedal-title";
   const led = document.createElement("span");
-  led.className = "pedal-led";
+  led.className = "pedal-led" + (byp ? "" : " on");
   led.id = slotIdx === 0 ? "pedalLed1" : "pedalLed2";
-  if (!byp) {
-    const c = rgbCss(ringRgb);
-    led.style.background = c;
-    led.style.boxShadow = `0 0 8px ${c}`;
-  }
+  led.title = byp ? "Bypass ativado (vermelho)" : "Efeito ativo (verde)";
   title.appendChild(led);
 
   const h3 = document.createElement("h3");
@@ -1622,15 +2216,8 @@ function buildPedalBox(slotIdx, effObj, isChained, ringRgb) {
   bypBtn.textContent = hasBypassBtn
     ? `${byp ? "Bypass" : "Ativo"} (${bypBtns.join(", ")})`
     : (byp ? "Bypass" : "Sempre Ativo");
-  bypBtn.title = hasBypassBtn
-    ? "Alternar bypass deste pedal"
-    : "Nenhum botão configurado como Bypass (clique para testar manualmente)";
-  bypBtn.addEventListener("click", () => {
-    const nextByp = byp ? 0 : 1;
-    if (midiOutput) sendMidiCC(103, slotIdx === 0 ? (nextByp ? 1 : 0) : (nextByp ? 3 : 2));
-    if (livePlaying) livePendingEvents.push(`byp:${slotIdx}`);
-    else { liveBypass[slotIdx] = nextByp; renderPedals(); }
-  });
+  bypBtn.title = hasBypassBtn ? "Alternar bypass" : "Bypass manual";
+  bypBtn.addEventListener("click", () => togglePedalBypass(slotIdx));
   actions.appendChild(bypBtn);
 
   const editBtn = document.createElement("button");
@@ -1646,11 +2233,12 @@ function buildPedalBox(slotIdx, effObj, isChained, ringRgb) {
   head.appendChild(actions);
   box.appendChild(head);
 
+  // Interactive rotary knobs (no range sliders)
   const knobs = (effObj.knobs || []).filter(k => k !== "MASTER");
   if (!knobs.length) {
     const empty = document.createElement("span");
     empty.className = "hint";
-    empty.textContent = "Este pedal não declara knobs (use o volume Master acima).";
+    empty.textContent = "Sem knobs";
     box.appendChild(empty);
   } else {
     const grid = document.createElement("div");
@@ -1684,7 +2272,7 @@ function buildPedalBox(slotIdx, effObj, isChained, ringRgb) {
   fsHeadLeft.className = "fs-head-left";
   const fsTitle = document.createElement("span");
   fsTitle.className = "fs-title";
-  fsTitle.textContent = "Footswitches (Press / Hold)";
+  fsTitle.textContent = "Footswitches";
   fsHeadLeft.appendChild(fsTitle);
 
   if (conflicts.labels.length) {
@@ -1700,7 +2288,7 @@ function buildPedalBox(slotIdx, effObj, isChained, ringRgb) {
   resetBtn.type = "button";
   resetBtn.className = "small";
   resetBtn.textContent = "Padrão";
-  resetBtn.title = "Restaurar funções padrão dos botões A..D deste pedal";
+  resetBtn.title = "Restaurar padrão";
   resetBtn.addEventListener("click", () => {
     const def = defaultButtonsFor(effObj.name, isChained, slotIdx);
     if (slotIdx === 0) ch.buttons1 = def;
@@ -1717,9 +2305,9 @@ function buildPedalBox(slotIdx, effObj, isChained, ringRgb) {
   const btnActions = Array.isArray(effObj.button_actions) && effObj.button_actions.length
     ? effObj.button_actions
     : [
-        { id: "none", code: 0, label: "— (Nenhum)" },
-        { id: "bypass", code: 1, label: "Bypass (Ligar/Desligar)" },
-        { id: "focus", code: 2, label: "Focar Knobs" },
+        { id: "none", code: 0, label: "Nenhum" },
+        { id: "bypass", code: 1, label: "Bypass" },
+        { id: "focus", code: 2, label: "Foco" },
       ];
 
   BTN_KEYS.forEach((bKey, bIdx) => {
@@ -1889,21 +2477,27 @@ function stopLive(statusTxt) {
   $("liveMeta").textContent = statusTxt || "parado";
   const btn = $("btnLiveToggle");
   btn.className = "success small";
-  btn.innerHTML = "&#9654; Testar ao Vivo";
+  btn.innerHTML = "&#9654; Ao Vivo";
 }
 
 function updatePedalLedsOnly() {
-  const ch = draftChains[activeChainIdx];
-  const led1 = $("pedalLed1");
-  const led2 = $("pedalLed2");
-  if (led1 && ch) {
-    if (liveBypass[0]) { led1.style.background = "#232c3d"; led1.style.boxShadow = "none"; }
-    else { const c = rgbCss(liveRgb[0] || ch.rgb); led1.style.background = c; led1.style.boxShadow = `0 0 8px ${c}`; }
-  }
-  if (led2) {
-    if (liveBypass[1]) { led2.style.background = "#232c3d"; led2.style.boxShadow = "none"; }
-    else { const c = rgbCss(liveRgb[1] || [8, 48, 48]); led2.style.background = c; led2.style.boxShadow = `0 0 8px ${c}`; }
-  }
+  [0, 1].forEach(slotIdx => {
+    const on = !liveBypass[slotIdx];
+    const led = $(slotIdx === 0 ? "pedalLed1" : "pedalLed2");
+    const mLed = $(slotIdx === 0 ? "miniLed1" : "miniLed2");
+    const box = $(slotIdx === 0 ? "pedalBox1" : "pedalBox2");
+    if (led) {
+      led.classList.toggle("on", on);
+      led.style.background = "";
+      led.style.boxShadow = "";
+      led.title = on ? "Efeito ativo (verde)" : "Bypass ativado (vermelho)";
+    }
+    if (mLed) {
+      mLed.classList.toggle("on", on);
+      mLed.title = on ? "Efeito ativo (verde)" : "Bypass ativado (vermelho)";
+    }
+    if (box) box.classList.toggle("bypassed", !on);
+  });
 }
 
 async function pumpLive() {
@@ -2336,6 +2930,24 @@ function refreshMidiPorts() {
 
 // ------------------------------------------------------------------ Code Editor Tab
 
+function randomHexColor() {
+  const h = Math.random();
+  const s = 0.58 + Math.random() * 0.22;
+  const l = 0.44 + Math.random() * 0.12;
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  const hue2rgb = t => {
+    if (t < 0) t += 1;
+    if (t > 1) t -= 1;
+    if (t < 1 / 6) return p + (q - p) * 6 * t;
+    if (t < 1 / 2) return q;
+    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+    return p;
+  };
+  const hex = v => Math.round(v * 255).toString(16).padStart(2, "0");
+  return `#${hex(hue2rgb(h + 1 / 3))}${hex(hue2rgb(h))}${hex(hue2rgb(h - 1 / 3))}`;
+}
+
 function renderEffectsBar() {
   const bar = $("effectsBar");
   bar.innerHTML = "";
@@ -2343,9 +2955,37 @@ function renderEffectsBar() {
     const chip = document.createElement("div");
     chip.className = "eff-chip" + (selectedEffect === e.name ? " active" : "");
     chip.addEventListener("click", () => selectEffect(e.name));
-    chip.innerHTML = `<span>${e.name}</span><span class="pill ${e.origin === "python" ? "py" : "c"}">${e.origin === "python" ? "PY" : "C"}</span>`;
+    const dot = document.createElement("span");
+    dot.className = "eff-color-dot";
+    dot.style.background = e.pedal_color || "#cbd5e1";
+    chip.appendChild(dot);
+    const nm = document.createElement("span");
+    nm.textContent = e.name;
+    chip.appendChild(nm);
+    const pill = document.createElement("span");
+    pill.className = "pill " + (e.origin === "python" ? "py" : "c");
+    pill.textContent = e.origin === "python" ? "PY" : "C";
+    chip.appendChild(pill);
     bar.appendChild(chip);
   });
+}
+
+async function applySelectedEffectColor(hex) {
+  if (!selectedEffect) return;
+  try {
+    const res = await api(`/api/effect/${encodeURIComponent(selectedEffect)}/color`, {
+      method: "POST",
+      body: JSON.stringify({ color: hex }),
+    });
+    if (!res.ok) throw new Error(res.error || "Erro ao salvar cor");
+    appState = res.state;
+    if (res.code !== undefined) $("codeEditor").value = res.code;
+    $("editorPedalColor").value = res.pedal_color;
+    renderEffectsBar();
+    renderAllChains();
+  } catch (err) {
+    toast(err.message, true);
+  }
 }
 
 async function selectEffect(name) {
@@ -2359,7 +2999,10 @@ async function selectEffect(name) {
     $("btnDeleteEff").disabled = !detail.editable;
     $("editorLabel").textContent = detail.editable
       ? `slots_py/${name}.py`
-      : `firmware/slots/${name}.c (somente leitura)`;
+      : `firmware/slots/${name}.c`;
+    const effMeta = findEffect(name);
+    $("editorColorWrap").style.display = "inline-flex";
+    $("editorPedalColor").value = (effMeta && effMeta.pedal_color) ? effMeta.pedal_color : "#3b82f6";
     setBanner("editorBanner", "", "");
     renderEffectsBar();
   } catch (err) {
@@ -2767,6 +3410,12 @@ $("btnCreateEff").addEventListener("click", async () => {
   } catch (err) { toast(err.message, true); }
 });
 $("btnSaveCode").addEventListener("click", saveCurrentCode);
+$("editorPedalColor").addEventListener("change", () => applySelectedEffectColor($("editorPedalColor").value));
+$("btnRandomPedalColor").addEventListener("click", () => {
+  const c = randomHexColor();
+  $("editorPedalColor").value = c;
+  applySelectedEffectColor(c);
+});
 $("btnDeleteEff").addEventListener("click", async () => {
   if (!selectedEffect || !selectedEffectDetail || !selectedEffectDetail.editable) return;
   if (!confirm(`Excluir '${selectedEffect}'?`)) return;
@@ -2774,6 +3423,7 @@ $("btnDeleteEff").addEventListener("click", async () => {
     const res = await api(`/api/effect/${encodeURIComponent(selectedEffect)}`, { method: "DELETE" });
     if (!res.ok) throw new Error(res.error || "Erro ao excluir");
     selectedEffect = null; selectedEffectDetail = null; $("codeEditor").value = "";
+    $("editorColorWrap").style.display = "none";
     await refreshState(false);
     toast("Efeito excluído.");
   } catch (err) { toast(err.message, true); }

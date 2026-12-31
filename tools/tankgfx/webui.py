@@ -6,6 +6,8 @@ e testar efeitos offline com áudios fixos de guitarra (sem gravar na pedaleira)
 import array
 import ast
 import base64
+import colorsys
+import hashlib
 import json
 import math
 import os
@@ -29,6 +31,7 @@ from . import csim, fixed, lint, project, report, runner, segfont, sim, template
 WEB_DIR = Path(__file__).resolve().parent / "web"
 INDEX_HTML = WEB_DIR / "index.html"
 FAVICON_ICO = WEB_DIR / "tankg_fx.ico"
+PEDAL_COLORS_FILE = project.FIRMWARE / "pedal_colors.json"
 AUDIO_DIR = project.PROTO / "audio_teste"
 CUSTOM_WAV = AUDIO_DIR / "personalizado.wav"
 LAST_OUT_WAV = AUDIO_DIR / "_last_out.wav"
@@ -444,25 +447,102 @@ _C_KNOB_CHOICES = {
 
 
 _BASE_BUTTON_ACTIONS = [
-    {"id": "none", "code": 0, "label": "— (Nenhum)"},
-    {"id": "bypass", "code": 1, "label": "Bypass (Ligar/Desligar)"},
-    {"id": "focus", "code": 2, "label": "Focar Knobs"},
+    {"id": "none", "code": 0, "label": "Nenhum"},
+    {"id": "bypass", "code": 1, "label": "Bypass"},
+    {"id": "focus", "code": 2, "label": "Foco"},
 ]
 
 _C_BUTTON_ACTIONS = {
     "posthaze": [
-        {"id": "tap_b", "code": 4, "label": "Drone Infinito"},
-        {"id": "tap_c", "code": 5, "label": "Eco ON/OFF"},
-        {"id": "hold_c", "code": 9, "label": "Eco Feedback Infinito"},
-        {"id": "tap_d", "code": 6, "label": "Cordas / Ensemble"},
-        {"id": "hold_a", "code": 7, "label": "Wet-Only (Cortar Seco)"},
+        {"id": "tap_b", "code": 4, "label": "Drone"},
+        {"id": "tap_c", "code": 5, "label": "Eco"},
+        {"id": "hold_c", "code": 9, "label": "Eco ∞"},
+        {"id": "tap_d", "code": 6, "label": "Cordas"},
+        {"id": "hold_a", "code": 7, "label": "Wet-Only"},
     ],
     "harmonist": [
-        {"id": "tap_b", "code": 4, "label": "Voz 1 ON/OFF"},
-        {"id": "tap_c", "code": 5, "label": "Voz 2 ON/OFF"},
-        {"id": "tap_d", "code": 6, "label": "S-Bend (+1 Oitava)"},
+        {"id": "tap_b", "code": 4, "label": "Voz 1"},
+        {"id": "tap_c", "code": 5, "label": "Voz 2"},
+        {"id": "tap_d", "code": 6, "label": "S-Bend (+8ª)"},
     ],
 }
+
+_HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def _random_pedal_color():
+    h = random.random()
+    l = random.uniform(0.44, 0.56)
+    s = random.uniform(0.58, 0.80)
+    r, g, b = colorsys.hls_to_rgb(h, l, s)
+    return "#%02x%02x%02x" % (int(round(r * 255)), int(round(g * 255)), int(round(b * 255)))
+
+
+def _default_pedal_color_for(name):
+    digest = hashlib.md5(name.encode("utf-8")).digest()
+    h = digest[0] / 255.0
+    l = 0.46 + (digest[1] / 255.0) * 0.10
+    s = 0.60 + (digest[2] / 255.0) * 0.18
+    r, g, b = colorsys.hls_to_rgb(h, l, s)
+    return "#%02x%02x%02x" % (int(round(r * 255)), int(round(g * 255)), int(round(b * 255)))
+
+
+def _load_pedal_colors():
+    if not PEDAL_COLORS_FILE.exists():
+        return {}
+    try:
+        data = json.loads(PEDAL_COLORS_FILE.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _save_pedal_colors(data):
+    PEDAL_COLORS_FILE.write_text(json.dumps(data, indent=2, sort_keys=True), encoding="utf-8", newline="\n")
+
+
+def _read_py_pedal_color(py_path):
+    try:
+        tree = ast.parse(py_path.read_text(encoding="utf-8"), filename=str(py_path))
+    except Exception:
+        return None
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            for t in node.targets:
+                if isinstance(t, ast.Name) and t.id == "PEDAL_COLOR":
+                    if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+                        val = node.value.value.strip().lower()
+                        if _HEX_COLOR_RE.match(val):
+                            return val
+    return None
+
+
+def _inject_py_pedal_color(code_text, hex_color):
+    hex_color = hex_color.strip().lower()
+    if re.search(r"(?m)^PEDAL_COLOR\s*=\s*['\"]#[0-9a-fA-F]{6}['\"]", code_text):
+        return re.sub(
+            r"(?m)^PEDAL_COLOR\s*=\s*['\"]#[0-9a-fA-F]{6}['\"]",
+            'PEDAL_COLOR = "%s"' % hex_color,
+            code_text,
+            count=1,
+        )
+    m = re.search(r"(?m)^USE_MASTER\s*=.*$", code_text)
+    if m:
+        pos = m.end()
+        return code_text[:pos] + ('\nPEDAL_COLOR = "%s"' % hex_color) + code_text[pos:]
+    return ('PEDAL_COLOR = "%s"\n' % hex_color) + code_text
+
+
+def _get_effect_pedal_color(name, py_path=None, color_map=None):
+    if py_path is not None and py_path.exists():
+        py_col = _read_py_pedal_color(py_path)
+        if py_col:
+            return py_col
+    cmap = color_map if color_map is not None else _load_pedal_colors()
+    saved = str(cmap.get(name, "")).strip().lower()
+    if _HEX_COLOR_RE.match(saved):
+        return saved
+    return _default_pedal_color_for(name)
 
 
 def _read_py_button_actions(py_path):
@@ -720,6 +800,7 @@ def build_state():
     seen = set()
     effects_out = []
     eff_btn_ids = {}
+    color_map = _load_pedal_colors()
     if project.SLOTS_PY.is_dir():
         for py_file in sorted(project.SLOTS_PY.glob("*.py")):
             if py_file.name.startswith("_"):
@@ -740,6 +821,7 @@ def build_state():
                 "button_actions": btn_acts,
                 "default_knobs": defaults,
                 "use_master": um,
+                "pedal_color": _get_effect_pedal_color(name, py_file, color_map),
                 "ram_a_bytes": ce.ram_a_bytes if ce else None,
                 "ram_b_bytes": ce.ram_b_bytes if ce else None,
             })
@@ -760,6 +842,7 @@ def build_state():
             "button_actions": btn_acts,
             "default_knobs": {},
             "use_master": um,
+            "pedal_color": _get_effect_pedal_color(name, None, color_map),
             "ram_a_bytes": eff.ram_a_bytes,
             "ram_b_bytes": eff.ram_b_bytes,
         })
@@ -929,6 +1012,9 @@ def create_effect(payload):
     tpl = templates.TEMPLATES[tpl_name]
     _h, _c, py_text = templates.render(tpl_name, name, tpl.knobs)
     py_text = py_text.replace("proto/%s.py" % name, "slots_py/%s.py" % name)
+    raw_col = str(payload.get("pedal_color", "")).strip().lower()
+    pedal_color = raw_col if _HEX_COLOR_RE.match(raw_col) else _random_pedal_color()
+    py_text = _inject_py_pedal_color(py_text, pedal_color)
     py_path.write_text(py_text, encoding="utf-8", newline="\n")
     transpile.transpile_file(py_path, write=True)
 
@@ -950,6 +1036,28 @@ def create_effect(payload):
         project.generate(write=True)
 
     return {"ok": True, "name": name, "code": py_text, "state": build_state()}
+
+
+def set_effect_color(name, payload):
+    if not _safe_effect_name(name):
+        raise project.TgfxError("nome inválido: %r" % (name,))
+    raw_col = str(payload.get("color", "")).strip().lower()
+    if not _HEX_COLOR_RE.match(raw_col):
+        raise project.TgfxError("cor inválida: %r (use #rrggbb)" % (raw_col,))
+    py_path = project.SLOTS_PY / (name + ".py")
+    new_code = None
+    if py_path.exists():
+        old_code = py_path.read_text(encoding="utf-8")
+        new_code = _inject_py_pedal_color(old_code, raw_col)
+        py_path.write_text(new_code, encoding="utf-8", newline="\n")
+    else:
+        cmap = _load_pedal_colors()
+        cmap[name] = raw_col
+        _save_pedal_colors(cmap)
+    res = {"ok": True, "name": name, "pedal_color": raw_col, "state": build_state()}
+    if new_code is not None:
+        res["code"] = new_code
+    return res
 
 
 def save_effect(name, payload):
@@ -1841,6 +1949,9 @@ class _Handler(BaseHTTPRequestHandler):
             m = re.fullmatch(r"/api/effect/([a-z0-9_]+)/save", path)
             if m:
                 return self._send_json(save_effect(m.group(1), payload))
+            m = re.fullmatch(r"/api/effect/([a-z0-9_]+)/color", path)
+            if m:
+                return self._send_json(set_effect_color(m.group(1), payload))
             if path == "/api/test":
                 return self._send_json(test_effect_offline(payload))
             if path == "/api/live/start":
