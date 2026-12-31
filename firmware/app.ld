@@ -12,6 +12,8 @@ MEMORY
 SECTIONS
 {
     .text : { KEEP(*(.text.crt0)) *(.text*) *(.rodata*) . = ALIGN(4); _etext = .; } > XIP
+    .ramtext : { . = ALIGN(4); _ramtext_start = .; *(.ramtext*) . = ALIGN(4); _ramtext_end = .; } > RAM AT > XIP
+    _ramtext_load = LOADADDR(.ramtext);
     .data : { . = ALIGN(4); _data_start = .; *(.data*) *(.sdata*) . = ALIGN(4); _data_end = .; } > RAM AT > XIP
     _data_load = LOADADDR(.data);
     .bss (NOLOAD) : { _bss_start = .; *(.bss*) *(.sbss*) *(COMMON) . = ALIGN(4); _bss_end = .; } > RAM

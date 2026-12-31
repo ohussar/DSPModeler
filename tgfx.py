@@ -54,15 +54,19 @@ def cmd_status(_args):
     print("Bancos configurados (%d, FX_NUM_BANKS=%d):" % (len(banks), project.num_banks()))
     for i, b in enumerate(banks, 1):
         eff_name = b.get("effect")
+        eff2_name = b.get("effect2")
         rgb = b.get("rgb", [0, 0, 0])
         origin = _effect_origin(eff_name)
         master = "MASTER=on" if b.get("use_master", True) else "MASTER=off"
+        label = ("%s -> %s" % (eff_name, eff2_name)) if (eff_name and eff2_name) else (eff_name or "(pass-through)")
         knobs = ""
         if eff_name and eff_name in effects and effects[eff_name].knobs:
             knobs = " | knobs: " + ", ".join(k[5:] for k in effects[eff_name].knobs)
-        print("  %d. [%s] RGB(%d,%d,%d) %-16s  %-30s  %s%s"
+        if eff2_name and eff2_name in effects and effects[eff2_name].knobs:
+            knobs += " | fx2: " + ", ".join(k[5:] for k in effects[eff2_name].knobs)
+        print("  %d. [%s] RGB(%d,%d,%d) %-24s  %-30s  %s%s"
               % (i, b.get("seg", "?"), rgb[0], rgb[1], rgb[2],
-                 eff_name or "(pass-through)", origin, master, knobs))
+                 label, origin, master, knobs))
 
     bin_path = project.FIRMWARE / "build" / "tankg_fx_app.bin"
     if bin_path.exists():
@@ -141,7 +145,7 @@ def cmd_new(args):
         _do_assign(args.bank, name, args.seg, args.rgb, use_master=True)
 
 
-def _do_assign(bank_num, effect_arg, seg=None, rgb=None, use_master=None):
+def _do_assign(bank_num, effect_arg, seg=None, rgb=None, use_master=None, effect2_arg=None):
     data = project.load_manifest()
     banks = data["banks"]
     if not 1 <= bank_num <= len(banks):
@@ -156,6 +160,18 @@ def _do_assign(bank_num, effect_arg, seg=None, rgb=None, use_master=None):
         if eff_name not in effects:
             raise project.TgfxError("efeito %r não encontrado em firmware/slots/ nem em slots_py/" % eff_name)
     entry["effect"] = eff_name
+    if effect2_arg is not None:
+        eff2_name = None if effect2_arg.lower() in ("none", "vazio", "null", "-") else effect2_arg
+        if eff2_name is not None:
+            py_path2 = project.SLOTS_PY / (eff2_name + ".py")
+            if py_path2.exists():
+                transpile.transpile_file(py_path2, write=True)
+            effects = project.discover_effects()
+            if eff2_name not in effects:
+                raise project.TgfxError("efeito 2 %r não encontrado em firmware/slots/ nem em slots_py/" % eff2_name)
+            entry["effect2"] = eff2_name
+        else:
+            entry.pop("effect2", None)
     if seg is not None:
         segfont.parse_seg(seg)
         entry["seg"] = seg
@@ -163,15 +179,18 @@ def _do_assign(bank_num, effect_arg, seg=None, rgb=None, use_master=None):
         entry["rgb"] = _parse_rgb(rgb)
     if use_master is not None:
         entry["use_master"] = use_master
+    effects = project.discover_effects()
+    project.validate_manifest(data, effects)
     project.save_manifest(data)
     project.generate(write=True)
+    chain_str = ("%s -> %s" % (eff_name, entry["effect2"])) if (eff_name and entry.get("effect2")) else (eff_name or "(vazio)")
     print("Banco %d atualizado: display=%s, efeito=%s, RGB=%s"
-          % (bank_num, entry["seg"], eff_name or "(vazio)", entry["rgb"]))
+          % (bank_num, entry["seg"], chain_str, entry["rgb"]))
 
 
 def cmd_assign(args):
     um = False if args.no_master else (True if args.master else None)
-    _do_assign(args.bank, args.effect, args.seg, args.rgb, use_master=um)
+    _do_assign(args.bank, args.effect, args.seg, args.rgb, use_master=um, effect2_arg=args.effect2)
 
 
 def cmd_set_banks(args):
@@ -361,6 +380,7 @@ def build_parser():
     sp.add_argument("--rgb", help="cor RGB do anel A (R,G,B)")
     sp.add_argument("--no-master", action="store_true", help="desativa controle MASTER do motor")
     sp.add_argument("--master", action="store_true", help="ativa controle MASTER do motor")
+    sp.add_argument("--effect2", help="segundo efeito em cadeia (FX1 -> FX2) ou 'none' para remover")
     sp.set_defaults(fn=cmd_assign)
 
     sp = sub.add_parser("set-banks", help="altera FX_NUM_BANKS em fx_api.h e banks.json")

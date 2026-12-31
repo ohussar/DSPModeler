@@ -37,6 +37,9 @@
 
 #include "../fx_api.h"
 
+#define HARMONIST_RAM_A_BYTES 12288u
+#define HARMONIST_RAM_B_BYTES 0u
+
 #define HARMONIST_KNOBS ( \
     KNOB_BIT(KNOB_GAIN)       | \
     KNOB_BIT(KNOB_TYPE)       | \

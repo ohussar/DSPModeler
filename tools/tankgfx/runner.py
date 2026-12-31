@@ -87,11 +87,13 @@ def build_py(no_sync=False):
         logs.append("Símbolos indefinidos detectados:\n  " + "\n  ".join(undef))
         return 1, "\n".join(logs), {}
 
-    # 5. Verifica seções .data == 00000000 e .bss <= 0x4000
+    # 5. Verifica seções .data == 00000000 e (.ramtext + .bss) <= 0x4000
     rc, sec_out = _run_captured([str(objdump), "-h", str(elf)], fw)
     if rc != 0:
         return rc, sec_out, {}
     data_size = None
+    text_size = 0
+    ramtext_size = 0
     bss_size = 0
     for line in sec_out.splitlines():
         m = re.match(r"^\s*\d+\s+(\.\w+)\s+([0-9a-fA-F]+)", line)
@@ -99,22 +101,43 @@ def build_py(no_sync=False):
             continue
         if m.group(1) == ".data":
             data_size = m.group(2).lower()
+        elif m.group(1) == ".text":
+            text_size = int(m.group(2), 16)
+        elif m.group(1) == ".ramtext":
+            ramtext_size = int(m.group(2), 16)
         elif m.group(1) == ".bss":
             bss_size = int(m.group(2), 16)
     if data_size is None:
         return 1, sec_out + "\nSeção .data não encontrada em fw.elf", {}
     if data_size != "00000000":
         return 1, sec_out + "\nErro: seção .data não está vazia (0x%s) — o bootloader só mapeia .text" % data_size, {}
-    if bss_size > MAX_BSS_BYTES:
-        return 1, sec_out + "\nErro: seção .bss muito grande (0x%X > 0x%X; colide com FX_MEM_AUX)" % (bss_size, MAX_BSS_BYTES), {}
+    if ramtext_size + bss_size > MAX_BSS_BYTES:
+        return 1, sec_out + "\nErro: .ramtext + .bss muito grande (0x%X + 0x%X > 0x%X; colide com FX_MEM_AUX)" % (ramtext_size, bss_size, MAX_BSS_BYTES), {}
 
-    # 6. Extrai binário .text
+    # 6. Extrai binário .text + .ramtext (contíguos pelo LMA em XIP)
     bin_path = build_dir / "tankg_fx_app.bin"
-    rc, out = _run_captured([str(objcopy), "-O", "binary", "-j", ".text", str(elf), str(bin_path)], fw)
+    text_bin = build_dir / "_text.bin"
+    ram_bin = build_dir / "_ramtext.bin"
+    rc, out = _run_captured([str(objcopy), "-O", "binary", "-j", ".text", str(elf), str(text_bin)], fw)
     if rc != 0:
-        return rc, out + "\nFalha no objcopy", {}
+        return rc, out + "\nFalha no objcopy (.text)", {}
+    raw = text_bin.read_bytes()
+    text_bin.unlink(missing_ok=True)
+    if ramtext_size > 0:
+        rc, out = _run_captured([str(objcopy), "-O", "binary", "-j", ".ramtext", str(elf), str(ram_bin)], fw)
+        if rc != 0:
+            return rc, out + "\nFalha no objcopy (.ramtext)", {}
+        raw_ram = ram_bin.read_bytes()
+        ram_bin.unlink(missing_ok=True)
+        # app.ld alinha _ramtext_start/_ramtext_load em 4 bytes após .text
+        while len(raw) % 4 != 0:
+            raw += b"\x00"
+        raw += raw_ram
+    expected_size = text_size + ramtext_size
+    if len(raw) < expected_size or (len(raw) - expected_size) > 16:
+        return 1, "Tamanho inesperado do binário: %d bytes (esperado ~%d = .text 0x%X + .ramtext 0x%X)" % (len(raw), expected_size, text_size, ramtext_size), {}
+    bin_path.write_bytes(raw)
 
-    raw = bin_path.read_bytes()
     if len(raw) < 4 or raw[:4] != bytes([0x04, 0x81, 0x80, 0x00]):
         hdr = " ".join("%02X" % b for b in raw[:4])
         return 1, "Cabeçalho inválido: %s (esperado 04 81 80 00)" % hdr, {}
@@ -124,9 +147,9 @@ def build_py(no_sync=False):
         logs.append("aviso: binário excede o slot da TANK-Gv2_097 (0x%X): %d bytes" % (WARN_097_BYTES, len(raw)))
 
     sha = hashlib.sha256(raw).hexdigest()
-    info = {"size": len(raw), "sha": sha, "bss": bss_size, "warnings": warnings, "bin": bin_path}
-    logs.append("Built %s: %d bytes (0x%X), .data=00000000, .bss=0x%X, undef=0, warnings=%d"
-                % (bin_path, len(raw), len(raw), bss_size, warnings))
+    info = {"size": len(raw), "sha": sha, "ramtext": ramtext_size, "bss": bss_size, "warnings": warnings, "bin": bin_path}
+    logs.append("Built %s: %d bytes (0x%X), .data=00000000, .ramtext=0x%X, .bss=0x%X, undef=0, warnings=%d"
+                % (bin_path, len(raw), len(raw), ramtext_size, bss_size, warnings))
     logs.append("SHA-256: %s" % sha)
 
     if not no_sync:

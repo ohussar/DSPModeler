@@ -7,14 +7,14 @@
 <link rel="icon" href="/favicon.ico" type="image/x-icon">
 <style>
   :root {
-    --bg: #0f1218;
-    --panel: #161b24;
-    --panel-2: #1c2330;
-    --border: #2a3345;
+    --bg: #0e1117;
+    --panel: #151a23;
+    --panel-2: #1b2230;
+    --border: #283244;
     --text: #e6ecf5;
-    --muted: #8b98ae;
+    --muted: #8a97ad;
     --accent: #4c9aff;
-    --accent-2: #2ecc71;
+    --green: #2ecc71;
     --warn: #f39c12;
     --danger: #e74c3c;
     --mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
@@ -26,12 +26,12 @@
     background: var(--bg);
     color: var(--text);
     font-family: var(--sans);
-    font-size: 14px;
+    font-size: 13.5px;
     line-height: 1.45;
   }
   button, select, input, textarea {
     font-family: inherit;
-    font-size: 13px;
+    font-size: 12.5px;
     color: var(--text);
     background: var(--panel-2);
     border: 1px solid var(--border);
@@ -40,21 +40,23 @@
   }
   button {
     cursor: pointer;
-    padding: 7px 13px;
+    padding: 6px 11px;
     font-weight: 600;
     transition: background .12s, border-color .12s, transform .05s;
+    white-space: nowrap;
   }
-  button:hover { background: #263042; border-color: #3d4b66; }
+  button:hover { background: #242e40; border-color: #3c4b66; }
   button:active { transform: translateY(1px); }
   button:disabled { opacity: .45; cursor: not-allowed; }
   button.primary { background: #2266c7; border-color: #3b82f6; color: #fff; }
-  button.primary:hover { background: #2b74dc; }
+  button.primary:hover { background: #2c74dc; }
   button.success { background: #1d7a47; border-color: #2ecc71; color: #fff; }
   button.success:hover { background: #239055; }
   button.danger { background: #6b2220; border-color: #b83a35; color: #ffd7d5; }
   button.danger:hover { background: #852b28; }
-  button.small { padding: 4px 9px; font-size: 12px; }
-  input, select { padding: 6px 8px; }
+  button.small { padding: 4px 8px; font-size: 12px; }
+  button.active-toggle { background: #1e3a5f; border-color: var(--accent); color: #fff; }
+  input, select { padding: 5px 8px; }
   input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 
   /* Header */
@@ -67,37 +69,130 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 12px 20px;
-    background: rgba(15, 18, 24, 0.94);
+    padding: 10px 18px;
+    background: rgba(14, 17, 23, 0.95);
     backdrop-filter: blur(8px);
     border-bottom: 1px solid var(--border);
   }
-  .brand { display: flex; align-items: center; gap: 12px; }
-  .brand h1 { margin: 0; font-size: 18px; letter-spacing: .2px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand h1 { margin: 0; font-size: 16.5px; letter-spacing: .2px; }
+  .header-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .nav-tabs {
+    display: inline-flex;
+    gap: 3px;
+    padding: 3px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+  }
+  .nav-tab {
+    padding: 5px 14px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+  .nav-tab:hover { color: var(--text); background: var(--panel-2); border-color: transparent; }
+  .nav-tab.active { color: #fff; background: #2266c7; border-color: #3b82f6; }
+
   .pill {
     font-family: var(--mono);
     font-size: 11px;
-    padding: 3px 8px;
+    padding: 2px 8px;
     border-radius: 999px;
     background: var(--panel-2);
     border: 1px solid var(--border);
     color: var(--muted);
+    white-space: nowrap;
   }
   .pill.py { color: #7ce8a6; border-color: #25613e; background: #13291d; }
   .pill.c { color: #8cc2ff; border-color: #294c7a; background: #132033; }
-  .pill.bank { color: #ffd580; border-color: #705520; background: #292010; }
-  .pill.dirty { color: #ffcf6e; border-color: #8f6818; background: #30240b; }
-  .header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill.ok { color: #7ce8a6; border-color: #25613e; background: #13291d; }
+  .pill.warn { color: #ffd980; border-color: #85631c; background: #2c220f; }
+  .pill.err { color: #ff9c9e; border-color: #8a2c2f; background: #2c1415; }
 
-  main { max-width: 1400px; margin: 0 auto; padding: 18px 20px 30px; display: flex; flex-direction: column; gap: 18px; }
+  main {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 16px 18px 28px;
+  }
+  .view-panel { display: flex; flex-direction: column; gap: 14px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .hint { color: var(--muted); font-size: 12px; }
 
   section.card {
     background: var(--panel);
     border: 1px solid var(--border);
     border-radius: 12px;
-    padding: 16px;
+    padding: 14px 16px;
   }
-  .section-head {
+
+  /* Chain Selector Strip */
+  .chain-strip-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .chain-strip-head h2 { margin: 0; font-size: 13.5px; display: flex; align-items: center; gap: 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .chain-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .chain-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 9px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    cursor: pointer;
+    transition: border-color .12s, background .12s;
+  }
+  .chain-tab:hover { border-color: #46587a; background: #212a3a; }
+  .chain-tab.active {
+    border-color: var(--accent);
+    background: #1a2a42;
+    box-shadow: 0 0 0 1px rgba(76, 154, 255, 0.3);
+  }
+  .ring-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 1px solid rgba(255,255,255,.25);
+  }
+  .seg-badge {
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 12px;
+    color: #ff7b7b;
+    background: #0a0d12;
+    border: 1px solid #3c2427;
+    border-radius: 5px;
+    padding: 1px 6px;
+    min-width: 22px;
+    text-align: center;
+  }
+  .chain-tab-name { font-size: 12.5px; font-weight: 600; }
+  .chain-add-btn {
+    border-style: dashed;
+    border-color: #364561;
+    background: transparent;
+    color: var(--muted);
+    padding: 8px 13px;
+  }
+  .chain-add-btn:hover { color: var(--text); border-color: var(--accent); background: rgba(76,154,255,.06); }
+
+  /* Active Chain Panel */
+  .active-chain-head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -105,202 +200,331 @@
     gap: 10px;
     margin-bottom: 12px;
   }
-  .section-head h2 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px; }
-  .hint { color: var(--muted); font-size: 12px; }
-
-  /* Banks grid */
-  .banks-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
-    gap: 12px;
-  }
-  .bank-card {
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    cursor: grab;
-    transition: border-color 0.12s ease, opacity 0.12s ease, box-shadow 0.12s ease;
-  }
-  .bank-card:active { cursor: grabbing; }
-  .bank-card.dragging {
-    opacity: 0.45;
-    border-style: dashed;
-    border-color: var(--accent);
-  }
-  .bank-card.drag-over {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 2px rgba(74, 158, 255, 0.35);
-  }
-  .bank-drag-handle {
-    color: var(--muted);
-    font-size: 13px;
-    line-height: 1;
-    user-select: none;
-    letter-spacing: -2px;
-    margin-right: 2px;
-  }
-  .bank-foot-actions {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .bank-add-card {
-    background: transparent;
-    border: 1.5px dashed #334059;
-    border-radius: 10px;
-    padding: 12px;
-    min-height: 150px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    color: var(--muted);
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease;
-  }
-  .bank-add-card:hover {
-    border-color: var(--accent);
-    color: var(--text);
-    background: rgba(74, 158, 255, 0.06);
-  }
-  .bank-add-card .plus {
-    font-size: 26px;
-    line-height: 1;
-    font-weight: 400;
-  }
-  .bank-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .bank-title { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 8px; }
-  .ring-dot {
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    border: 2px solid rgba(255,255,255,.25);
-    flex-shrink: 0;
-  }
-  .seg-box {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
+  .active-chain-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .active-chain-title h2 { margin: 0; font-size: 15px; }
   .seg-input {
-    width: 42px;
+    width: 44px;
     text-align: center;
     font-family: var(--mono);
     font-weight: 700;
-    font-size: 15px;
-    color: #ff6b6b;
-    background: #0b0d12;
-    border-color: #3a2326;
-    padding: 3px 4px;
+    font-size: 13.5px;
+    color: #ff7b7b;
+    background: #0a0d12;
+    border-color: #3c2427;
+    padding: 4px;
   }
   .color-input {
-    width: 32px;
+    width: 30px;
     height: 28px;
     padding: 1px;
-    border-radius: 6px;
-    cursor: pointer;
     background: transparent;
-  }
-  .bank-row { display: flex; flex-direction: column; gap: 4px; }
-  .bank-row label { font-size: 11px; color: var(--muted); }
-  .bank-foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .knob-chips { display: flex; flex-wrap: wrap; gap: 4px; min-height: 20px; }
-  .knob-chip {
-    font-family: var(--mono);
-    font-size: 10px;
-    padding: 2px 5px;
-    border-radius: 4px;
-    background: #121721;
-    border: 1px solid #263042;
-    color: #a9b6cc;
+    cursor: pointer;
   }
 
-  /* Main 2-col workspace */
-  .workspace {
-    display: grid;
-    grid-template-columns: minmax(420px, 1.15fr) minmax(380px, 0.85fr);
-    gap: 16px;
-  }
-  @media (max-width: 980px) {
-    .workspace { grid-template-columns: 1fr; }
-  }
-
-  .effects-bar {
+  .chain-flow {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 12px;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: #10151e;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 10px;
   }
-  .eff-chip {
+  .chain-node {
+    flex: 1;
+    min-width: 185px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .chain-node label { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .chain-node select { width: 100%; font-size: 13px; padding: 6px 8px; }
+  .chain-arrow { font-family: var(--mono); font-size: 16px; color: var(--accent); user-select: none; }
+  .chain-ep { font-family: var(--mono); font-size: 11px; color: var(--muted); padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: #0c1017; }
+
+  /* Compact Audio + Live Test + Volume + MIDI bar right inside active chain */
+  .audio-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 11px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+  }
+  .audio-bar.playing {
+    border-color: var(--green);
+    box-shadow: 0 0 0 1px rgba(46, 204, 113, 0.2);
+  }
+  .audio-bar select { min-width: 180px; max-width: 260px; flex: 1; }
+  .vol-inline {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 6px 10px;
-    border-radius: 8px;
-    background: var(--panel-2);
+    padding: 3px 9px;
+    background: #111621;
     border: 1px solid var(--border);
-    cursor: pointer;
-    font-size: 13px;
-    font-weight: 600;
+    border-radius: 7px;
+    font-size: 12px;
   }
-  .eff-chip:hover { border-color: #46587a; }
-  .eff-chip.active { border-color: var(--accent); background: #1c2c45; }
+  .vol-inline input[type="range"] { width: 92px; accent-color: var(--accent); padding: 0; border: none; background: transparent; }
+  .vol-val { font-family: var(--mono); font-size: 11px; color: #b9c9e3; min-width: 38px; text-align: right; }
+  .live-meta { font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .bar-sep { width: 1px; height: 22px; background: var(--border); margin: 0 2px; }
 
-  .new-form {
-    display: none;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: end;
-    padding: 10px;
-    margin-bottom: 12px;
-    background: #111620;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-  }
-  .new-form.open { display: flex; }
-  .field { display: flex; flex-direction: column; gap: 3px; }
-  .field label { font-size: 11px; color: var(--muted); }
-
-  textarea.code-editor {
-    width: 100%;
-    min-height: 410px;
-    resize: vertical;
-    padding: 12px;
+  .chain-notices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .ram-pill {
     font-family: var(--mono);
-    font-size: 12.5px;
-    line-height: 1.5;
-    background: #0b0e14;
-    color: #dbe4f3;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #10151f;
     border: 1px solid var(--border);
-    border-radius: 8px;
-    tab-size: 4;
-    white-space: pre;
-    overflow: auto;
+    color: var(--muted);
   }
-  textarea.code-editor[readonly] { color: #9fb0cb; background: #0e1219; }
+  .ram-pill.err { color: #ff9c9e; border-color: #8a2c2f; background: #2c1415; }
+  .ram-pill.warn { color: #ffd980; border-color: #85631c; background: #2c220f; }
+
+  /* Synced Telemetry Bar (CPU + Memory) */
+  .telemetry-card { padding: 11px 15px; }
+  .telemetry-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 9px;
+  }
+  .telemetry-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .telemetry-title h2 { margin: 0; font-size: 12.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .live-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #475569; display: inline-block;
+    transition: background .15s, box-shadow .15s;
+  }
+  .live-dot.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .live-dot.pulse { background: #7dffb3; box-shadow: 0 0 11px #7dffb3; }
+  .meters-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(135px, 1fr));
+    gap: 10px;
+  }
+  @media (max-width: 980px) { .meters-grid { grid-template-columns: repeat(2, minmax(135px, 1fr)); } }
+  .meter-box {
+    background: #10151f;
+    border: 1px solid #222d40;
+    border-radius: 8px;
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .meter-top { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+  .meter-lbl { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .meter-val { font-family: var(--mono); font-size: 11.5px; font-weight: 700; color: var(--text); }
+  .meter-track { height: 7px; border-radius: 999px; background: #1d2636; overflow: hidden; }
+  .meter-fill { height: 100%; width: 0%; border-radius: 999px; background: var(--green); transition: width .22s ease, background .2s ease; }
+  .meter-fill.warn { background: var(--warn); }
+  .meter-fill.err { background: var(--danger); }
+  .meter-sub { font-family: var(--mono); font-size: 10px; color: #71819b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Two Separate Pedal Boxes */
+  .pedals-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .pedals-grid.single {
+    grid-template-columns: 1fr;
+  }
+  @media (max-width: 900px) {
+    .pedals-grid { grid-template-columns: 1fr; }
+  }
+  .pedal-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transition: border-color .15s, opacity .15s;
+  }
+  .pedal-box.bypassed { opacity: .68; }
+  .pedal-box.focused { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(76, 154, 255, 0.25); }
+  .pedal-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 9px;
+    border-bottom: 1px solid var(--border);
+  }
+  .pedal-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .pedal-title h3 { margin: 0; font-size: 14.5px; }
+  .pedal-led {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: #232c3d;
+    border: 1px solid rgba(255,255,255,.2);
+  }
+  .pedal-actions { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+
+  .knobs-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: 9px;
+  }
+  .knob-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 9px;
+    background: #10151f;
+    border: 1px solid #222d40;
+    border-radius: 8px;
+  }
+  .knob-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+  .knob-name-wrap { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+  .knob-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .knob-phys { font-family: var(--mono); font-size: 9.5px; color: #7a8ba6; }
+  .knob-num {
+    width: 64px;
+    flex-shrink: 0;
+    padding: 2px 5px;
+    font-family: var(--mono);
+    font-size: 11px;
+    text-align: right;
+    background: #0a0d13;
+    border: 1px solid #2c384f;
+    border-radius: 5px;
+  }
+  .knob-select {
+    width: 100%;
+    padding: 4px 6px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    background: #0a0d13;
+    border: 1px solid #2c384f;
+  }
+  .knob-card input[type="range"] { width: 100%; accent-color: var(--accent); padding: 0; border: none; background: transparent; }
+  .knob-range-hint { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 9.5px; color: #687994; }
+
+  .pedal-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 6px;
+    border-top: 1px solid #202838;
+  }
+
+  /* Footswitch Press/Hold configurator */
+  .fs-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding-top: 9px;
+    border-top: 1px solid #202838;
+  }
+  .fs-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .fs-head-left { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .fs-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .45px;
+  }
+  .fs-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(120px, 1fr));
+    gap: 7px;
+  }
+  @media (max-width: 1120px) { .fs-grid { grid-template-columns: repeat(2, minmax(120px, 1fr)); } }
+  .fs-card {
+    background: #10151f;
+    border: 1px solid #222d40;
+    border-radius: 8px;
+    padding: 6px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    transition: border-color .12s, opacity .12s;
+  }
+  .fs-card.empty { opacity: .66; }
+  .fs-card.conflict { border-color: var(--warn); box-shadow: 0 0 0 1px rgba(243, 156, 18, 0.2); }
+  .fs-card-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .fs-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .fs-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #232c3d;
+    border: 1px solid rgba(255,255,255,.18);
+    flex-shrink: 0;
+  }
+  .fs-mini-btns { display: inline-flex; gap: 3px; }
+  .fs-mini-btn {
+    padding: 1px 5px;
+    font-size: 10px;
+    font-weight: 600;
+    border-radius: 4px;
+    background: #172030;
+    border-color: #2b3852;
+    color: #b7c6de;
+  }
+  .fs-mini-btn:hover { color: #fff; border-color: var(--accent); }
+  .fs-row { display: flex; align-items: center; gap: 4px; }
+  .fs-lbl {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    color: #7c8ca8;
+    width: 30px;
+    flex-shrink: 0;
+    text-transform: uppercase;
+  }
+  .fs-select {
+    flex: 1;
+    min-width: 0;
+    padding: 2px 4px;
+    font-size: 11px;
+    background: #0a0d13;
+    border: 1px solid #2c384f;
+    border-radius: 5px;
+    color: var(--text);
+  }
 
   .banner {
-    margin-top: 10px;
     padding: 8px 11px;
     border-radius: 7px;
-    font-size: 12.5px;
+    font-size: 12px;
     white-space: pre-wrap;
     font-family: var(--mono);
     display: none;
@@ -310,201 +534,68 @@
   .banner.err { background: #2c1415; border: 1px solid #8a2c2f; color: #ff9c9e; }
   .banner.warn { background: #2c220f; border: 1px solid #85631c; color: #ffd980; }
 
-  /* Audio Tester */
-  .audio-controls-top {
-    display: flex;
+  /* Code Editor Tab */
+  .effects-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .eff-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .eff-chip:hover { border-color: #46587a; }
+  .eff-chip.active { border-color: var(--accent); background: #1c2c45; }
+  .new-form {
+    display: none;
     flex-wrap: wrap;
     gap: 8px;
-    align-items: center;
-    margin-bottom: 12px;
-  }
-  .audio-controls-top select { flex: 1; min-width: 180px; }
-
-  .knobs-panel {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 10px;
+    align-items: end;
     padding: 10px;
-    background: #111620;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    margin-bottom: 12px;
-  }
-  .knob-slider {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 7px 9px;
-    background: #151c29;
-    border: 1px solid #222d40;
-    border-radius: 7px;
-  }
-  .knob-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 6px;
-  }
-  .knob-title-wrap {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    gap: 2px;
-  }
-  .knob-title {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text);
-    line-height: 1.25;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .knob-phys {
-    font-family: var(--mono);
-    font-size: 9.5px;
-    color: #8c9db8;
-    background: #0e131c;
-    border: 1px solid #243044;
-    border-radius: 4px;
-    padding: 1px 4px;
-    align-self: flex-start;
-    line-height: 1.2;
-  }
-  .knob-num {
-    width: 74px;
-    flex-shrink: 0;
-    padding: 3px 5px;
-    font-family: var(--mono);
-    font-size: 11.5px;
-    text-align: right;
-    background: #0c1018;
-    border: 1px solid #2c384f;
-    border-radius: 5px;
-    color: var(--text);
-  }
-  .knob-num:focus { border-color: var(--accent); }
-  .knob-select {
-    width: 100%;
-    padding: 4px 6px;
-    font-family: var(--mono);
-    font-size: 11.5px;
-    background: #0c1018;
-    border: 1px solid #2c384f;
-    border-radius: 5px;
-    color: var(--text);
-  }
-  .knob-select:focus { border-color: var(--accent); }
-  .knob-range-hint {
-    display: flex;
-    justify-content: space-between;
-    font-family: var(--mono);
-    font-size: 10px;
-    color: #6e7f99;
-    margin-top: -1px;
-  }
-  .knob-slider input[type="range"] { width: 100%; accent-color: var(--accent); padding: 0; border: none; background: transparent; }
-
-  .events-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    align-items: center;
-    margin-bottom: 12px;
-    font-size: 12px;
-    color: var(--muted);
-  }
-  .events-row label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
-
-  .wave-box {
-    margin-top: 12px;
-    padding: 10px;
+    margin-bottom: 10px;
     background: #10151f;
     border: 1px solid var(--border);
     border-radius: 8px;
   }
-  .wave-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 12px;
-    color: var(--muted);
-    margin-bottom: 6px;
-  }
-  canvas.wave { width: 100%; height: 64px; display: block; border-radius: 5px; background: #0a0d12; }
-  audio { width: 100%; height: 34px; margin-top: 6px; }
-
-  .metrics {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
-    margin-top: 12px;
-  }
-  .metric {
-    background: #111620;
+  .new-form.open { display: flex; }
+  .field { display: flex; flex-direction: column; gap: 3px; }
+  .field label { font-size: 11px; color: var(--muted); }
+  textarea.code-editor {
+    width: 100%;
+    min-height: 440px;
+    resize: vertical;
+    padding: 12px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.5;
+    background: #0a0d12;
+    color: #dbe4f3;
     border: 1px solid var(--border);
-    border-radius: 7px;
-    padding: 7px 9px;
-    text-align: center;
+    border-radius: 8px;
+    tab-size: 4;
+    white-space: pre;
+    overflow: auto;
   }
-  .metric .k { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
-  .metric .v { font-family: var(--mono); font-size: 14px; font-weight: 700; margin-top: 2px; }
-
-  /* Console */
+  textarea.code-editor[readonly] { color: #9fb0cb; background: #0d1118; }
   pre.console {
     margin: 0;
-    padding: 12px;
+    padding: 11px;
     background: #0a0d12;
     border: 1px solid var(--border);
     border-radius: 8px;
     color: #b9c9e3;
     font-family: var(--mono);
     font-size: 12px;
-    max-height: 280px;
+    max-height: 240px;
     overflow: auto;
     white-space: pre-wrap;
   }
 
-  .toast {
-    position: fixed;
-    right: 18px;
-    bottom: 18px;
-    z-index: 50;
-    padding: 10px 14px;
-    border-radius: 8px;
-    background: #1e293b;
-    border: 1px solid #3b82f6;
-    color: #fff;
-    font-weight: 600;
-    box-shadow: 0 8px 24px rgba(0,0,0,.45);
-    display: none;
-  }
-  .toast.err { border-color: var(--danger); background: #3b1919; }
-  .toast.show { display: block; }
-  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-
-  /* Tabs */
-  .nav-tabs {
-    display: inline-flex;
-    gap: 4px;
-    padding: 3px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 9px;
-  }
-  .nav-tab {
-    padding: 6px 14px;
-    border-radius: 6px;
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--muted);
-    font-weight: 600;
-    font-size: 13px;
-  }
-  .nav-tab:hover { color: var(--text); background: var(--panel-2); border-color: transparent; }
-  .nav-tab.active { color: #fff; background: #2266c7; border-color: #3b82f6; }
-
-  /* Docs sub-tabs */
+  /* Docs Tab */
   .doc-subtabs {
     display: flex;
     flex-wrap: wrap;
@@ -516,163 +607,69 @@
     padding: 10px 14px;
   }
   .doc-subtab {
-    padding: 7px 15px;
+    padding: 6px 14px;
     border-radius: 8px;
     background: var(--panel-2);
     border: 1px solid var(--border);
     color: var(--muted);
     font-weight: 600;
-    font-size: 13px;
   }
   .doc-subtab:hover { color: var(--text); border-color: #3f4f6e; }
   .doc-subtab.active { background: #1d7a47; border-color: #2ecc71; color: #fff; }
   .doc-path { margin-left: auto; }
-
-  .doc-path { margin-left: auto; }
-
-  /* Live real-time player & virtual footswitches */
-  .live-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-  .live-actions .live-main { flex: 1; min-width: 190px; padding: 10px; font-size: 14px; }
-  .live-box {
-    padding: 10px;
-    background: #101622;
-    border: 1px solid #26344a;
-    border-radius: 8px;
-    margin-bottom: 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .live-box.playing { border-color: #2ecc71; box-shadow: 0 0 0 1px rgba(46,204,113,.2); }
-  .live-seek-row { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
-  .live-seek-row input[type="range"] { flex: 1; accent-color: var(--accent-2); padding: 0; border: none; background: transparent; }
-  .fs-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-  .fs-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 6px 4px;
-    font-size: 12px;
-    background: #171e2c;
-    border: 1px solid #2d384d;
-    border-radius: 7px;
-  }
-  .fs-btn:hover { background: #212b3f; }
-  .fs-led {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: #232b3b;
-    border: 1px solid rgba(255,255,255,.15);
-    flex-shrink: 0;
-  }
-
-  /* Tutorial / Documentação */
-  .view-panel { display: flex; flex-direction: column; gap: 18px; }
-  .tut-layout {
-    display: grid;
-    grid-template-columns: 260px minmax(0, 1fr);
-    gap: 18px;
-    align-items: start;
-  }
-  @media (max-width: 920px) {
-    .tut-layout { grid-template-columns: 1fr; }
-    .tut-toc { position: static !important; }
-  }
+  .tut-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .tut-layout { grid-template-columns: 1fr; } .tut-toc { position: static !important; } }
   .tut-toc {
     position: sticky;
-    top: 76px;
+    top: 72px;
     background: var(--panel);
     border: 1px solid var(--border);
     border-radius: 12px;
-    padding: 14px;
-    max-height: calc(100vh - 96px);
+    padding: 12px;
+    max-height: calc(100vh - 92px);
     overflow: auto;
   }
-  .tut-toc h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
-  .tut-toc a {
-    display: block;
-    color: #b4c2d9;
-    text-decoration: none;
-    font-size: 12.5px;
-    padding: 4px 6px;
-    border-radius: 5px;
-    line-height: 1.35;
-  }
-  .tut-toc a.lvl3 { padding-left: 18px; font-size: 12px; color: var(--muted); }
+  .tut-toc h3 { margin: 0 0 8px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
+  .tut-toc a { display: block; color: #b4c2d9; text-decoration: none; font-size: 12px; padding: 3px 6px; border-radius: 5px; }
+  .tut-toc a.lvl3 { padding-left: 16px; font-size: 11.5px; color: var(--muted); }
   .tut-toc a:hover { background: var(--panel-2); color: #fff; }
   .tut-body {
     background: var(--panel);
     border: 1px solid var(--border);
     border-radius: 12px;
-    padding: 24px 28px;
-    line-height: 1.65;
-    font-size: 14.5px;
+    padding: 22px 26px;
+    line-height: 1.6;
+    font-size: 14px;
   }
-  .tut-body h1 { margin: 0 0 12px; font-size: 24px; color: #fff; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
-  .tut-body h2 { margin: 28px 0 10px; font-size: 18px; color: #7cc0ff; border-bottom: 1px solid #222b3b; padding-bottom: 6px; scroll-margin-top: 80px; }
-  .tut-body h3 { margin: 20px 0 8px; font-size: 15px; color: #e6ecf5; scroll-margin-top: 80px; }
-  .tut-body h4 { margin: 16px 0 6px; font-size: 13.5px; color: #b4c8e8; scroll-margin-top: 80px; }
-  .tut-body p { margin: 0 0 12px; color: #d6dfed; }
-  .tut-body ul, .tut-body ol { margin: 0 0 12px 20px; padding: 0; color: #d6dfed; }
-  .tut-body li { margin-bottom: 5px; }
-  .tut-body hr { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
-  .tut-body code {
-    font-family: var(--mono);
-    font-size: 12.5px;
-    background: #101520;
-    border: 1px solid #263042;
-    padding: 1px 5px;
-    border-radius: 4px;
-    color: #9be8ba;
-  }
-  .tut-body blockquote {
-    margin: 12px 0 16px;
-    padding: 10px 14px;
-    background: #132135;
-    border-left: 3px solid var(--accent);
-    border-radius: 0 8px 8px 0;
-    color: #d4e6ff;
-  }
-  .tut-body blockquote p:last-child { margin-bottom: 0; }
-  .tut-body table {
-    width: 100%;
-    border-collapse: collapse;
-    margin: 12px 0 18px;
-    font-size: 13px;
-  }
-  .tut-body th, .tut-body td {
-    border: 1px solid var(--border);
-    padding: 7px 10px;
-    text-align: left;
-  }
-  .tut-body th { background: var(--panel-2); color: #fff; font-weight: 600; }
-  .tut-body tr:nth-child(even) td { background: #131821; }
-  .tut-code-wrap { position: relative; margin: 12px 0 16px; }
-  .tut-code-wrap pre {
-    margin: 0;
-    padding: 14px 16px;
-    background: #0a0d12;
-    border: 1px solid var(--border);
+  .tut-body h1 { margin: 0 0 12px; font-size: 22px; color: #fff; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  .tut-body h2 { margin: 24px 0 10px; font-size: 17px; color: #7cc0ff; border-bottom: 1px solid #222b3b; padding-bottom: 5px; scroll-margin-top: 78px; }
+  .tut-body h3 { margin: 18px 0 8px; font-size: 14.5px; color: #e6ecf5; scroll-margin-top: 78px; }
+  .tut-body code { font-family: var(--mono); font-size: 12px; background: #101520; border: 1px solid #263042; padding: 1px 5px; border-radius: 4px; color: #9be8ba; }
+  .tut-body blockquote { margin: 12px 0; padding: 9px 13px; background: #132135; border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; }
+  .tut-body table { width: 100%; border-collapse: collapse; margin: 12px 0 16px; font-size: 12.5px; }
+  .tut-body th, .tut-body td { border: 1px solid var(--border); padding: 6px 9px; text-align: left; }
+  .tut-body th { background: var(--panel-2); color: #fff; }
+  .tut-code-wrap { position: relative; margin: 10px 0 14px; }
+  .tut-code-wrap pre { margin: 0; padding: 12px 14px; background: #0a0d12; border: 1px solid var(--border); border-radius: 8px; overflow-x: auto; font-family: var(--mono); font-size: 12px; }
+  .tut-code-wrap pre code { background: none; border: none; padding: 0; color: inherit; }
+  .tut-copy-btn { position: absolute; top: 8px; right: 8px; padding: 3px 8px; font-size: 11px; }
+
+  .toast {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 60;
+    padding: 9px 14px;
     border-radius: 8px;
-    overflow-x: auto;
-    font-family: var(--mono);
-    font-size: 12.5px;
-    line-height: 1.5;
-    color: #dbe4f3;
+    background: #1e293b;
+    border: 1px solid #3b82f6;
+    color: #fff;
+    font-weight: 600;
+    box-shadow: 0 8px 24px rgba(0,0,0,.45);
+    display: none;
   }
-  .tut-code-wrap pre code { background: none; border: none; padding: 0; color: inherit; font-size: inherit; }
-  .tut-copy-btn {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    padding: 3px 9px;
-    font-size: 11px;
-    background: #1c2433;
-    border: 1px solid #334059;
-    color: #cbd5e1;
-  }
+  .toast.err { border-color: var(--danger); background: #3b1919; }
+  .toast.show { display: block; }
 </style>
 </head>
 <body>
@@ -683,41 +680,149 @@
     <span class="pill" id="fwPill">flash: —</span>
   </div>
   <nav class="nav-tabs" role="tablist">
-    <button class="nav-tab active" id="tabStudio" type="button">Estúdio</button>
+    <button class="nav-tab active" id="tabChains" type="button">Cadeias</button>
+    <button class="nav-tab" id="tabCode" type="button">Código</button>
     <button class="nav-tab" id="tabDocs" type="button">Documentação</button>
   </nav>
   <div class="header-actions">
-    <button class="primary" id="btnBuild">Compilar + fsim2</button>
-    <button id="btnInstall">Instalar na Pedaleira</button>
-    <button id="btnBackup">Backup</button>
-    <button id="btnReport">Ler Relatório</button>
-    <button class="danger" id="btnShutdown" title="Encerrar servidor local">Encerrar</button>
+    <button class="primary small" id="btnBuild">Compilar</button>
+    <button class="small" id="btnInstall">Instalar</button>
+    <button class="small" id="btnBackup">Backup</button>
+    <button class="small" id="btnReport">Relatório</button>
+    <button class="danger small" id="btnShutdown" title="Encerrar servidor local">Encerrar</button>
   </div>
 </header>
 
 <main>
-  <div id="viewStudio" class="view-panel">
-  <!-- Seção 1: Bancos -->
-  <section class="card">
-    <div class="section-head">
-      <h2>
-        Bancos da Pedaleira
-        <span class="hint">(A + B sobe · C + D desce · arraste para reordenar)</span>
-        <span class="pill dirty" id="banksDirty" style="display:none;">alterações não salvas</span>
-      </h2>
-      <div class="row">
-        <button class="success small" id="btnSaveBanks">Salvar Bancos</button>
+  <!-- ABA 1: CADEIAS (padrão) -->
+  <div id="viewChains" class="view-panel">
+    <!-- Medidor sincronizado de CPU e Memória -->
+    <section class="card telemetry-card" id="telemetryCard">
+      <div class="telemetry-head">
+        <div class="telemetry-title">
+          <span class="live-dot" id="telDot"></span>
+          <h2>CPU &amp; Memória</h2>
+          <span class="pill" id="telSourcePill">offline (use MIDI ou Relatório)</span>
+          <span class="pill" id="telSyncPill">Pedaleira: — · Site: —</span>
+        </div>
+        <div class="row">
+          <span class="hint" id="telMetaTxt"></span>
+          <button type="button" class="small" id="btnMidiDefaults" style="display:none;" title="Recarrega na Flash da pedaleira as cadeias padrão compiladas (SysEx 0x04)">Restaurar Padrão</button>
+        </div>
       </div>
-    </div>
-    <div class="banks-grid" id="banksGrid"></div>
-  </section>
+      <div class="meters-grid">
+        <div class="meter-box">
+          <div class="meter-top"><span class="meter-lbl">CPU</span><span class="meter-val" id="mCpuVal">—</span></div>
+          <div class="meter-track"><div class="meter-fill" id="mCpuBar"></div></div>
+          <div class="meter-sub" id="mCpuSub">méd — · pico —</div>
+        </div>
+        <div class="meter-box">
+          <div class="meter-top"><span class="meter-lbl">RAM_A</span><span class="meter-val" id="mRamAVal">—</span></div>
+          <div class="meter-track"><div class="meter-fill" id="mRamABar"></div></div>
+          <div class="meter-sub" id="mRamASub">arena DSP (máx 160 KB)</div>
+        </div>
+        <div class="meter-box">
+          <div class="meter-top"><span class="meter-lbl">RAM_B</span><span class="meter-val" id="mRamBVal">—</span></div>
+          <div class="meter-track"><div class="meter-fill" id="mRamBBar"></div></div>
+          <div class="meter-sub" id="mRamBSub">arena DSP (máx 192 KB)</div>
+        </div>
+        <div class="meter-box">
+          <div class="meter-top"><span class="meter-lbl">SRAM</span><span class="meter-val" id="mSramVal">—</span></div>
+          <div class="meter-track"><div class="meter-fill" id="mSramBar"></div></div>
+          <div class="meter-sub" id="mSramSub">.ramtext + .bss (máx 16 KB)</div>
+        </div>
+        <div class="meter-box">
+          <div class="meter-top"><span class="meter-lbl">Flash App</span><span class="meter-val" id="mFlashVal">—</span></div>
+          <div class="meter-track"><div class="meter-fill" id="mFlashBar"></div></div>
+          <div class="meter-sub" id="mFlashSub">firmware compilado</div>
+        </div>
+      </div>
+    </section>
 
-  <!-- Seção 2: Editor + Teste Offline -->
-  <div class="workspace">
-    <!-- Esquerda: Gerenciador e Editor -->
+    <!-- Seletor de cadeia ativa -->
     <section class="card">
-      <div class="section-head">
-        <h2>Efeitos e Código</h2>
+      <div class="chain-strip-head">
+        <h2>
+          Cadeias da Pedaleira
+          <span class="pill warn" id="dirtyPill" style="display:none;">não salvo</span>
+        </h2>
+        <div class="row">
+          <span class="hint">A + B sobe · C + D desce</span>
+          <button class="success small" id="btnSaveChains">Salvar Cadeias</button>
+        </div>
+      </div>
+      <div class="chain-strip" id="chainStrip"></div>
+    </section>
+
+    <!-- Cadeia Ativa + Barra compacta de áudio/volume/teste real -->
+    <section class="card" id="activeChainCard">
+      <div class="active-chain-head">
+        <div class="active-chain-title">
+          <h2 id="activeChainTitle">Cadeia 1</h2>
+          <input class="seg-input" id="activeSegInput" maxlength="4" title="Caractere no display de 7 segmentos">
+          <input type="color" class="color-input" id="activeColorInput" title="Cor do anel RGB">
+          <label class="row" style="gap:4px;font-size:12px;color:var(--muted);cursor:pointer;">
+            <input type="checkbox" id="activeMasterChk"> MASTER
+          </label>
+        </div>
+        <div class="row">
+          <button class="small" id="btnMoveLeft" title="Mover cadeia para a esquerda">←</button>
+          <button class="small" id="btnMoveRight" title="Mover cadeia para a direita">→</button>
+          <button class="small primary" id="btnMidiActivate" style="display:none;" title="Ativar esta cadeia na pedaleira (MIDI CC 102)">Ativar na Pedaleira</button>
+          <button class="small" id="btnMidiSync" style="display:none;" title="Sincronizar todas as cadeias e knobs na RAM da pedaleira via USB-MIDI SysEx">Sincronizar MIDI</button>
+          <button class="small danger" id="btnRemoveChain" title="Remover esta cadeia">Remover</button>
+        </div>
+      </div>
+
+      <div class="chain-flow">
+        <span class="chain-ep">IN</span>
+        <span class="chain-arrow">→</span>
+        <div class="chain-node">
+          <label for="fx1Select">Pedal 1 · Entrada (Footswitch A)</label>
+          <select id="fx1Select"></select>
+        </div>
+        <button type="button" class="small" id="btnSwapFx" title="Inverter ordem Pedal 1 ↔ Pedal 2">⇄</button>
+        <div class="chain-node">
+          <label for="fx2Select">Pedal 2 · Saída (Footswitch B)</label>
+          <select id="fx2Select"></select>
+        </div>
+        <button type="button" class="small" id="btnClearFx2" title="Remover Pedal 2 (efeito único)">×</button>
+        <span class="chain-arrow">→</span>
+        <span class="chain-ep" id="outEpLabel">MASTER</span>
+      </div>
+
+      <!-- Barra compacta: Áudio + Teste Real + Volume + MIDI -->
+      <div class="audio-bar" id="audioBar">
+        <select id="clipSelect" title="Áudio de teste em loop"></select>
+        <input type="file" id="wavUpload" accept=".wav,audio/wav" style="display:none;">
+        <button type="button" class="small" id="btnUploadWav" title="Carregar seu próprio WAV">+ WAV</button>
+        <button type="button" class="success small" id="btnLiveToggle">&#9654; Testar ao Vivo</button>
+        <div class="vol-inline" id="masterVolWrap" title="Volume MASTER (0..2x, unidade em 1.00x)">
+          <span class="hint">Vol</span>
+          <input type="range" id="masterVolSlider" min="0" max="1023" value="512">
+          <span class="vol-val" id="masterVolVal">1.00×</span>
+        </div>
+        <span class="live-meta" id="liveMeta">parado</span>
+        <span class="bar-sep"></span>
+        <button type="button" class="small" id="btnMidiConnect" title="Conectar pedaleira via USB-MIDI (Chrome/Edge)">MIDI</button>
+        <select id="midiOutSelect" style="max-width:170px;min-width:110px;display:none;"></select>
+        <button type="button" class="small" id="btnMidiRelease" style="display:none;" title="Devolver knobs ao físico (CC 106)">Soltar Físico</button>
+        <span class="pill" id="midiPill" style="display:none;">—</span>
+      </div>
+
+      <div class="chain-notices" id="chainNotices"></div>
+      <div class="banner" id="liveBanner" style="margin-top:8px;"></div>
+    </section>
+
+    <!-- Knobs SEPARADOS para cada pedal -->
+    <div class="pedals-grid" id="pedalsGrid"></div>
+  </div>
+
+  <!-- ABA 2: CÓDIGO -->
+  <div id="viewCode" class="view-panel" style="display:none;">
+    <section class="card">
+      <div class="chain-strip-head">
+        <h2>Editor de Efeitos</h2>
         <div class="row">
           <button class="small primary" id="btnToggleNew">+ Novo Efeito</button>
           <button class="small success" id="btnSaveCode">Salvar e Transpilar</button>
@@ -737,121 +842,39 @@
           <select id="newTemplate"></select>
         </div>
         <div class="field">
-          <label for="newBank">Colocar no banco</label>
+          <label for="newBank">Colocar na cadeia</label>
           <select id="newBank"></select>
         </div>
         <button class="small primary" id="btnCreateEff">Criar</button>
         <button class="small" id="btnCancelNew">Cancelar</button>
       </div>
 
-      <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+      <div class="row" style="justify-content:space-between;margin-bottom:6px;">
         <span class="hint" id="editorLabel">Selecione um efeito acima</span>
-        <span class="hint" id="editorHint">Tab = 4 espaços · Ctrl+S = salvar</span>
+        <span class="hint">Tab = 4 espaços · Ctrl+S = salvar</span>
       </div>
-      <textarea class="code-editor" id="codeEditor" spellcheck="false" placeholder="Selecione um efeito para ver ou editar o código..."></textarea>
-      <div class="banner" id="editorBanner"></div>
+      <textarea class="code-editor" id="codeEditor" spellcheck="false" placeholder="Selecione um efeito para editar..."></textarea>
+      <div class="banner" id="editorBanner" style="margin-top:8px;"></div>
     </section>
 
-    <!-- Direita: Teste Offline -->
     <section class="card">
-      <div class="section-head">
-        <h2>Teste Offline com Áudio Fixo</h2>
-        <span class="hint">sem upload na pedaleira</span>
+      <div class="chain-strip-head">
+        <h2>Console (Build / Relatório)</h2>
+        <button class="small" id="btnClearLog">Limpar</button>
       </div>
-
-      <div class="banner warn" id="cOnlyBanner">
-        Efeito em C (firmware/slots/*.c): somente leitura aqui, edite no VS Code. O preview compila este C para o PC (TinyCC; na 1ª vez baixa ~1,5 MB) e roda o mesmo código da pedaleira. Após salvar o .c, clique em &#8635; Atualizar.
-      </div>
-
-      <div class="audio-controls-top" style="margin-top:8px;">
-        <select id="clipSelect"></select>
-        <input type="file" id="wavUpload" accept=".wav,audio/wav" style="display:none;">
-        <button class="small" id="btnUploadWav">Carregar WAV</button>
-      </div>
-
-      <div class="knobs-panel" id="knobsPanel">
-        <span class="hint">Nenhum knob declarado neste efeito.</span>
-      </div>
-
-      <div class="events-row">
-        <span>Eventos (render WAV):</span>
-        <label><input type="checkbox" id="evTapB"> Tap B (1,5 s)</label>
-        <label><input type="checkbox" id="evTapC"> Tap C (1,5 s)</label>
-        <label><input type="checkbox" id="evTapD"> Tap D (1,5 s)</label>
-      </div>
-
-      <div class="live-actions">
-        <button class="success live-main" id="btnLiveToggle">&#9654; Tocar em Tempo Real (Loop)</button>
-        <button class="small" id="btnLiveReload" disabled title="Recarrega o código do editor sem parar o áudio">&#8635; Atualizar</button>
-        <button class="primary" id="btnTestAudio" title="Gera o WAV completo para comparar Original vs Processado">Renderizar WAV A/B</button>
-      </div>
-
-      <div class="live-box" id="liveBox">
-        <div class="live-seek-row">
-          <span id="liveStatus">Tempo real parado</span>
-          <input type="range" id="liveSeek" min="0" max="1000" value="0" disabled>
-          <span id="liveTime">0:00 / 0:00</span>
-        </div>
-        <div class="fs-row" title="Clique = Tap | Shift+Clique = Hold (~0,6 s)">
-          <button type="button" class="fs-btn" data-btn="A"><span class="fs-led" id="fsLedA"></span>A (Bypass)</button>
-          <button type="button" class="fs-btn" data-btn="B"><span class="fs-led" id="fsLedB"></span>B</button>
-          <button type="button" class="fs-btn" data-btn="C"><span class="fs-led" id="fsLedC"></span>C</button>
-          <button type="button" class="fs-btn" data-btn="D"><span class="fs-led" id="fsLedD"></span>D</button>
-        </div>
-      </div>
-
-      <div class="banner" id="testBanner"></div>
-
-      <div class="wave-box">
-        <div class="wave-header">
-          <span><strong>Original</strong> (entrada fixa)</span>
-          <span class="pill" id="inPeakLabel">—</span>
-        </div>
-        <canvas class="wave" id="waveIn" width="520" height="64"></canvas>
-        <audio id="audioIn" controls preload="metadata"></audio>
-      </div>
-
-      <div class="wave-box">
-        <div class="wave-header">
-          <span><strong>Processado</strong> (código atual)</span>
-          <span class="pill py" id="outPeakLabel">—</span>
-        </div>
-        <canvas class="wave" id="waveOut" width="520" height="64"></canvas>
-        <audio id="audioOut" controls preload="none"></audio>
-      </div>
-
-      <div class="metrics">
-        <div class="metric"><div class="k">Entrada</div><div class="v" id="mIn">—</div></div>
-        <div class="metric"><div class="k">Saída</div><div class="v" id="mOut">—</div></div>
-        <div class="metric"><div class="k">Clips</div><div class="v" id="mClips">—</div></div>
-        <div class="metric"><div class="k">Tempo</div><div class="v" id="mTime">—</div></div>
-      </div>
+      <pre class="console" id="consoleLog">Pronto.</pre>
     </section>
   </div>
 
-  <!-- Console de build / relatório -->
-  <section class="card">
-    <div class="section-head">
-      <h2>Console (Build / fsim2 / Relatório)</h2>
-      <button class="small" id="btnClearLog">Limpar</button>
-    </div>
-    <pre class="console" id="consoleLog">Pronto. Selecione um efeito em Python ou C e clique em "Tocar em Tempo Real (Loop)" ou "Renderizar WAV A/B" para ouvir sem gravar na pedaleira.</pre>
-  </section>
-  </div>
-
-  <!-- Seção separada: Documentação (Referência + Tutorial) -->
+  <!-- ABA 3: DOCUMENTAÇÃO -->
   <div id="viewDocs" class="view-panel" style="display:none;">
-    <div class="doc-subtabs" id="docSubtabs">
-      <span class="hint">Carregando seções...</span>
-    </div>
+    <div class="doc-subtabs" id="docSubtabs"><span class="hint">Carregando seções...</span></div>
     <div class="tut-layout">
       <aside class="tut-toc">
         <h3>Índice</h3>
         <div id="tutToc"><span class="hint">Carregando...</span></div>
       </aside>
-      <article class="tut-body" id="tutBody">
-        <p class="hint">Carregando documentação...</p>
-      </article>
+      <article class="tut-body" id="tutBody"><p class="hint">Carregando documentação...</p></article>
     </div>
   </div>
 </main>
@@ -861,12 +884,51 @@
 <script>
 "use strict";
 
+const FX_RAM_A_MAX = 0x28000;
+const FX_RAM_B_MAX = 0x30000;
+const MIDI_KNOB_INDEX = {
+  MASTER: 0, RVB_DECAY: 1, RVB_MIX: 2, MOD_SPEED: 3, IR_CAB: 4,
+  DLY_MIX: 5, DLY_TIME: 6, MOD_FX: 7, VOLUME: 8, GAIN: 9,
+  MIDDLE: 10, NOISE_GATE: 11, BASS: 12, TYPE: 13, TREBLE: 14,
+};
+const BTN_KEYS = ["A", "B", "C", "D"];
+const ACT_CODE = {
+  none: 0, bypass: 1, focus: 2,
+  tap_a: 3, tap_b: 4, tap_c: 5, tap_d: 6,
+  hold_a: 7, hold_b: 8, hold_c: 9, hold_d: 10,
+};
+
 let appState = null;
-let draftBanks = [];
+let draftChains = [];
+let activeChainIdx = 0;
+let chainKnobs = {};      // chainIdx -> { fx1: {K: raw}, fx2: {K: raw}, master: raw }
+let liveBypass = [0, 0];
+let liveRgb = [[16, 36, 64], [8, 48, 48], [0, 0, 0], [0, 0, 0]];
 let selectedEffect = null;
 let selectedEffectDetail = null;
-let knobValues = {};
 let toastTimer = null;
+
+// Live streaming state
+let audioCtx = null;
+let midiSysexOk = false;
+let livePlaying = false;
+let liveInFlight = false;
+let liveNextTime = 0;
+let liveTimer = null;
+let livePendingEvents = [];
+let liveSources = new Set();
+let liveSessionGen = 0;
+
+// Web MIDI state
+let midiAccess = null;
+let midiOutput = null;
+let midiInput = null;
+let midiFocus = 3; // 1=FX1, 2=FX2, 3=both
+let midiThrottleTimers = {};
+let midiPendingVals = {};
+let telTimer = null;
+let liveTelemetry = null;
+let saveAckWaiter = null;
 
 function $(id) { return document.getElementById(id); }
 
@@ -875,7 +937,7 @@ function toast(msg, isErr) {
   el.textContent = msg;
   el.className = "toast show" + (isErr ? " err" : "");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.className = "toast"; }, 3400);
+  toastTimer = setTimeout(() => { el.className = "toast"; }, 3200);
 }
 
 function logConsole(text, append) {
@@ -884,1056 +946,1007 @@ function logConsole(text, append) {
   el.scrollTop = el.scrollHeight;
 }
 
+function setBanner(id, kind, msg) {
+  const el = $(id);
+  if (!el) return;
+  if (!msg) { el.className = "banner"; el.textContent = ""; return; }
+  el.className = "banner show " + kind;
+  el.textContent = msg;
+}
+
+async function api(url, opts) {
+  const res = await fetch(url, Object.assign({ headers: { "Content-Type": "application/json" } }, opts || {}));
+  const data = await res.json();
+  if (!res.ok && data.ok === undefined) throw new Error(data.error || ("HTTP " + res.status));
+  return data;
+}
+
 function rgbToHex(rgb) {
-  // Os LEDs da Tank-G costumam usar valores suaves (0..64); exibimos em escala fiel sem ficar preto
   const scale = Math.max(...rgb) <= 64 ? 4 : 1;
-  return "#" + rgb.map(v => {
-    const c = Math.max(0, Math.min(255, Math.round(v * scale)));
-    return c.toString(16).padStart(2, "0");
-  }).join("");
+  return "#" + rgb.map(v => Math.max(0, Math.min(255, Math.round(v * scale))).toString(16).padStart(2, "0")).join("");
 }
 
 function hexToRgb(hex, prevRgb) {
   const r = parseInt(hex.slice(1, 3), 16);
   const g = parseInt(hex.slice(3, 5), 16);
   const b = parseInt(hex.slice(5, 7), 16);
-  // Mantém brilho seguro para anel RGB (0..64) se o valor anterior estava nessa faixa
   const maxPrev = prevRgb ? Math.max(...prevRgb) : 64;
-  if (maxPrev <= 64 && Math.max(r, g, b) > 64) {
-    return [Math.round(r / 4), Math.round(g / 4), Math.round(b / 4)];
-  }
+  if (maxPrev <= 64 && Math.max(r, g, b) > 64) return [Math.round(r / 4), Math.round(g / 4), Math.round(b / 4)];
   return [r, g, b];
 }
 
 function rgbCss(rgb) {
   const scale = Math.max(...rgb) <= 64 ? 3.8 : 1;
-  const r = Math.min(255, Math.round(rgb[0] * scale));
-  const g = Math.min(255, Math.round(rgb[1] * scale));
-  const b = Math.min(255, Math.round(rgb[2] * scale));
-  return `rgb(${r}, ${g}, ${b})`;
+  return `rgb(${Math.min(255, Math.round(rgb[0] * scale))}, ${Math.min(255, Math.round(rgb[1] * scale))}, ${Math.min(255, Math.round(rgb[2] * scale))})`;
 }
 
-async function api(url, opts) {
-  const res = await fetch(url, Object.assign({ headers: { "Content-Type": "application/json" } }, opts || {}));
-  const data = await res.json();
-  if (!res.ok && data.ok === undefined) {
-    throw new Error(data.error || ("HTTP " + res.status));
-  }
-  return data;
+function findEffect(name) {
+  if (!name || !appState) return null;
+  return appState.effects.find(e => e.name === name) || null;
 }
 
-function setBanner(id, kind, msg) {
-  const el = $(id);
-  if (!msg) {
-    el.className = "banner";
-    el.textContent = "";
-    return;
-  }
-  el.className = "banner show " + kind;
-  el.textContent = msg;
+function cloneButtonMap(bm) {
+  const out = {};
+  BTN_KEYS.forEach(k => {
+    const p = bm && Array.isArray(bm[k]) ? bm[k] : ["none", "none"];
+    out[k] = [p[0] || "none", p[1] || "none"];
+  });
+  return out;
 }
 
-function drawWave(canvasId, bars, color) {
-  const c = $(canvasId);
-  const ctx = c.getContext("2d");
-  const w = c.width, h = c.height;
-  ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = "#161c28";
-  ctx.fillRect(0, Math.floor(h / 2), w, 1);
-  if (!bars || !bars.length) return;
-  const step = w / bars.length;
-  ctx.fillStyle = color;
-  for (let i = 0; i < bars.length; i++) {
-    const amp = (bars[i] / 1000) * (h * 0.46);
-    const bh = Math.max(1, amp * 2);
-    ctx.fillRect(i * step, h / 2 - bh / 2, Math.max(1, step - 1), bh);
+function defaultButtonsFor(effName, isChained, slotIdx) {
+  const out = { A: ["none", "none"], B: ["none", "none"], C: ["none", "none"], D: ["none", "none"] };
+  if (!effName) return out;
+  const eff = findEffect(effName);
+  const avail = new Set(((eff && eff.button_actions) || []).map(a => a.id));
+
+  if (!isChained && slotIdx === 0) {
+    if (effName === "posthaze") {
+      return { A: ["bypass", "hold_a"], B: ["tap_b", "none"], C: ["tap_c", "hold_c"], D: ["tap_d", "none"] };
+    }
+    if (effName === "harmonist") {
+      return { A: ["bypass", "none"], B: ["tap_b", "none"], C: ["tap_c", "none"], D: ["tap_d", "none"] };
+    }
+    return {
+      A: ["bypass", avail.has("hold_a") ? "hold_a" : "none"],
+      B: [avail.has("tap_b") ? "tap_b" : "none", avail.has("hold_b") ? "hold_b" : "none"],
+      C: [avail.has("tap_c") ? "tap_c" : "none", avail.has("hold_c") ? "hold_c" : "none"],
+      D: [avail.has("tap_d") ? "tap_d" : "none", avail.has("hold_d") ? "hold_d" : "none"],
+    };
   }
+
+  if (slotIdx === 0) {
+    out.A = ["bypass", "focus"];
+    if (effName === "posthaze") out.C = ["tap_c", "tap_b"];
+    else if (effName === "harmonist") out.C = ["tap_b", "tap_d"];
+    else {
+      const taps = ["tap_c", "tap_b", "tap_d"].filter(a => avail.has(a));
+      const holds = ["hold_c", "hold_b", "hold_d", "hold_a"].filter(a => avail.has(a));
+      const firstT = taps[0] || "none";
+      const secondH = holds.concat(taps).find(a => a !== firstT) || "none";
+      out.C = [firstT, secondH];
+    }
+    return out;
+  }
+
+  out.B = ["bypass", "focus"];
+  if (effName === "posthaze") out.D = ["tap_c", "tap_b"];
+  else if (effName === "harmonist") out.D = ["tap_d", "tap_b"];
+  else {
+    const taps = ["tap_d", "tap_b", "tap_c"].filter(a => avail.has(a));
+    const holds = ["hold_d", "hold_b", "hold_c", "hold_a"].filter(a => avail.has(a));
+    const firstT = taps[0] || "none";
+    const secondH = holds.concat(taps).find(a => a !== firstT) || "none";
+    out.D = [firstT, secondH];
+  }
+  return out;
+}
+
+function ensureChainButtons(ch) {
+  if (!ch) return;
+  const isChained = !!(ch.effect && ch.effect2);
+  if (!ch.buttons1) ch.buttons1 = defaultButtonsFor(ch.effect, isChained, 0);
+  if (!ch.buttons2) ch.buttons2 = isChained ? defaultButtonsFor(ch.effect2, true, 1) : defaultButtonsFor(null, false, 1);
+}
+
+function chainButtonConflicts(ch) {
+  const conflicts = new Set();
+  const labels = [];
+  if (!ch || !ch.effect || !ch.effect2) return { set: conflicts, labels };
+  ensureChainButtons(ch);
+  BTN_KEYS.forEach(k => {
+    const [t1, h1] = ch.buttons1[k] || ["none", "none"];
+    const [t2, h2] = ch.buttons2[k] || ["none", "none"];
+    if (t1 !== "none" && t2 !== "none") { conflicts.add(k); labels.push(`${k} Press`); }
+    if (h1 !== "none" && h2 !== "none") { conflicts.add(k); labels.push(`${k} Hold`); }
+  });
+  return { set: conflicts, labels };
+}
+
+function findBypassButtons(bm) {
+  const out = [];
+  BTN_KEYS.forEach(k => {
+    const [t, h] = (bm && bm[k]) || ["none", "none"];
+    if (t === "bypass") out.push(k);
+    if (h === "bypass") out.push(`${k} hold`);
+  });
+  return out;
+}
+
+function packChainButtons16(ch) {
+  ensureChainButtons(ch);
+  const out = [];
+  [ch.buttons1, ch.buttons2].forEach(bm => {
+    BTN_KEYS.forEach(k => {
+      const [t, h] = (bm && bm[k]) || ["none", "none"];
+      out.push((ACT_CODE[t] !== undefined ? ACT_CODE[t] : 0) & 0x7F);
+      out.push((ACT_CODE[h] !== undefined ? ACT_CODE[h] : 0) & 0x7F);
+    });
+  });
+  return out;
+}
+
+function sendMidiChainButtons(idx, ch) {
+  if (!midiOutput || !midiSysexOk) return false;
+  return sendMidiSysEx([0xF0, 0x7D, 0x54, 0x47, 0x06, idx & 0x7F, ...packChainButtons16(ch), 0xF7]);
+}
+
+function applySavedKnobSlot(dst, saved, setMaster) {
+  if (!saved) return;
+  if (Array.isArray(saved)) {
+    if (setMaster && saved[0] !== undefined) setMaster(saved[0]);
+    for (const [kName, kIdx] of Object.entries(MIDI_KNOB_INDEX)) {
+      if (kIdx > 0 && saved[kIdx] !== undefined) dst[kName] = saved[kIdx];
+    }
+  } else if (typeof saved === "object") {
+    if (setMaster && saved.MASTER !== undefined) setMaster(saved.MASTER);
+    for (const [kName, val] of Object.entries(saved)) {
+      if (kName !== "MASTER" && val !== undefined) dst[kName] = val;
+    }
+  }
+}
+
+function ensureChainKnobs(idx) {
+  if (!chainKnobs[idx]) chainKnobs[idx] = { fx1: {}, fx2: {}, master: 512, _loaded: false };
+  const store = chainKnobs[idx];
+  const ch = draftChains[idx];
+  if (ch && !store._loaded) {
+    applySavedKnobSlot(store.fx1, ch.knobs1, v => { store.master = v; });
+    applySavedKnobSlot(store.fx2, ch.knobs2, null);
+    store._loaded = true;
+  }
+  if (ch) {
+    const e1 = findEffect(ch.effect);
+    if (e1) {
+      const d1 = e1.default_knobs || {};
+      (e1.knobs || []).forEach(k => {
+        if (store.fx1[k] === undefined) store.fx1[k] = d1[k] !== undefined ? d1[k] : 512;
+      });
+    }
+    const e2 = findEffect(ch.effect2);
+    if (e2) {
+      const d2 = e2.default_knobs || {};
+      (e2.knobs || []).forEach(k => {
+        if (store.fx2[k] === undefined) store.fx2[k] = d2[k] !== undefined ? d2[k] : 512;
+      });
+    }
+  }
+  return store;
+}
+
+function markDirty(dirty) {
+  $("dirtyPill").style.display = dirty ? "inline-flex" : "none";
 }
 
 function renderHeader() {
   const fw = appState.firmware;
-  const pill = $("fwPill");
-  if (fw.exists) {
-    pill.textContent = `flash: ${(fw.size / 1024).toFixed(1)} KB / ${(fw.max_size / 1024).toFixed(0)} KB (${fw.pct}%)`;
+  $("fwPill").textContent = fw.exists
+    ? `flash: ${(fw.size / 1024).toFixed(1)} KB (${fw.pct}%)`
+    : "flash: não compilado";
+  renderTelemetry();
+}
+
+function setMeter(valId, barId, subId, pct, valText, subText) {
+  const p = Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : 0;
+  $(valId).textContent = valText;
+  const bar = $(barId);
+  bar.style.width = `${p.toFixed(1)}%`;
+  bar.className = "meter-fill" + (p > 85 ? " err" : (p > 65 ? " warn" : ""));
+  if (subText !== undefined) $(subId).textContent = subText;
+}
+
+function activeChainRamBytes() {
+  const ch = draftChains[activeChainIdx];
+  if (!ch || !ch.effect) return [0, 0];
+  const e1 = findEffect(ch.effect);
+  const e2 = findEffect(ch.effect2);
+  if (!e1) return [0, 0];
+  const ra1 = (e1.ram_a_bytes != null) ? e1.ram_a_bytes : (FX_RAM_A_MAX >> 1);
+  const rb1 = (e1.ram_b_bytes != null) ? e1.ram_b_bytes : (FX_RAM_B_MAX >> 1);
+  const ra2 = e2 ? ((e2.ram_a_bytes != null) ? e2.ram_a_bytes : (FX_RAM_A_MAX >> 1)) : 0;
+  const rb2 = e2 ? ((e2.ram_b_bytes != null) ? e2.ram_b_bytes : (FX_RAM_B_MAX >> 1)) : 0;
+  return [
+    e2 ? (((ra1 + 15) & ~15) + ra2) : ra1,
+    e2 ? (((rb1 + 15) & ~15) + rb2) : rb1,
+  ];
+}
+
+function renderTelemetry() {
+  if (!appState) return;
+  const fw = appState.firmware || {};
+  const rep = appState.last_report || null;
+  const t = liveTelemetry;
+  const isLive = !!(t && midiOutput && midiSysexOk && (Date.now() - t.ts) < 3500);
+  const siteCount = draftChains.length;
+
+  const dot = $("telDot");
+  const srcPill = $("telSourcePill");
+  const syncPill = $("telSyncPill");
+  const metaTxt = $("telMetaTxt");
+
+  if (isLive) {
+    dot.className = "live-dot on";
+    srcPill.className = "pill ok";
+    srcPill.textContent = "AO VIVO (USB-MIDI)";
+    setMeter(
+      "mCpuVal", "mCpuBar", "mCpuSub",
+      t.cpuCur,
+      `${t.cpuCur}%`,
+      `méd ${t.cpuAvg}% · pico ${t.cpuPeak}% · ovr ${t.overruns}`
+    );
+    const raPct = (t.ramAKb / 160) * 100;
+    const rbPct = (t.ramBKb / 192) * 100;
+    const sramMax = fw.sram_max || 16384;
+    const sramPct = (t.sramBytes / sramMax) * 100;
+    setMeter("mRamAVal", "mRamABar", "mRamASub", raPct, `${t.ramAKb}/160 KB`, `cadeia ${t.activeBank + 1} na pedaleira`);
+    setMeter("mRamBVal", "mRamBBar", "mRamBSub", rbPct, `${t.ramBKb}/192 KB`, `clips ${t.clips} · IN ${t.peakIn}% OUT ${t.peakOut}%`);
+    setMeter("mSramVal", "mSramBar", "mSramSub", sramPct, `${(t.sramBytes / 1024).toFixed(1)}/${(sramMax / 1024).toFixed(0)} KB`, `.ramtext + .bss (${t.sramBytes} B)`);
+
+    const synced = t.storeCount === siteCount && !t.dirty;
+    syncPill.className = "pill " + (synced ? "ok" : "warn");
+    syncPill.textContent = `Pedaleira: ${t.storeCount} cadeias · Site: ${siteCount}${t.dirty ? " (não salvo)" : ""}`;
+    metaTxt.textContent = `Flash saves=${t.flashSaveCnt} (rc=${t.flashSaveRc})`;
   } else {
-    pill.textContent = "flash: ainda não compilado";
-  }
-}
+    dot.className = "live-dot";
+    const [raB, rbB] = activeChainRamBytes();
+    const raKb = raB / 1024, rbKb = rbB / 1024;
+    setMeter("mRamAVal", "mRamABar", "mRamASub", (raKb / 160) * 100, `${raKb.toFixed(0)}/160 KB`, `cadeia ${activeChainIdx + 1} (previsto)`);
+    setMeter("mRamBVal", "mRamBBar", "mRamBSub", (rbKb / 192) * 100, `${rbKb.toFixed(0)}/192 KB`, `cadeia ${activeChainIdx + 1} (previsto)`);
 
-let dragBankIdx = null;
+    const sramUsed = fw.sram_used || 0;
+    const sramMax = fw.sram_max || 16384;
+    setMeter("mSramVal", "mSramBar", "mSramSub", (sramUsed / sramMax) * 100, sramUsed ? `${(sramUsed / 1024).toFixed(1)}/${(sramMax / 1024).toFixed(0)} KB` : "—", sramUsed ? `.ramtext + .bss (${sramUsed} B)` : "compile para medir");
 
-function renderBanks() {
-  const grid = $("banksGrid");
-  grid.innerHTML = "";
-  const effects = appState.effects;
-
-  draftBanks.forEach((bk, idx) => {
-    const card = document.createElement("div");
-    card.className = "bank-card";
-    card.draggable = true;
-
-    card.addEventListener("dragstart", e => {
-      if (e.target && e.target.closest && e.target.closest("input, select, button")) {
-        e.preventDefault();
-        return;
+    if (rep && rep.cpu_avg != null) {
+      srcPill.className = "pill";
+      srcPill.textContent = "último relatório";
+      setMeter(
+        "mCpuVal", "mCpuBar", "mCpuSub",
+        rep.cpu_avg,
+        `${rep.cpu_avg.toFixed(0)}%`,
+        `pico ${rep.cpu_peak != null ? rep.cpu_peak.toFixed(0) : "—"}% · ovr ${rep.overruns}`
+      );
+      if (rep.store_count != null) {
+        const match = rep.store_count === siteCount;
+        syncPill.className = "pill " + (match ? "ok" : "warn");
+        syncPill.textContent = `Pedaleira: ${rep.store_count} cadeias · Site: ${siteCount}`;
+        metaTxt.textContent = `saves=${rep.flash_saves} (rc=${rep.flash_save_rc})`;
+      } else {
+        syncPill.className = "pill";
+        syncPill.textContent = `Site: ${siteCount} cadeias`;
+        metaTxt.textContent = "";
       }
-      dragBankIdx = idx;
-      card.classList.add("dragging");
-      if (e.dataTransfer) {
-        e.dataTransfer.effectAllowed = "move";
-        e.dataTransfer.setData("text/plain", String(idx));
-      }
-    });
-    card.addEventListener("dragover", e => {
-      if (dragBankIdx === null) return;
-      e.preventDefault();
-      if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-      if (dragBankIdx !== idx) card.classList.add("drag-over");
-    });
-    card.addEventListener("dragleave", e => {
-      if (!card.contains(e.relatedTarget)) {
-        card.classList.remove("drag-over");
-      }
-    });
-    card.addEventListener("drop", e => {
-      e.preventDefault();
-      card.classList.remove("drag-over");
-      const fromIdx = dragBankIdx;
-      dragBankIdx = null;
-      if (fromIdx === null || fromIdx === idx) return;
-      const moved = draftBanks.splice(fromIdx, 1)[0];
-      draftBanks.splice(idx, 0, moved);
-      markBanksDirty(true);
-      renderBanks();
-    });
-    card.addEventListener("dragend", () => {
-      dragBankIdx = null;
-      grid.querySelectorAll(".bank-card").forEach(el => {
-        el.classList.remove("dragging", "drag-over");
-      });
-    });
-
-    const top = document.createElement("div");
-    top.className = "bank-top";
-
-    const title = document.createElement("div");
-    title.className = "bank-title";
-    const grip = document.createElement("span");
-    grip.className = "bank-drag-handle";
-    grip.textContent = "⋮⋮";
-    grip.title = "Arraste para trocar a ordem deste banco";
-    title.appendChild(grip);
-    const dot = document.createElement("span");
-    dot.className = "ring-dot";
-    const col = rgbCss(bk.rgb);
-    dot.style.background = col;
-    dot.style.boxShadow = `0 0 10px ${col}`;
-    title.appendChild(dot);
-    const titleTxt = document.createElement("span");
-    titleTxt.textContent = `Banco ${idx + 1}`;
-    title.appendChild(titleTxt);
-
-    const segBox = document.createElement("div");
-    segBox.className = "seg-box";
-    const segIn = document.createElement("input");
-    segIn.className = "seg-input";
-    segIn.maxLength = 4;
-    segIn.title = "Caractere no display de 7 segmentos";
-    segIn.value = bk.seg;
-    segIn.addEventListener("input", () => {
-      draftBanks[idx].seg = segIn.value;
-      markBanksDirty(true);
-    });
-
-    const colorIn = document.createElement("input");
-    colorIn.type = "color";
-    colorIn.className = "color-input";
-    colorIn.title = "Cor do anel RGB do footswitch A";
-    colorIn.value = rgbToHex(bk.rgb);
-    colorIn.addEventListener("input", () => {
-      const rgb = hexToRgb(colorIn.value, draftBanks[idx].rgb);
-      draftBanks[idx].rgb = rgb;
-      const nc = rgbCss(rgb);
-      dot.style.background = nc;
-      dot.style.boxShadow = `0 0 10px ${nc}`;
-      markBanksDirty(true);
-    });
-
-    segBox.appendChild(segIn);
-    segBox.appendChild(colorIn);
-    top.appendChild(title);
-    top.appendChild(segBox);
-    card.appendChild(top);
-
-    const row = document.createElement("div");
-    row.className = "bank-row";
-    const lbl = document.createElement("label");
-    lbl.textContent = "Efeito neste banco";
-    const sel = document.createElement("select");
-    const optEmpty = document.createElement("option");
-    optEmpty.value = "";
-    optEmpty.textContent = "(vazio — pass-through)";
-    sel.appendChild(optEmpty);
-    effects.forEach(e => {
-      const opt = document.createElement("option");
-      opt.value = e.name;
-      opt.textContent = `${e.name} [${e.origin === "python" ? "PY" : "C"}]`;
-      sel.appendChild(opt);
-    });
-    sel.value = bk.effect || "";
-    sel.addEventListener("change", () => {
-      draftBanks[idx].effect = sel.value || null;
-      markBanksDirty(true);
-    });
-    row.appendChild(lbl);
-    row.appendChild(sel);
-    card.appendChild(row);
-
-    const chips = document.createElement("div");
-    chips.className = "knob-chips";
-    const found = effects.find(e => e.name === bk.effect);
-    if (found && found.knobs.length) {
-      const kmeta = found.knob_meta || {};
-      found.knobs.forEach(k => {
-        const ch = document.createElement("span");
-        ch.className = "knob-chip";
-        const m = kmeta[k];
-        if (m && m.label && m.label.toUpperCase() !== k) {
-          const shortLbl = m.label.length > 18 ? (m.label.slice(0, 17) + "…") : m.label;
-          ch.textContent = `${k} · ${shortLbl}`;
-          ch.title = m.hint ? `${k}: ${m.hint}` : `${k}: ${m.label}`;
-        } else {
-          ch.textContent = k;
-        }
-        chips.appendChild(ch);
-      });
     } else {
-      const ch = document.createElement("span");
-      ch.className = "hint";
-      ch.textContent = bk.effect ? "sem knobs declarados" : "passagem limpa";
-      chips.appendChild(ch);
+      srcPill.className = "pill";
+      srcPill.textContent = "offline (conecte MIDI)";
+      setMeter("mCpuVal", "mCpuBar", "mCpuSub", 0, "—", "conecte MIDI para ao vivo");
+      syncPill.className = "pill";
+      syncPill.textContent = `Site: ${siteCount} cadeias`;
+      metaTxt.textContent = "";
     }
-    card.appendChild(chips);
-
-    const foot = document.createElement("div");
-    foot.className = "bank-foot";
-    const mLbl = document.createElement("label");
-    mLbl.style.cssText = "display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer;";
-    const mChk = document.createElement("input");
-    mChk.type = "checkbox";
-    mChk.checked = !!bk.use_master;
-    mChk.addEventListener("change", () => {
-      draftBanks[idx].use_master = mChk.checked;
-      markBanksDirty(true);
-    });
-    mLbl.appendChild(mChk);
-    mLbl.appendChild(document.createTextNode("MASTER"));
-
-    const footActions = document.createElement("div");
-    footActions.className = "bank-foot-actions";
-
-    const openBtn = document.createElement("button");
-    openBtn.className = "small";
-    openBtn.textContent = bk.effect ? "Abrir / Testar" : "Vazio";
-    openBtn.disabled = !bk.effect;
-    openBtn.addEventListener("click", () => selectEffect(bk.effect));
-
-    const rmBtn = document.createElement("button");
-    rmBtn.className = "small danger";
-    rmBtn.textContent = "×";
-    rmBtn.title = draftBanks.length <= 1 ? "É preciso manter ao menos 1 banco" : `Remover Banco ${idx + 1}`;
-    rmBtn.disabled = draftBanks.length <= 1;
-    rmBtn.addEventListener("click", () => {
-      if (draftBanks.length <= 1) return;
-      draftBanks.splice(idx, 1);
-      markBanksDirty(true);
-      renderBanks();
-    });
-
-    footActions.appendChild(openBtn);
-    footActions.appendChild(rmBtn);
-    foot.appendChild(mLbl);
-    foot.appendChild(footActions);
-    card.appendChild(foot);
-    grid.appendChild(card);
-  });
-
-  if (draftBanks.length < 16) {
-    const addCard = document.createElement("button");
-    addCard.type = "button";
-    addCard.className = "bank-add-card";
-    addCard.title = "Adicionar um novo banco";
-    const plus = document.createElement("span");
-    plus.className = "plus";
-    plus.textContent = "+";
-    const lbl = document.createElement("span");
-    lbl.textContent = "Adicionar Banco";
-    addCard.appendChild(plus);
-    addCard.appendChild(lbl);
-    addCard.addEventListener("click", () => {
-      if (draftBanks.length >= 16) return;
-      const n = draftBanks.length + 1;
-      const palette = [[16,36,64],[8,56,18],[6,20,64],[56,28,0],[48,8,48],[64,48,8],[8,48,48],[56,12,12]];
-      draftBanks.push({
-        seg: n <= 9 ? String(n) : "ABCDEF"[(n - 10) % 6],
-        rgb: palette[(n - 1) % palette.length].slice(),
-        effect: null,
-        use_master: true,
-      });
-      markBanksDirty(true);
-      renderBanks();
-    });
-    grid.appendChild(addCard);
   }
 
-  // Atualiza dropdown de banco no form "+ Novo Efeito"
-  const newBank = $("newBank");
-  const prev = newBank.value;
-  newBank.innerHTML = '<option value="">Nenhum (só criar)</option>';
-  draftBanks.forEach((_, idx) => {
-    const o = document.createElement("option");
-    o.value = String(idx + 1);
-    o.textContent = `Banco ${idx + 1}`;
-    newBank.appendChild(o);
-  });
-  if (prev) newBank.value = prev;
-}
-
-function markBanksDirty(dirty) {
-  $("banksDirty").style.display = dirty ? "inline-flex" : "none";
-}
-
-function renderEffectsBar() {
-  const bar = $("effectsBar");
-  bar.innerHTML = "";
-  appState.effects.forEach(e => {
-    const chip = document.createElement("div");
-    chip.className = "eff-chip" + (selectedEffect === e.name ? " active" : "");
-    chip.addEventListener("click", () => selectEffect(e.name));
-
-    const name = document.createElement("span");
-    name.textContent = e.name;
-    chip.appendChild(name);
-
-    const tag = document.createElement("span");
-    tag.className = "pill " + (e.origin === "python" ? "py" : "c");
-    tag.textContent = e.origin === "python" ? "PY" : "C";
-    chip.appendChild(tag);
-
-    const btag = document.createElement("span");
-    if (e.banks.length) {
-      btag.className = "pill bank";
-      btag.textContent = e.banks.map(b => {
-        const bk = appState.banks.find(x => x.index === b);
-        return `B${b}${bk ? "(" + bk.seg + ")" : ""}`;
-      }).join(",");
-    } else {
-      btag.className = "pill";
-      btag.textContent = "sem banco";
-    }
-    chip.appendChild(btag);
-    bar.appendChild(chip);
-  });
-}
-
-function renderTemplatesAndClips() {
-  const tpl = $("newTemplate");
-  if (!tpl.options.length) {
-    appState.templates.forEach(t => {
-      const o = document.createElement("option");
-      o.value = t.id;
-      o.textContent = `${t.id} — ${t.title}`;
-      tpl.appendChild(o);
-    });
+  if (fw.exists) {
+    setMeter("mFlashVal", "mFlashBar", "mFlashSub", fw.pct, `${(fw.size / 1024).toFixed(1)}/${(fw.max_size / 1024).toFixed(0)} KB`, `${fw.pct}% usado`);
+  } else {
+    setMeter("mFlashVal", "mFlashBar", "mFlashSub", 0, "—", "não compilado");
   }
-  const clipSel = $("clipSelect");
-  const curClip = clipSel.value;
-  clipSel.innerHTML = "";
-  appState.audio_clips.forEach(c => {
-    const o = document.createElement("option");
-    o.value = c.id;
-    o.textContent = c.label;
-    clipSel.appendChild(o);
-  });
-  if (curClip && appState.audio_clips.some(c => c.id === curClip)) {
-    clipSel.value = curClip;
-  }
-  updateInAudioPreview();
 }
 
-function updateInAudioPreview() {
-  const id = $("clipSelect").value || "arpejo_guitarra";
-  $("audioIn").src = `/api/audio/clip/${encodeURIComponent(id)}?t=${Date.now()}`;
-}
+// ------------------------------------------------------------------ knob math helpers
 
 function mapKnobRawJs(raw, lo, hi) {
   const v = BigInt(Math.max(0, Math.min(1023, Math.round(raw))));
   const loB = BigInt(Math.trunc(lo));
   const hiB = BigInt(Math.trunc(hi));
   const scaled = v * 1049601n;
-  if (hiB >= loB) {
-    return Number(loB + ((scaled * (hiB - loB) + (1n << 29n)) >> 30n));
-  }
+  if (hiB >= loB) return Number(loB + ((scaled * (hiB - loB) + (1n << 29n)) >> 30n));
   return Number(loB - ((scaled * (loB - hiB) + (1n << 29n)) >> 30n));
 }
 
 function mapKnobSnapJs(raw, lo, hi) {
   const v = Math.max(0, Math.min(1023, Math.round(raw)));
-  const loI = Math.trunc(lo);
-  const hiI = Math.trunc(hi);
+  const loI = Math.trunc(lo), hiI = Math.trunc(hi);
   if (hiI <= loI) return loI;
   const n = hiI - loI + 1;
-  let step = (v * n) >> 10;
-  if (step >= n) step = n - 1;
-  return loI + step;
+  return loI + Math.min(n - 1, (v * n) >> 10);
 }
 
 function formatKnobDisplay(raw, meta) {
-  if (!meta || !meta.custom_range || meta.scale === "raw") {
-    return String(Math.max(0, Math.min(1023, Math.round(raw))));
-  }
-  if (meta.scale === "snap") {
-    return String(mapKnobSnapJs(raw, meta.min, meta.max));
-  }
-  if (meta.scale === "int") {
-    return String(mapKnobRawJs(raw, meta.min, meta.max));
-  }
+  if (!meta || !meta.custom_range || meta.scale === "raw") return String(Math.max(0, Math.min(1023, Math.round(raw))));
+  if (meta.scale === "snap") return String(mapKnobSnapJs(raw, meta.min, meta.max));
+  if (meta.scale === "int") return String(mapKnobRawJs(raw, meta.min, meta.max));
   if (meta.bits > 0 && meta.fw_lo !== null && meta.fw_hi !== null) {
-    const fw = mapKnobRawJs(raw, meta.fw_lo, meta.fw_hi);
-    return (fw / Math.pow(2, meta.bits)).toFixed(meta.decimals);
+    return (mapKnobRawJs(raw, meta.fw_lo, meta.fw_hi) / Math.pow(2, meta.bits)).toFixed(meta.decimals);
   }
-  const val = meta.min + (Math.max(0, Math.min(1023, raw)) / 1023) * (meta.max - meta.min);
-  return val.toFixed(meta.decimals);
+  return (meta.min + (Math.max(0, Math.min(1023, raw)) / 1023) * (meta.max - meta.min)).toFixed(meta.decimals);
 }
 
 function uiToRawJs(val, meta) {
-  if (!meta || !meta.custom_range || meta.scale === "raw") {
-    return Math.max(0, Math.min(1023, Math.round(val)));
-  }
+  if (!meta || !meta.custom_range || meta.scale === "raw") return Math.max(0, Math.min(1023, Math.round(val)));
   if (meta.scale === "snap") {
-    const loI = Math.trunc(meta.min);
-    const hiI = Math.trunc(meta.max);
+    const loI = Math.trunc(meta.min), hiI = Math.trunc(meta.max);
     if (hiI <= loI) return 0;
     const n = hiI - loI + 1;
     const step = Math.max(0, Math.min(n - 1, Math.round(val) - loI));
     return Math.max(0, Math.min(1023, Math.floor(((step * 2 + 1) * 512) / n)));
   }
   if (meta.max === meta.min) return 0;
-  const t = Math.max(0, Math.min(1, (val - meta.min) / (meta.max - meta.min)));
-  return Math.round(t * 1023);
+  return Math.round(Math.max(0, Math.min(1, (val - meta.min) / (meta.max - meta.min))) * 1023);
 }
 
-function applyKnobInfoFromServer(knobInfo) {
-  if (!knobInfo || !selectedEffectDetail) return;
-  const prevMeta = JSON.stringify(selectedEffectDetail.knob_meta || {});
-  const nextMeta = JSON.stringify(knobInfo.knob_meta || {});
-  const prevKnobs = JSON.stringify(selectedEffectDetail.knobs || []);
-  const nextKnobs = JSON.stringify(knobInfo.knobs || []);
-  if (prevMeta === nextMeta && prevKnobs === nextKnobs && Boolean(selectedEffectDetail.use_master) === Boolean(knobInfo.use_master)) {
-    return;
+// ------------------------------------------------------------------ Render Chains + Active Chain + Separate Pedals
+
+function renderChainStrip() {
+  const strip = $("chainStrip");
+  strip.innerHTML = "";
+  draftChains.forEach((ch, idx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chain-tab" + (idx === activeChainIdx ? " active" : "");
+
+    const dot = document.createElement("span");
+    dot.className = "ring-dot";
+    const col = rgbCss(ch.rgb);
+    dot.style.background = col;
+    dot.style.boxShadow = `0 0 8px ${col}`;
+    btn.appendChild(dot);
+
+    const seg = document.createElement("span");
+    seg.className = "seg-badge";
+    seg.textContent = ch.seg || "?";
+    btn.appendChild(seg);
+
+    const name = document.createElement("span");
+    name.className = "chain-tab-name";
+    name.textContent = ch.effect
+      ? (ch.effect2 ? `${ch.effect} → ${ch.effect2}` : ch.effect)
+      : "vazia";
+    btn.appendChild(name);
+
+    btn.addEventListener("click", () => {
+      if (activeChainIdx === idx) return;
+      activeChainIdx = idx;
+      if (livePlaying) stopLive("Cadeia alterada — clique em Testar ao Vivo");
+      midiFocus = 3;
+      renderAllChains();
+    });
+    strip.appendChild(btn);
+  });
+
+  if (draftChains.length < 16) {
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "chain-add-btn";
+    add.textContent = "+ Nova Cadeia";
+    add.addEventListener("click", () => {
+      const n = draftChains.length + 1;
+      const palette = [[16,36,64],[8,56,18],[64,0,0],[32,0,32],[56,28,0],[8,48,48],[64,48,8],[48,8,48]];
+      draftChains.push({
+        seg: n <= 9 ? String(n) : "ABCDEF"[(n - 10) % 6],
+        rgb: palette[(n - 1) % palette.length].slice(),
+        effect: null,
+        effect2: null,
+        use_master: true,
+      });
+      activeChainIdx = draftChains.length - 1;
+      markDirty(true);
+      renderAllChains();
+    });
+    strip.appendChild(add);
   }
-  selectedEffectDetail.knobs = knobInfo.knobs || [];
-  selectedEffectDetail.knob_meta = knobInfo.knob_meta || {};
-  selectedEffectDetail.default_knobs = knobInfo.default_knobs || {};
-  selectedEffectDetail.use_master = Boolean(knobInfo.use_master);
-  renderKnobsPanel(selectedEffectDetail, knobValues);
 }
 
-function renderKnobsPanel(detail, preserveRaw) {
-  const panel = $("knobsPanel");
-  panel.innerHTML = "";
-  const prevValues = preserveRaw ? Object.assign({}, preserveRaw) : {};
-  knobValues = {};
-  const list = (detail.knobs && detail.knobs.length) ? detail.knobs.slice() : [];
-  if (detail.use_master && !list.includes("MASTER")) {
-    list.unshift("MASTER");
-  }
-  if (!list.length) {
-    panel.innerHTML = '<span class="hint">Nenhum knob declarado neste efeito.</span>';
-    return;
-  }
-  const defs = detail.default_knobs || {};
-  const kmeta = detail.knob_meta || {};
-  list.forEach(k => {
-    const meta = kmeta[k] || {
-      label: "",
-      hint: "",
-      min: 0,
-      max: 1023,
-      step: 1,
-      decimals: 0,
-      scale: "raw",
-      bits: 0,
-      fw_lo: 0,
-      fw_hi: 1023,
-      custom_range: false,
-      choices: [],
-    };
-    const choices = Array.isArray(meta.choices) ? meta.choices : [];
-    const hasChoices = choices.length > 0;
-    const isSnap = meta.scale === "snap" || hasChoices;
-    const initial = (prevValues[k] !== undefined)
-      ? prevValues[k]
-      : ((defs[k] !== undefined) ? defs[k] : 512);
-    knobValues[k] = Math.max(0, Math.min(1023, Math.round(initial)));
+function renderActiveChain() {
+  if (!draftChains.length) return;
+  if (activeChainIdx >= draftChains.length) activeChainIdx = draftChains.length - 1;
+  const ch = draftChains[activeChainIdx];
+  const store = ensureChainKnobs(activeChainIdx);
 
-    const wrap = document.createElement("div");
-    wrap.className = "knob-slider";
-    const loBound = Math.min(meta.min, meta.max);
-    const hiBound = Math.max(meta.min, meta.max);
-    const tipParts = [];
-    if (meta.hint) tipParts.push(meta.hint);
-    else if (meta.label) tipParts.push(meta.label);
-    tipParts.push(`Knob físico: ${k}`);
-    if (hasChoices) {
-      tipParts.push(`Opções: ${choices.length} (snap)`);
-    } else if (meta.custom_range) {
-      const scNote = meta.scale === "snap" ? " (SNAP)" : (meta.bits > 0 ? ` (${meta.scale.toUpperCase()})` : "");
-      tipParts.push(`Faixa: ${meta.min} .. ${meta.max}${scNote}`);
-    } else {
-      tipParts.push("Faixa ADC: 0 .. 1023");
-    }
-    wrap.title = tipParts.join(" · ");
+  $("activeChainTitle").textContent = `Cadeia ${activeChainIdx + 1}`;
+  $("activeSegInput").value = ch.seg;
+  $("activeColorInput").value = rgbToHex(ch.rgb);
+  $("activeMasterChk").checked = !!ch.use_master;
+  $("btnMoveLeft").disabled = activeChainIdx === 0;
+  $("btnMoveRight").disabled = activeChainIdx >= draftChains.length - 1;
+  $("btnRemoveChain").disabled = draftChains.length <= 1;
+  $("btnMidiActivate").style.display = midiOutput ? "inline-flex" : "none";
+  $("outEpLabel").textContent = ch.use_master ? "MASTER" : "SAÍDA";
+  $("masterVolWrap").style.display = ch.use_master ? "inline-flex" : "none";
+  $("masterVolSlider").value = String(store.master);
+  $("masterVolVal").textContent = ((store.master / 512)).toFixed(2) + "×";
 
-    const head = document.createElement("div");
-    head.className = "knob-head";
+  const fx1Sel = $("fx1Select");
+  const fx2Sel = $("fx2Select");
+  fx1Sel.innerHTML = '<option value="">(vazio — som limpo)</option>';
+  fx2Sel.innerHTML = '<option value="">(nenhum — pedal único)</option>';
+  (appState.effects || []).forEach(e => {
+    const label = `${e.name} [${e.origin === "python" ? "PY" : "C"}]`;
+    const o1 = document.createElement("option");
+    o1.value = e.name; o1.textContent = label;
+    fx1Sel.appendChild(o1);
+    const o2 = document.createElement("option");
+    o2.value = e.name; o2.textContent = label;
+    fx2Sel.appendChild(o2);
+  });
+  fx1Sel.value = ch.effect || "";
+  fx2Sel.value = ch.effect2 || "";
+  fx2Sel.disabled = !ch.effect;
+  $("btnSwapFx").disabled = !(ch.effect && ch.effect2);
+  $("btnClearFx2").disabled = !ch.effect2;
+  $("btnLiveToggle").disabled = !ch.effect;
 
-    const titleWrap = document.createElement("div");
-    titleWrap.className = "knob-title-wrap";
-    const titleEl = document.createElement("span");
-    titleEl.className = "knob-title";
-    const hasCustomLabel = Boolean(meta.label && meta.label.toUpperCase() !== k);
-    titleEl.textContent = hasCustomLabel ? meta.label : k;
-    titleWrap.appendChild(titleEl);
-    if (hasCustomLabel) {
-      const physEl = document.createElement("span");
-      physEl.className = "knob-phys";
-      physEl.textContent = k;
-      titleWrap.appendChild(physEl);
-    }
+  // Compact RAM / shared knob notice
+  const notices = $("chainNotices");
+  notices.innerHTML = "";
+  const e1 = findEffect(ch.effect);
+  const e2 = findEffect(ch.effect2);
+  if (e1) {
+    const ra1 = (e1.ram_a_bytes != null) ? e1.ram_a_bytes : (FX_RAM_A_MAX >> 1);
+    const rb1 = (e1.ram_b_bytes != null) ? e1.ram_b_bytes : (FX_RAM_B_MAX >> 1);
+    const ra2 = e2 ? ((e2.ram_a_bytes != null) ? e2.ram_a_bytes : (FX_RAM_A_MAX >> 1)) : 0;
+    const rb2 = e2 ? ((e2.ram_b_bytes != null) ? e2.ram_b_bytes : (FX_RAM_B_MAX >> 1)) : 0;
+    const raUsed = e2 ? (((ra1 + 15) & ~15) + ra2) : ra1;
+    const rbUsed = e2 ? (((rb1 + 15) & ~15) + rb2) : rb1;
+    const ramOver = raUsed > FX_RAM_A_MAX || rbUsed > FX_RAM_B_MAX;
+    const rp = document.createElement("span");
+    rp.className = "ram-pill" + (ramOver ? " err" : "");
+    rp.textContent = `RAM_A ${(raUsed / 1024).toFixed(0)}/160 KB · RAM_B ${(rbUsed / 1024).toFixed(0)}/192 KB` + (ramOver ? " (EXCEDE!)" : "");
+    notices.appendChild(rp);
 
-    head.appendChild(titleWrap);
-
-    const rng = document.createElement("input");
-    rng.type = "range";
-    if (isSnap && hiBound > loBound) {
-      rng.min = String(loBound);
-      rng.max = String(hiBound);
-      rng.step = "1";
-      rng.value = String(mapKnobSnapJs(knobValues[k], loBound, hiBound));
-    } else {
-      rng.min = "0";
-      rng.max = "1023";
-      rng.value = String(knobValues[k]);
-    }
-
-    if (hasChoices) {
-      const sel = document.createElement("select");
-      sel.className = "knob-select";
-      sel.setAttribute("aria-label", hasCustomLabel ? `${meta.label} (${k})` : k);
-      choices.forEach((lbl, idx) => {
-        const opt = document.createElement("option");
-        opt.value = String(loBound + idx);
-        opt.textContent = lbl;
-        sel.appendChild(opt);
-      });
-      const curIdx = mapKnobSnapJs(knobValues[k], loBound, hiBound);
-      sel.value = String(curIdx);
-
-      sel.addEventListener("change", () => {
-        const chosen = parseInt(sel.value, 10);
-        const raw = uiToRawJs(chosen, meta);
-        knobValues[k] = raw;
-        rng.value = String(chosen);
-      });
-      rng.addEventListener("input", () => {
-        const chosen = parseInt(rng.value, 10);
-        const raw = uiToRawJs(chosen, meta);
-        knobValues[k] = raw;
-        sel.value = String(chosen);
-      });
-
-      wrap.appendChild(head);
-      wrap.appendChild(sel);
-      wrap.appendChild(rng);
-
-      const rHint = document.createElement("div");
-      rHint.className = "knob-range-hint";
-      const minSpan = document.createElement("span");
-      minSpan.textContent = choices[0];
-      const scaleSpan = document.createElement("span");
-      scaleSpan.textContent = `${choices.length} opções`;
-      const maxSpan = document.createElement("span");
-      maxSpan.textContent = choices[choices.length - 1];
-      rHint.appendChild(minSpan);
-      rHint.appendChild(scaleSpan);
-      rHint.appendChild(maxSpan);
-      wrap.appendChild(rHint);
-    } else {
-      const numIn = document.createElement("input");
-      numIn.type = "number";
-      numIn.className = "knob-num";
-      numIn.min = String(loBound);
-      numIn.max = String(hiBound);
-      numIn.step = String(isSnap ? 1 : (meta.step || 1));
-      numIn.value = formatKnobDisplay(knobValues[k], meta);
-      numIn.setAttribute("aria-label", hasCustomLabel ? `${meta.label} (${k})` : k);
-      head.appendChild(numIn);
-
-      const parseNumText = txt => {
-        const normalized = String(txt).trim().replace(",", ".");
-        if (!normalized || normalized === "-" || normalized === "." || normalized === "-.") return NaN;
-        return Number(normalized);
-      };
-
-      const commitNumber = () => {
-        const parsed = parseNumText(numIn.value);
-        if (!Number.isFinite(parsed)) {
-          numIn.value = formatKnobDisplay(knobValues[k], meta);
-          return;
-        }
-        const clamped = Math.max(loBound, Math.min(hiBound, isSnap ? Math.round(parsed) : parsed));
-        const raw = uiToRawJs(clamped, meta);
-        knobValues[k] = raw;
-        rng.value = isSnap ? String(mapKnobSnapJs(raw, loBound, hiBound)) : String(raw);
-        numIn.value = formatKnobDisplay(raw, meta);
-      };
-
-      rng.addEventListener("input", () => {
-        const v = parseInt(rng.value, 10);
-        if (isSnap) {
-          knobValues[k] = uiToRawJs(v, meta);
-          numIn.value = String(v);
-        } else {
-          knobValues[k] = v;
-          numIn.value = formatKnobDisplay(v, meta);
-        }
-      });
-
-      numIn.addEventListener("input", () => {
-        const parsed = parseNumText(numIn.value);
-        if (Number.isFinite(parsed) && parsed >= loBound && parsed <= hiBound) {
-          const raw = uiToRawJs(isSnap ? Math.round(parsed) : parsed, meta);
-          knobValues[k] = raw;
-          rng.value = isSnap ? String(mapKnobSnapJs(raw, loBound, hiBound)) : String(raw);
-        }
-      });
-
-      numIn.addEventListener("change", commitNumber);
-      numIn.addEventListener("blur", commitNumber);
-      numIn.addEventListener("keydown", e => {
-        if (e.key === "Enter") {
-          commitNumber();
-          numIn.blur();
-        }
-      });
-
-      wrap.appendChild(head);
-      wrap.appendChild(rng);
-
-      if (meta.custom_range) {
-        const rHint = document.createElement("div");
-        rHint.className = "knob-range-hint";
-        const minSpan = document.createElement("span");
-        minSpan.textContent = String(meta.min);
-        const scaleSpan = document.createElement("span");
-        scaleSpan.textContent = meta.scale === "snap" ? "SNAP" : (meta.bits > 0 ? meta.scale.toUpperCase() : "");
-        const maxSpan = document.createElement("span");
-        maxSpan.textContent = String(meta.max);
-        rHint.appendChild(minSpan);
-        rHint.appendChild(scaleSpan);
-        rHint.appendChild(maxSpan);
-        wrap.appendChild(rHint);
+    if (e2) {
+      const shared = (e1.knobs || []).filter(k => (e2.knobs || []).includes(k));
+      if (shared.length) {
+        const sp = document.createElement("span");
+        sp.className = "ram-pill warn";
+        sp.title = "No teste do PC os knobs são independentes. Na pedaleira real, use Hold A / Hold B para focar em um pedal.";
+        sp.textContent = `Knobs compartilhados na pedaleira: ${shared.join(", ")} (Hold A/B para focar)`;
+        notices.appendChild(sp);
       }
     }
+  }
+}
 
-    panel.appendChild(wrap);
+function buildKnobCard(knobName, meta, rawVal, onChange) {
+  const card = document.createElement("div");
+  card.className = "knob-card";
+
+  const choices = Array.isArray(meta.choices) ? meta.choices : [];
+  const hasChoices = choices.length > 0;
+  const isSnap = meta.scale === "snap" || hasChoices;
+  const lo = Math.min(meta.min, meta.max);
+  const hi = Math.max(meta.min, meta.max);
+  const hasLabel = Boolean(meta.label && meta.label.toUpperCase() !== knobName);
+
+  const head = document.createElement("div");
+  head.className = "knob-head";
+  const nw = document.createElement("div");
+  nw.className = "knob-name-wrap";
+  const lbl = document.createElement("span");
+  lbl.className = "knob-label";
+  lbl.textContent = hasLabel ? meta.label : knobName;
+  lbl.title = meta.hint || knobName;
+  nw.appendChild(lbl);
+  if (hasLabel) {
+    const ph = document.createElement("span");
+    ph.className = "knob-phys";
+    ph.textContent = knobName;
+    nw.appendChild(ph);
+  }
+  head.appendChild(nw);
+
+  const rng = document.createElement("input");
+  rng.type = "range";
+  if (isSnap && hi > lo) {
+    rng.min = String(lo); rng.max = String(hi); rng.step = "1";
+    rng.value = String(mapKnobSnapJs(rawVal, lo, hi));
+  } else {
+    rng.min = "0"; rng.max = "1023";
+    rng.value = String(rawVal);
+  }
+
+  if (hasChoices) {
+    const sel = document.createElement("select");
+    sel.className = "knob-select";
+    choices.forEach((txt, i) => {
+      const o = document.createElement("option");
+      o.value = String(lo + i);
+      o.textContent = txt;
+      sel.appendChild(o);
+    });
+    sel.value = String(mapKnobSnapJs(rawVal, lo, hi));
+    sel.addEventListener("change", () => {
+      const chosen = parseInt(sel.value, 10);
+      rng.value = String(chosen);
+      onChange(uiToRawJs(chosen, meta), true);
+    });
+    rng.addEventListener("input", () => {
+      const chosen = parseInt(rng.value, 10);
+      sel.value = String(chosen);
+      onChange(uiToRawJs(chosen, meta), false);
+    });
+    card.appendChild(head);
+    card.appendChild(sel);
+    card.appendChild(rng);
+  } else {
+    const num = document.createElement("input");
+    num.type = "number";
+    num.className = "knob-num";
+    num.min = String(lo); num.max = String(hi);
+    num.step = String(isSnap ? 1 : (meta.step || 1));
+    num.value = formatKnobDisplay(rawVal, meta);
+    head.appendChild(num);
+
+    const parseTxt = t => {
+      const s = String(t).trim().replace(",", ".");
+      return (!s || s === "-" || s === ".") ? NaN : Number(s);
+    };
+    const commit = () => {
+      const p = parseTxt(num.value);
+      if (!Number.isFinite(p)) return;
+      const clamped = Math.max(lo, Math.min(hi, isSnap ? Math.round(p) : p));
+      const raw = uiToRawJs(clamped, meta);
+      rng.value = isSnap ? String(mapKnobSnapJs(raw, lo, hi)) : String(raw);
+      num.value = formatKnobDisplay(raw, meta);
+      onChange(raw, true);
+    };
+    rng.addEventListener("input", () => {
+      const v = parseInt(rng.value, 10);
+      const raw = isSnap ? uiToRawJs(v, meta) : v;
+      num.value = isSnap ? String(v) : formatKnobDisplay(raw, meta);
+      onChange(raw, false);
+    });
+    num.addEventListener("input", () => {
+      const p = parseTxt(num.value);
+      if (Number.isFinite(p) && p >= lo && p <= hi) {
+        const raw = uiToRawJs(isSnap ? Math.round(p) : p, meta);
+        rng.value = isSnap ? String(mapKnobSnapJs(raw, lo, hi)) : String(raw);
+        onChange(raw, false);
+      }
+    });
+    num.addEventListener("change", commit);
+    num.addEventListener("blur", commit);
+    card.appendChild(head);
+    card.appendChild(rng);
+  }
+
+  if (meta.custom_range) {
+    const rh = document.createElement("div");
+    rh.className = "knob-range-hint";
+    rh.innerHTML = `<span>${meta.min}</span><span>${meta.scale === "snap" ? "SNAP" : (meta.bits > 0 ? meta.scale.toUpperCase() : "")}</span><span>${meta.max}</span>`;
+    card.appendChild(rh);
+  }
+  return card;
+}
+
+function updateFocusBadges() {
+  const ch = draftChains[activeChainIdx];
+  const isChained = !!(ch && ch.effect && ch.effect2);
+  [0, 1].forEach(slotIdx => {
+    const focusBit = slotIdx === 0 ? 1 : 2;
+    const isFocused = isChained && !!midiOutput && midiFocus === focusBit;
+    const box = $(slotIdx === 0 ? "pedalBox1" : "pedalBox2");
+    if (box) box.classList.toggle("focused", isFocused);
+    const focBtn = $(slotIdx === 0 ? "btnFocusMidi1" : "btnFocusMidi2");
+    if (focBtn) {
+      focBtn.classList.toggle("active-toggle", isFocused);
+      focBtn.textContent = isFocused ? "Focado ✓" : "Focar MIDI";
+    }
   });
 }
 
-async function selectEffect(name) {
-  try {
-    if (livePlaying && selectedEffect !== name) stopLive("Efeito alterado — reprodução parada.");
-    const detail = await api(`/api/effect/${encodeURIComponent(name)}`);
-    selectedEffect = name;
-    selectedEffectDetail = detail;
-    $("codeEditor").value = detail.code;
-    $("codeEditor").readOnly = !detail.editable;
-    $("btnSaveCode").disabled = !detail.editable;
-    $("btnDeleteEff").disabled = !detail.editable;
-    $("btnTestAudio").disabled = false;
-    $("btnLiveToggle").disabled = false;
-    $("cOnlyBanner").className = "banner warn" + (detail.editable ? "" : " show");
-    if (!detail.editable) {
-      $("cOnlyBanner").textContent = `Efeito em C (firmware/slots/${name}.c): somente leitura aqui, edite no VS Code. O preview compila este C para o PC (TinyCC; na 1ª vez baixa ~1,5 MB) e roda o mesmo código da pedaleira. Após salvar o .c, clique em \u21BB Atualizar.`;
+function buildPedalBox(slotIdx, effObj, isChained, ringRgb) {
+  const ch = draftChains[activeChainIdx];
+  ensureChainButtons(ch);
+  const bm = slotIdx === 0 ? ch.buttons1 : ch.buttons2;
+  const conflicts = chainButtonConflicts(ch);
+  const bypBtns = findBypassButtons(bm);
+  const hasBypassBtn = bypBtns.length > 0;
+  const store = ensureChainKnobs(activeChainIdx);
+  const knobDict = slotIdx === 0 ? store.fx1 : store.fx2;
+  const byp = liveBypass[slotIdx] ? true : false;
+  const focusBit = slotIdx === 0 ? 1 : 2;
+  const isFocused = isChained && midiOutput && midiFocus === focusBit;
+
+  const box = document.createElement("section");
+  box.id = slotIdx === 0 ? "pedalBox1" : "pedalBox2";
+  box.className = "pedal-box" + (byp ? " bypassed" : "") + (isFocused ? " focused" : "");
+
+  const head = document.createElement("div");
+  head.className = "pedal-head";
+
+  const title = document.createElement("div");
+  title.className = "pedal-title";
+  const led = document.createElement("span");
+  led.className = "pedal-led";
+  led.id = slotIdx === 0 ? "pedalLed1" : "pedalLed2";
+  if (!byp) {
+    const c = rgbCss(ringRgb);
+    led.style.background = c;
+    led.style.boxShadow = `0 0 8px ${c}`;
+  }
+  title.appendChild(led);
+
+  const h3 = document.createElement("h3");
+  h3.textContent = `Pedal ${slotIdx + 1}: ${effObj.name}`;
+  title.appendChild(h3);
+
+  const tag = document.createElement("span");
+  tag.className = "pill " + (effObj.origin === "python" ? "py" : "c");
+  tag.textContent = effObj.origin === "python" ? "PY" : "C";
+  title.appendChild(tag);
+  head.appendChild(title);
+
+  const actions = document.createElement("div");
+  actions.className = "pedal-actions";
+
+  if (isChained && midiOutput) {
+    const focBtn = document.createElement("button");
+    focBtn.type = "button";
+    focBtn.id = slotIdx === 0 ? "btnFocusMidi1" : "btnFocusMidi2";
+    focBtn.className = "small" + (isFocused ? " active-toggle" : "");
+    focBtn.textContent = isFocused ? "Focado ✓" : `Focar MIDI`;
+    focBtn.title = `Definir foco absoluto dos knobs neste pedal na pedaleira (MIDI CC 107)`;
+    focBtn.addEventListener("click", () => {
+      const nextFocus = (midiFocus === focusBit) ? 3 : focusBit;
+      sendMidiCC(107, nextFocus);
+      midiFocus = nextFocus;
+      updateFocusBadges();
+    });
+    actions.appendChild(focBtn);
+  }
+
+  const bypBtn = document.createElement("button");
+  bypBtn.type = "button";
+  bypBtn.className = "small" + (byp ? "" : " active-toggle");
+  bypBtn.textContent = hasBypassBtn
+    ? `${byp ? "Bypass" : "Ativo"} (${bypBtns.join(", ")})`
+    : (byp ? "Bypass" : "Sempre Ativo");
+  bypBtn.title = hasBypassBtn
+    ? "Alternar bypass deste pedal"
+    : "Nenhum botão configurado como Bypass (clique para testar manualmente)";
+  bypBtn.addEventListener("click", () => {
+    const nextByp = byp ? 0 : 1;
+    if (midiOutput) sendMidiCC(103, slotIdx === 0 ? (nextByp ? 1 : 0) : (nextByp ? 3 : 2));
+    if (livePlaying) livePendingEvents.push(`byp:${slotIdx}`);
+    else { liveBypass[slotIdx] = nextByp; renderPedals(); }
+  });
+  actions.appendChild(bypBtn);
+
+  const editBtn = document.createElement("button");
+  editBtn.type = "button";
+  editBtn.className = "small";
+  editBtn.textContent = "Código";
+  editBtn.addEventListener("click", async () => {
+    await selectEffect(effObj.name);
+    showTab("code");
+  });
+  actions.appendChild(editBtn);
+
+  head.appendChild(actions);
+  box.appendChild(head);
+
+  const knobs = (effObj.knobs || []).filter(k => k !== "MASTER");
+  if (!knobs.length) {
+    const empty = document.createElement("span");
+    empty.className = "hint";
+    empty.textContent = "Este pedal não declara knobs (use o volume Master acima).";
+    box.appendChild(empty);
+  } else {
+    const grid = document.createElement("div");
+    grid.className = "knobs-grid";
+    const metaMap = effObj.knob_meta || {};
+    knobs.forEach(k => {
+      const meta = metaMap[k] || { label: "", hint: "", min: 0, max: 1023, step: 1, decimals: 0, scale: "raw", bits: 0, fw_lo: 0, fw_hi: 1023, custom_range: false, choices: [] };
+      const curRaw = knobDict[k] !== undefined ? knobDict[k] : 512;
+      grid.appendChild(buildKnobCard(k, meta, curRaw, (newRaw, immediate) => {
+        knobDict[k] = newRaw;
+        if (midiOutput) {
+          if (isChained && midiFocus !== focusBit) {
+            sendMidiCC(107, focusBit);
+            midiFocus = focusBit;
+            updateFocusBadges();
+          }
+          sendMidiKnob(k, newRaw, immediate);
+        }
+      }));
+    });
+    box.appendChild(grid);
+  }
+
+  // Configurador de Footswitches (Press / Hold) para A, B, C e D
+  const fsWrap = document.createElement("div");
+  fsWrap.className = "fs-wrap";
+
+  const fsHead = document.createElement("div");
+  fsHead.className = "fs-head";
+  const fsHeadLeft = document.createElement("div");
+  fsHeadLeft.className = "fs-head-left";
+  const fsTitle = document.createElement("span");
+  fsTitle.className = "fs-title";
+  fsTitle.textContent = "Footswitches (Press / Hold)";
+  fsHeadLeft.appendChild(fsTitle);
+
+  if (conflicts.labels.length) {
+    const cf = document.createElement("span");
+    cf.className = "pill warn";
+    cf.textContent = `Compartilhado: ${conflicts.labels.join(", ")}`;
+    cf.title = "Os dois pedais têm ação no mesmo botão/gesto (pode ser proposital, ex.: bypass duplo).";
+    fsHeadLeft.appendChild(cf);
+  }
+  fsHead.appendChild(fsHeadLeft);
+
+  const resetBtn = document.createElement("button");
+  resetBtn.type = "button";
+  resetBtn.className = "small";
+  resetBtn.textContent = "Padrão";
+  resetBtn.title = "Restaurar funções padrão dos botões A..D deste pedal";
+  resetBtn.addEventListener("click", () => {
+    const def = defaultButtonsFor(effObj.name, isChained, slotIdx);
+    if (slotIdx === 0) ch.buttons1 = def;
+    else ch.buttons2 = def;
+    markDirty(true);
+    if (midiOutput && midiSysexOk) sendMidiChainButtons(activeChainIdx, ch);
+    renderPedals();
+  });
+  fsHead.appendChild(resetBtn);
+  fsWrap.appendChild(fsHead);
+
+  const fsGrid = document.createElement("div");
+  fsGrid.className = "fs-grid";
+  const btnActions = Array.isArray(effObj.button_actions) && effObj.button_actions.length
+    ? effObj.button_actions
+    : [
+        { id: "none", code: 0, label: "— (Nenhum)" },
+        { id: "bypass", code: 1, label: "Bypass (Ligar/Desligar)" },
+        { id: "focus", code: 2, label: "Focar Knobs" },
+      ];
+
+  BTN_KEYS.forEach((bKey, bIdx) => {
+    const [curTap, curHold] = bm[bKey] || ["none", "none"];
+    const card = document.createElement("div");
+    const isEmpty = curTap === "none" && curHold === "none";
+    const isConflict = conflicts.set.has(bKey);
+    card.className = "fs-card" + (isEmpty ? " empty" : "") + (isConflict ? " conflict" : "");
+
+    const top = document.createElement("div");
+    top.className = "fs-card-top";
+    const badge = document.createElement("span");
+    badge.className = "fs-badge";
+    const dot = document.createElement("span");
+    dot.className = "fs-dot";
+    const liveCol = livePlaying && liveRgb && liveRgb[bIdx] ? liveRgb[bIdx] : null;
+    if (liveCol && (liveCol[0] || liveCol[1] || liveCol[2])) {
+      const c = rgbCss(liveCol);
+      dot.style.background = c;
+      dot.style.boxShadow = `0 0 6px ${c}`;
+    } else if (!isEmpty) {
+      const c = rgbCss(ringRgb);
+      dot.style.background = c;
+      dot.style.opacity = byp ? "0.35" : "0.85";
     }
-    const where = detail.banks.length ? detail.banks.map(b => `Banco ${b}`).join(", ") : "fora dos bancos";
-    $("editorLabel").textContent = `${detail.origin === "python" ? "slots_py/" + name + ".py" : "firmware/slots/" + name + ".c (somente leitura)"} · ${where}`;
-    setBanner("editorBanner", "", "");
-    setBanner("testBanner", "", "");
-    renderEffectsBar();
-    renderKnobsPanel(detail);
-  } catch (err) {
-    toast(err.message, true);
-  }
-}
+    badge.appendChild(dot);
+    badge.appendChild(document.createTextNode(bKey));
+    top.appendChild(badge);
 
-async function refreshState(keepDraftBanks) {
-  appState = await api("/api/state");
-  if (!keepDraftBanks) {
-    draftBanks = appState.banks.map(b => ({
-      seg: b.seg,
-      rgb: b.rgb.slice(),
-      effect: b.effect,
-      use_master: b.use_master,
-    }));
-    markBanksDirty(false);
-  }
-  renderHeader();
-  renderBanks();
-  renderEffectsBar();
-  renderTemplatesAndClips();
-}
-
-// ------------------------------------------------------------------ eventos UI
-
-$("btnSaveBanks").addEventListener("click", async () => {
-  try {
-    const res = await api("/api/banks", {
-      method: "POST",
-      body: JSON.stringify({ num_banks: draftBanks.length, banks: draftBanks }),
+    const mini = document.createElement("div");
+    mini.className = "fs-mini-btns";
+    [["Tap", "tap", 104], ["Hold", "hold", 105]].forEach(([lbl, kind, cc]) => {
+      const mb = document.createElement("button");
+      mb.type = "button";
+      mb.className = "fs-mini-btn";
+      mb.textContent = lbl;
+      mb.title = `Simular ${lbl} no footswitch físico ${bKey}`;
+      mb.addEventListener("click", () => {
+        if (midiOutput) sendMidiCC(cc, bIdx);
+        if (livePlaying) livePendingEvents.push(`${kind}:${bKey}`);
+        else if (!midiOutput) toast("Clique em 'Testar ao Vivo' ou conecte o MIDI.");
+      });
+      mini.appendChild(mb);
     });
-    if (!res.ok) throw new Error(res.error || "Erro ao salvar bancos");
-    appState = res.state;
-    draftBanks = appState.banks.map(b => ({ seg: b.seg, rgb: b.rgb.slice(), effect: b.effect, use_master: b.use_master }));
-    markBanksDirty(false);
-    renderHeader();
-    renderBanks();
-    renderEffectsBar();
-    toast("Bancos salvos e fx_slots.c atualizado!");
-  } catch (err) {
-    toast(err.message, true);
-  }
-});
+    top.appendChild(mini);
+    card.appendChild(top);
 
-$("btnToggleNew").addEventListener("click", () => {
-  $("newForm").classList.toggle("open");
-  $("newName").focus();
-});
-$("btnCancelNew").addEventListener("click", () => $("newForm").classList.remove("open"));
+    [["Press", 0, curTap], ["Hold", 1, curHold]].forEach(([gLbl, gIdx, curVal]) => {
+      const row = document.createElement("div");
+      row.className = "fs-row";
+      const lbl = document.createElement("span");
+      lbl.className = "fs-lbl";
+      lbl.textContent = gLbl;
+      row.appendChild(lbl);
 
-$("btnCreateEff").addEventListener("click", async () => {
-  const name = $("newName").value.trim().toLowerCase();
-  const template = $("newTemplate").value;
-  const bankVal = $("newBank").value;
-  try {
-    const res = await api("/api/effect/new", {
-      method: "POST",
-      body: JSON.stringify({ name, template, bank: bankVal ? parseInt(bankVal, 10) : null }),
-    });
-    if (!res.ok) throw new Error(res.error || "Erro ao criar efeito");
-    $("newName").value = "";
-    $("newForm").classList.remove("open");
-    await refreshState(false);
-    await selectEffect(res.name);
-    toast(`Efeito '${res.name}' criado e transpilado!`);
-  } catch (err) {
-    toast(err.message, true);
-  }
-});
-
-async function saveCurrentCode() {
-  if (!selectedEffect || !selectedEffectDetail || !selectedEffectDetail.editable) return;
-  try {
-    const res = await api(`/api/effect/${encodeURIComponent(selectedEffect)}/save`, {
-      method: "POST",
-      body: JSON.stringify({ code: $("codeEditor").value }),
-    });
-    if (!res.ok) {
-      setBanner("editorBanner", "err", "Salvo em .py, mas houve erro ao transpilar para C:\n" + res.error);
-      toast("Erro de transpilação (arquivo .py mantido)", true);
-      return;
-    }
-    const wtxt = (res.warnings && res.warnings.length) ? "\nAvisos:\n" + res.warnings.join("\n") : "";
-    setBanner("editorBanner", res.warnings && res.warnings.length ? "warn" : "ok",
-      `OK! Salvo e transpilado para C · RAM_A=${res.ram_a_bytes} B · RAM_B=${res.ram_b_bytes} B${wtxt}`);
-    await refreshState(true);
-    if (res.state) {
-      const updated = res.state.effects.find(e => e.name === selectedEffect);
-      if (updated) {
-        selectedEffectDetail = Object.assign({}, updated, { code: $("codeEditor").value });
-        renderKnobsPanel(selectedEffectDetail, knobValues);
+      const sel = document.createElement("select");
+      sel.className = "fs-select";
+      btnActions.forEach(a => {
+        if (a.id === "focus" && !isChained && curVal !== "focus") return;
+        const opt = document.createElement("option");
+        opt.value = a.id;
+        opt.textContent = a.label;
+        sel.appendChild(opt);
+      });
+      if (!btnActions.some(a => a.id === curVal)) {
+        const opt = document.createElement("option");
+        opt.value = curVal;
+        opt.textContent = curVal;
+        sel.appendChild(opt);
       }
-    }
-    toast("Salvo e transpilado!");
-    if (livePlaying) {
-      await hotReloadLive();
-    }
-  } catch (err) {
-    setBanner("editorBanner", "err", err.message);
-    toast(err.message, true);
-  }
+      sel.value = curVal;
+      sel.addEventListener("change", () => {
+        bm[bKey][gIdx] = sel.value;
+        markDirty(true);
+        if (midiOutput && midiSysexOk) sendMidiChainButtons(activeChainIdx, ch);
+        if (!findBypassButtons(bm).length && liveBypass[slotIdx]) {
+          liveBypass[slotIdx] = 0;
+          if (livePlaying) livePendingEvents.push(`byp:${slotIdx}`);
+        }
+        renderPedals();
+      });
+      row.appendChild(sel);
+      card.appendChild(row);
+    });
+
+    fsGrid.appendChild(card);
+  });
+
+  fsWrap.appendChild(fsGrid);
+  box.appendChild(fsWrap);
+  return box;
 }
 
-$("btnSaveCode").addEventListener("click", saveCurrentCode);
-
-$("btnDeleteEff").addEventListener("click", async () => {
-  if (!selectedEffect || !selectedEffectDetail || !selectedEffectDetail.editable) return;
-  if (!confirm(`Excluir o slot Python '${selectedEffect}' e removê-lo de qualquer banco?`)) return;
-  try {
-    const res = await api(`/api/effect/${encodeURIComponent(selectedEffect)}`, { method: "DELETE" });
-    if (!res.ok) throw new Error(res.error || "Erro ao excluir");
-    toast(`Efeito '${selectedEffect}' excluído.`);
-    selectedEffect = null;
-    selectedEffectDetail = null;
-    $("codeEditor").value = "";
-    await refreshState(false);
-    const firstPy = appState.effects.find(e => e.origin === "python");
-    if (firstPy) await selectEffect(firstPy.name);
-  } catch (err) {
-    toast(err.message, true);
+function renderPedals() {
+  const grid = $("pedalsGrid");
+  grid.innerHTML = "";
+  const ch = draftChains[activeChainIdx];
+  if (!ch || !ch.effect) {
+    grid.className = "pedals-grid single";
+    const empty = document.createElement("section");
+    empty.className = "card";
+    empty.innerHTML = '<span class="hint">Selecione um efeito em <strong>Pedal 1</strong> acima para ver e controlar os knobs.</span>';
+    grid.appendChild(empty);
+    return;
   }
-});
+  const e1 = findEffect(ch.effect);
+  const e2 = findEffect(ch.effect2);
+  grid.className = "pedals-grid" + (e2 ? "" : " single");
+  if (e1) grid.appendChild(buildPedalBox(0, e1, !!e2, livePlaying ? liveRgb[0] : ch.rgb));
+  if (e2) grid.appendChild(buildPedalBox(1, e2, true, livePlaying ? liveRgb[1] : [8, 48, 48]));
+}
 
-// Suporte a Tab (4 espaços) e Ctrl+S no editor
-$("codeEditor").addEventListener("keydown", e => {
-  if (e.key === "Tab" && !e.target.readOnly) {
-    e.preventDefault();
-    const s = e.target.selectionStart, en = e.target.selectionEnd;
-    e.target.value = e.target.value.slice(0, s) + "    " + e.target.value.slice(en);
-    e.target.selectionStart = e.target.selectionEnd = s + 4;
-  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-    e.preventDefault();
-    saveCurrentCode();
-  }
-});
+function renderAllChains() {
+  renderChainStrip();
+  renderActiveChain();
+  renderPedals();
+  renderTelemetry();
+}
 
-$("clipSelect").addEventListener("change", async () => {
-  updateInAudioPreview();
-  if (livePlaying) {
-    try {
-      const res = await api("/api/live/clip", {
-        method: "POST",
-        body: JSON.stringify({ clip: $("clipSelect").value }),
-      });
-      if (res.ok) toast(`Loop trocado para ${$("clipSelect").value} (${res.duration_s} s)`);
-    } catch (err) {
-      toast(err.message, true);
-    }
-  }
-});
+function renderClipsAndTemplates() {
+  const clipSel = $("clipSelect");
+  const cur = clipSel.value;
+  clipSel.innerHTML = "";
+  (appState.audio_clips || []).forEach(c => {
+    const o = document.createElement("option");
+    o.value = c.id; o.textContent = c.label;
+    clipSel.appendChild(o);
+  });
+  if (cur && appState.audio_clips.some(c => c.id === cur)) clipSel.value = cur;
 
-$("btnUploadWav").addEventListener("click", () => $("wavUpload").click());
-$("wavUpload").addEventListener("change", e => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = async () => {
-    try {
-      const res = await api("/api/audio/upload", {
-        method: "POST",
-        body: JSON.stringify({ data_b64: reader.result }),
-      });
-      if (!res.ok) throw new Error(res.error || "Falha ao enviar WAV");
-      await refreshState(true);
-      $("clipSelect").value = "personalizado";
-      updateInAudioPreview();
-      toast(`WAV carregado (${res.duration_s} s)!`);
-    } catch (err) {
-      toast(err.message, true);
-    } finally {
-      e.target.value = "";
-    }
-  };
-  reader.readAsDataURL(file);
-});
-
-$("btnTestAudio").addEventListener("click", async () => {
-  if (!selectedEffectDetail) return;
-  const btn = $("btnTestAudio");
-  btn.disabled = true;
-  btn.textContent = selectedEffectDetail.editable ? "Processando áudio..." : "Compilando efeito C...";
-  setBanner("testBanner", "", "");
-  const events = [];
-  if ($("evTapB").checked) events.push("tap:B@1.5");
-  if ($("evTapC").checked) events.push("tap:C@1.5");
-  if ($("evTapD").checked) events.push("tap:D@1.5");
-  try {
-    const res = await api("/api/test", {
-      method: "POST",
-      body: JSON.stringify({
-        name: selectedEffect,
-        code: selectedEffectDetail.editable ? $("codeEditor").value : null,
-        clip: $("clipSelect").value,
-        knobs: knobValues,
-        events,
-        tail_s: 1.0,
-      }),
+  const tpl = $("newTemplate");
+  if (!tpl.options.length) {
+    (appState.templates || []).forEach(t => {
+      const o = document.createElement("option");
+      o.value = t.id; o.textContent = `${t.id} — ${t.title}`;
+      tpl.appendChild(o);
     });
-    if (!res.ok) {
-      setBanner("testBanner", "err", res.error || "Erro na simulação");
-      toast("Erro ao simular áudio", true);
-      return;
-    }
-    if (res.knob_info) applyKnobInfoFromServer(res.knob_info);
-    drawWave("waveIn", res.wave_in, "#5aa6ff");
-    drawWave("waveOut", res.wave_out, "#35d07f");
-    $("inPeakLabel").textContent = `${res.peak_in_dbfs} dBFS`;
-    $("outPeakLabel").textContent = `${res.peak_out_dbfs} dBFS`;
-    $("mIn").textContent = `${res.peak_in_dbfs} dB`;
-    $("mOut").textContent = `${res.peak_out_dbfs} dB`;
-    $("mClips").textContent = String(res.clips);
-    $("mClips").style.color = res.clips > 0 ? "var(--danger)" : "var(--accent-2)";
-    $("mTime").textContent = `${res.elapsed_ms} ms`;
-    $("audioIn").src = res.in_url;
-    $("audioOut").src = res.out_url;
-    $("audioOut").load();
-    setBanner("testBanner", "ok", `Áudio processado (${res.seconds} s em ${res.elapsed_ms} ms, DC=${res.dc_l}). Clique em play abaixo!`);
-  } catch (err) {
-    setBanner("testBanner", "err", err.message);
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "Renderizar WAV A/B";
   }
-});
+  const nb = $("newBank");
+  const pnb = nb.value;
+  nb.innerHTML = '<option value="">Nenhuma</option>';
+  draftChains.forEach((c, idx) => {
+    const o = document.createElement("option");
+    o.value = String(idx + 1);
+    o.textContent = `Cadeia ${idx + 1} (${c.seg})`;
+    nb.appendChild(o);
+  });
+  if (pnb) nb.value = pnb;
+}
 
-// ------------------------------------------------------------------ reprodução em tempo real (Web Audio)
-
-let audioCtx = null;
-let livePlaying = false;
-let liveInFlight = false;
-let liveNextTime = 0;
-let liveTimer = null;
-let livePendingEvents = [];
-let livePendingSeek = null;
-let liveSources = new Set();
-let liveUserSeeking = false;
-let liveSessionGen = 0;
+// ------------------------------------------------------------------ Live Real-Time Streaming
 
 function fmtTime(sec) {
   const s = Math.max(0, Math.floor(sec || 0));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-function updateLiveFootswitches(rgb, bypassed) {
-  const letters = ["A", "B", "C", "D"];
-  letters.forEach((ch, idx) => {
-    const led = $("fsLed" + ch);
-    if (!led) return;
-    let c = (rgb && rgb[idx]) ? rgb[idx].slice() : [0, 0, 0];
-    if (bypassed) {
-      c = idx === 0 ? c.map(v => v ? Math.max(12, Math.floor(v / 3)) : 0) : [0, 0, 0];
-    }
-    const maxV = Math.max(c[0], c[1], c[2]);
-    if (maxV <= 0) {
-      led.style.background = "#232b3b";
-      led.style.boxShadow = "none";
-    } else {
-      const col = rgbCss(c);
-      led.style.background = col;
-      led.style.boxShadow = `0 0 8px ${col}`;
-    }
-  });
-}
-
-function stopLive(statusText) {
+function stopLive(statusTxt) {
   livePlaying = false;
   liveSessionGen++;
   liveInFlight = false;
   if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
-  liveSources.forEach(src => { try { src.stop(); } catch (_) {} });
+  liveSources.forEach(s => { try { s.stop(); } catch (_) {} });
   liveSources.clear();
   livePendingEvents = [];
-  livePendingSeek = null;
-  $("liveBox").className = "live-box";
-  $("liveStatus").textContent = statusText || "Tempo real parado";
-  $("liveSeek").disabled = true;
-  $("btnLiveReload").disabled = true;
+  $("audioBar").className = "audio-bar";
+  $("liveMeta").textContent = statusTxt || "parado";
   const btn = $("btnLiveToggle");
-  btn.className = "success live-main";
-  btn.innerHTML = "&#9654; Tocar em Tempo Real (Loop)";
+  btn.className = "success small";
+  btn.innerHTML = "&#9654; Testar ao Vivo";
 }
 
-async function hotReloadLive() {
-  if (!livePlaying || !selectedEffectDetail) return;
-  const isC = !selectedEffectDetail.editable;
-  if (isC) $("liveStatus").textContent = "Compilando efeito C...";
-  try {
-    const res = await api("/api/live/start", {
-      method: "POST",
-      body: JSON.stringify({
-        name: selectedEffect,
-        code: isC ? null : $("codeEditor").value,
-        clip: $("clipSelect").value,
-        knobs: knobValues,
-        keep_pos: true,
-      }),
-    });
-    if (!res.ok) {
-      if (isC) $("liveStatus").textContent = "Erro ao compilar C";
-      setBanner("testBanner", "err", res.error || "Falha ao recarregar código ao vivo");
-      toast("Erro ao recarregar código", true);
-      return;
-    }
-    if (res.knob_info) applyKnobInfoFromServer(res.knob_info);
-    $("liveStatus").textContent = "Ao vivo (gire os knobs!)";
-    updateLiveFootswitches(res.rgb, res.bypassed);
-    setBanner("testBanner", "ok", isC ? "Efeito C recompilado e recarregado sem parar o áudio!" : "Código atualizado em tempo real sem parar o áudio!");
-  } catch (err) {
-    setBanner("testBanner", "err", err.message);
+function updatePedalLedsOnly() {
+  const ch = draftChains[activeChainIdx];
+  const led1 = $("pedalLed1");
+  const led2 = $("pedalLed2");
+  if (led1 && ch) {
+    if (liveBypass[0]) { led1.style.background = "#232c3d"; led1.style.boxShadow = "none"; }
+    else { const c = rgbCss(liveRgb[0] || ch.rgb); led1.style.background = c; led1.style.boxShadow = `0 0 8px ${c}`; }
+  }
+  if (led2) {
+    if (liveBypass[1]) { led2.style.background = "#232c3d"; led2.style.boxShadow = "none"; }
+    else { const c = rgbCss(liveRgb[1] || [8, 48, 48]); led2.style.background = c; led2.style.boxShadow = `0 0 8px ${c}`; }
   }
 }
 
 async function pumpLive() {
   if (!livePlaying || liveInFlight || !audioCtx) return;
-  const lookahead = liveNextTime - audioCtx.currentTime;
-  if (lookahead >= 0.16) return;
-
+  if ((liveNextTime - audioCtx.currentTime) >= 0.16) return;
   const gen = liveSessionGen;
   liveInFlight = true;
   const events = livePendingEvents.splice(0);
-  const seek = livePendingSeek;
-  livePendingSeek = null;
+  const store = ensureChainKnobs(activeChainIdx);
+  const ch = draftChains[activeChainIdx];
+  ensureChainButtons(ch);
 
   try {
     const res = await fetch("/api/live/chunk", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        knobs: knobValues,
+        knobs1: store.fx1,
+        knobs2: store.fx2,
+        buttons1: ch.buttons1,
+        buttons2: ch.buttons2,
+        master: store.master,
         events,
-        seek_ratio: seek,
         frames: 3072,
       }),
     });
     if (!livePlaying || gen !== liveSessionGen) return;
-
     if (!res.ok) {
-      let msg = "Erro no streaming em tempo real";
-      try {
-        const j = await res.json();
-        if (j && j.error) msg = j.error;
-      } catch (_) {}
-      stopLive("Parado (erro)");
-      setBanner("testBanner", "err", msg);
-      toast("Tempo real interrompido", true);
+      let msg = "Erro no streaming";
+      try { const j = await res.json(); if (j.error) msg = j.error; } catch (_) {}
+      stopLive("erro");
+      setBanner("liveBanner", "err", msg);
       return;
     }
-
     const metaRaw = res.headers.get("X-TankG-Meta");
     const ab = await res.arrayBuffer();
     if (!livePlaying || gen !== liveSessionGen) return;
-
     const pcm = new Int16Array(ab);
     const frames = pcm.length >> 1;
     if (frames > 0) {
       const buf = audioCtx.createBuffer(2, frames, 44100);
-      const chL = buf.getChannelData(0);
-      const chR = buf.getChannelData(1);
-      for (let i = 0; i < frames; i++) {
-        chL[i] = pcm[i * 2] / 32768.0;
-        chR[i] = pcm[i * 2 + 1] / 32768.0;
-      }
+      const l = buf.getChannelData(0), r = buf.getChannelData(1);
+      for (let i = 0; i < frames; i++) { l[i] = pcm[i * 2] / 32768.0; r[i] = pcm[i * 2 + 1] / 32768.0; }
       const src = audioCtx.createBufferSource();
       src.buffer = buf;
       src.connect(audioCtx.destination);
@@ -1944,409 +1957,883 @@ async function pumpLive() {
       liveSources.add(src);
       src.onended = () => liveSources.delete(src);
     }
-
     if (metaRaw) {
       const m = JSON.parse(metaRaw);
-      $("mIn").textContent = `${m.peak_in} dB`;
-      $("mOut").textContent = `${m.peak_out} dB`;
-      $("mClips").textContent = String(m.clips);
-      $("mClips").style.color = m.clips > 0 ? "var(--danger)" : "var(--accent-2)";
-      $("mTime").textContent = m.bypassed ? "BYPASS" : "ATIVO";
-      $("liveTime").textContent = `${fmtTime(m.pos_s)} / ${fmtTime(m.dur_s)}`;
-      if (!liveUserSeeking) {
-        $("liveSeek").value = String(Math.round((m.pos || 0) * 1000));
-      }
-      updateLiveFootswitches(m.rgb, m.bypassed);
+      const clipTxt = m.clips > 0 ? ` · ${m.clips} clips` : "";
+      $("liveMeta").textContent = `${fmtTime(m.pos_s)}/${fmtTime(m.dur_s)} · ${m.peak_out} dB${clipTxt}`;
+      const bChanged = liveBypass[0] !== m.bypassed || liveBypass[1] !== (m.bypassed2 || 0);
+      liveBypass[0] = m.bypassed;
+      liveBypass[1] = m.bypassed2 || 0;
+      if (m.rgb) liveRgb = m.rgb;
+      if (bChanged) renderPedals();
+      else updatePedalLedsOnly();
     }
   } catch (err) {
-    if (livePlaying && gen === liveSessionGen) {
-      stopLive("Parado (conexão perdida)");
-      setBanner("testBanner", "err", err.message);
-    }
+    if (livePlaying && gen === liveSessionGen) { stopLive("erro"); setBanner("liveBanner", "err", err.message); }
   } finally {
     if (gen === liveSessionGen) {
       liveInFlight = false;
-      if (livePlaying && (liveNextTime - audioCtx.currentTime) < 0.16) {
-        pumpLive();
-      }
+      if (livePlaying && (liveNextTime - audioCtx.currentTime) < 0.16) pumpLive();
     }
   }
 }
 
 async function startLive() {
-  if (!selectedEffectDetail) return;
-  const isC = !selectedEffectDetail.editable;
-  setBanner("testBanner", "", "");
-  $("audioIn").pause();
-  $("audioOut").pause();
+  const ch = draftChains[activeChainIdx];
+  if (!ch || !ch.effect) return;
+  setBanner("liveBanner", "", "");
   if (!audioCtx) {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     audioCtx = new Ctx({ sampleRate: 44100 });
   }
   if (audioCtx.state === "suspended") await audioCtx.resume();
-
-  if (isC) $("liveStatus").textContent = "Compilando efeito C...";
+  const store = ensureChainKnobs(activeChainIdx);
+  ensureChainButtons(ch);
+  $("liveMeta").textContent = "iniciando...";
   const res = await api("/api/live/start", {
     method: "POST",
     body: JSON.stringify({
-      name: selectedEffect,
-      code: isC ? null : $("codeEditor").value,
+      name: ch.effect,
+      name2: ch.effect2 || null,
       clip: $("clipSelect").value,
-      knobs: knobValues,
+      knobs1: store.fx1,
+      knobs2: store.fx2,
+      buttons1: ch.buttons1,
+      buttons2: ch.buttons2,
+      master: store.master,
+      use_master: ch.use_master,
       keep_pos: false,
     }),
   });
   if (!res.ok) {
-    if (isC) $("liveStatus").textContent = "Tempo real parado";
-    setBanner("testBanner", "err", res.error || "Falha ao iniciar tempo real");
-    toast("Erro ao iniciar áudio em tempo real", true);
+    $("liveMeta").textContent = "erro";
+    setBanner("liveBanner", "err", res.error || "Falha ao iniciar");
     return;
   }
-  if (res.knob_info) applyKnobInfoFromServer(res.knob_info);
-
+  liveBypass = [res.bypassed || 0, res.bypassed2 || 0];
+  if (res.rgb) liveRgb = res.rgb;
   liveSessionGen++;
   livePlaying = true;
   liveInFlight = false;
   livePendingEvents = [];
-  livePendingSeek = null;
   liveNextTime = audioCtx.currentTime + 0.06;
-  $("liveBox").className = "live-box playing";
-  $("liveStatus").textContent = "Ao vivo (gire os knobs!)";
-  $("liveSeek").disabled = false;
-  $("btnLiveReload").disabled = false;
+  $("audioBar").className = "audio-bar playing";
   const btn = $("btnLiveToggle");
-  btn.className = "danger live-main";
-  btn.innerHTML = "&#9632; Parar Tempo Real";
-  updateLiveFootswitches(res.rgb, res.bypassed);
+  btn.className = "danger small";
+  btn.innerHTML = "&#9632; Parar";
+  renderPedals();
   pumpLive();
   liveTimer = setInterval(pumpLive, 20);
 }
 
-$("btnLiveToggle").addEventListener("click", () => {
-  if (livePlaying) stopLive();
-  else startLive().catch(err => setBanner("testBanner", "err", err.message));
-});
+// ------------------------------------------------------------------ Web MIDI
 
-$("btnLiveReload").addEventListener("click", hotReloadLive);
+function sendMidiCC(cc, val) {
+  if (!midiOutput) return;
+  try { midiOutput.send([0xB0, cc & 0x7F, Math.max(0, Math.min(127, val | 0))]); }
+  catch (err) { toast("Erro MIDI: " + err.message, true); }
+}
 
-$("liveSeek").addEventListener("pointerdown", () => { liveUserSeeking = true; });
-$("liveSeek").addEventListener("pointerup", () => {
-  liveUserSeeking = false;
-  if (livePlaying) livePendingSeek = parseInt($("liveSeek").value, 10) / 1000.0;
-});
-$("liveSeek").addEventListener("change", () => {
-  liveUserSeeking = false;
-  if (livePlaying) livePendingSeek = parseInt($("liveSeek").value, 10) / 1000.0;
-});
+function sendMidiSysEx(bytes) {
+  if (!midiOutput || !midiSysexOk) return false;
+  try { midiOutput.send(bytes); return true; }
+  catch (err) { toast("Erro SysEx: " + err.message, true); return false; }
+}
 
-document.querySelectorAll(".fs-btn").forEach(btn => {
-  btn.addEventListener("click", e => {
-    const ch = btn.getAttribute("data-btn");
-    if (!livePlaying) {
-      toast("Inicie 'Tocar em Tempo Real' para usar os footswitches.");
-      return;
-    }
-    const kind = e.shiftKey ? "hold" : "tap";
-    livePendingEvents.push(`${kind}:${ch}`);
-  });
-});
+function catalogIdFor(name) {
+  if (!name || !appState || !Array.isArray(appState.catalog)) return 0x7F;
+  const hit = appState.catalog.find(c => c.name === name);
+  return hit ? (hit.id & 0x7F) : 0x7F;
+}
 
-$("btnBuild").addEventListener("click", async () => {
-  const btn = $("btnBuild");
-  btn.disabled = true;
-  btn.textContent = "Compilando...";
-  logConsole("Iniciando transpilação, lint, build e fsim2...");
-  try {
-    const res = await api("/api/build", { method: "POST", body: JSON.stringify({ run_fsim: true }) });
-    let txt = res.log || "";
-    if (res.fsim_log) txt += "\n\n=== fsim2 ===\n" + res.fsim_log;
-    logConsole(txt);
-    await refreshState(true);
-    if (res.ok) toast("Build + fsim2 OK!");
-    else toast("Build falhou — veja o console abaixo", true);
-  } catch (err) {
-    logConsole("ERRO: " + err.message);
-    toast(err.message, true);
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "Compilar + fsim2";
+const SEG_BYTE_MAP = {
+  "0": 0x3F, "1": 0x06, "2": 0x5B, "3": 0x4F, "4": 0x66, "5": 0x6D, "6": 0x7D, "7": 0x07, "8": 0x7F, "9": 0x6F,
+  "A": 0x77, "a": 0x5F, "b": 0x7C, "C": 0x39, "c": 0x58, "d": 0x5E, "E": 0x79, "F": 0x71, "H": 0x76, "h": 0x74,
+  "L": 0x38, "n": 0x54, "O": 0x3F, "o": 0x5C, "P": 0x73, "r": 0x50, "S": 0x6D, "t": 0x78, "U": 0x3E, "u": 0x1C,
+  "-": 0x40, "_": 0x08, " ": 0x00,
+};
+
+function segCharToByte(ch) {
+  const s = String(ch || " ").trim();
+  if (!s) return 0x00;
+  const dot = s.endsWith(".") ? 0x80 : 0x00;
+  const c = dot ? s.slice(0, -1) : s;
+  const base = SEG_BYTE_MAP[c] !== undefined ? SEG_BYTE_MAP[c] : (SEG_BYTE_MAP[c.toUpperCase()] || 0x00);
+  return (base | dot) & 0xFF;
+}
+
+function buildKnob15Bytes(slotDict, masterVal) {
+  const out = [];
+  for (let i = 0; i < 15; i++) {
+    const name = Object.keys(MIDI_KNOB_INDEX).find(k => MIDI_KNOB_INDEX[k] === i);
+    let raw = (i === 0 && masterVal !== undefined) ? masterVal
+            : (slotDict && name && slotDict[name] !== undefined) ? slotDict[name] : 512;
+    raw = Math.max(0, Math.min(1023, Math.round(raw)));
+    out.push((raw >> 3) & 0x7F, raw & 0x07);
   }
-});
+  return out;
+}
 
-async function runFlashBat(mode) {
+function waitForSaveAck(timeoutMs) {
+  return new Promise(resolve => {
+    const timer = setTimeout(() => {
+      if (saveAckWaiter && saveAckWaiter.timer === timer) saveAckWaiter = null;
+      resolve(null);
+    }, timeoutMs || 2200);
+    saveAckWaiter = { timer, resolve };
+  });
+}
+
+function requestTelemetry() {
+  if (!midiOutput || !midiSysexOk) return;
+  try { midiOutput.send([0xF0, 0x7D, 0x54, 0x47, 0x05, 0xF7]); }
+  catch (_) {}
+}
+
+function startTelemetryPolling() {
+  if (telTimer) { clearInterval(telTimer); telTimer = null; }
+  if (!midiOutput || !midiSysexOk) return;
+  requestTelemetry();
+  telTimer = setInterval(requestTelemetry, 600);
+}
+
+function stopTelemetryPolling() {
+  if (telTimer) { clearInterval(telTimer); telTimer = null; }
+}
+
+function onMidiMessage(ev) {
+  const d = ev.data;
+  if (!d || d.length < 6) return;
+  if (d[0] !== 0xF0 || d[1] !== 0x7D || d[2] !== 0x54 || d[3] !== 0x47) return;
+  const cmd = d[4];
+  if (cmd === 0x13 && d.length >= 12) {
+    const ack = {
+      rc: d[5],
+      count: d[6],
+      activeBank: d[7],
+      saveCnt: d[8],
+      dirty: d[9],
+      catCount: d[10],
+    };
+    if (saveAckWaiter) {
+      clearTimeout(saveAckWaiter.timer);
+      const r = saveAckWaiter.resolve;
+      saveAckWaiter = null;
+      r(ack);
+    }
+    requestTelemetry();
+  } else if (cmd === 0x15 && d.length >= 27) {
+    const flags = d[18];
+    liveTelemetry = {
+      ts: Date.now(),
+      cpuCur: d[5],
+      cpuAvg: d[6],
+      cpuPeak: d[7],
+      overruns: d[8],
+      clips: d[9],
+      ramAKb: d[10] | (d[11] << 7),
+      ramBKb: d[12] | (d[13] << 7),
+      sramBytes: d[14] | (d[15] << 7),
+      storeCount: d[16],
+      activeBank: d[17],
+      byp1: flags & 1,
+      byp2: (flags >> 1) & 1,
+      dirty: (flags >> 2) & 1,
+      useMaster: (flags >> 3) & 1,
+      focus: (flags >> 4) & 3,
+      flashSaveCnt: d[19],
+      flashBootRc: d[20],
+      flashSaveRc: d[21],
+      catCount: d[22],
+      peakIn: d[23],
+      peakOut: d[24],
+      defaultsCount: d[25],
+    };
+    renderTelemetry();
+    const dot = $("telDot");
+    if (dot) {
+      dot.classList.add("pulse");
+      setTimeout(() => dot.classList.remove("pulse"), 110);
+    }
+  }
+}
+
+async function syncChainsToPedal() {
+  if (!midiOutput || !midiSysexOk) return { ok: false, reason: "no_midi" };
+  const count = draftChains.length;
+  const pause = (ms) => new Promise(r => setTimeout(r, ms || 15));
+  for (let i = 0; i < count; i++) {
+    const c = draftChains[i];
+    const id1 = catalogIdFor(c.effect);
+    const id2 = c.effect ? catalogIdFor(c.effect2) : 0x7F;
+    const seg = segCharToByte(c.seg);
+    const rgb = c.rgb || [0, 0, 0];
+    const flags = (c.use_master !== false ? 1 : 0);
+    const msg = [
+      0xF0, 0x7D, 0x54, 0x47, 0x01,
+      i & 0x7F, count & 0x7F, id1, id2,
+      seg & 0x0F, (seg >> 4) & 0x0F,
+      (rgb[0] >> 1) & 0x7F, (rgb[1] >> 1) & 0x7F, (rgb[2] >> 1) & 0x7F,
+      flags & 0x7F, 3,
+      ...packChainButtons16(c),
+      0xF7,
+    ];
+    if (!sendMidiSysEx(msg)) return { ok: false, reason: "send_fail" };
+    await pause(15);
+    const k = ensureChainKnobs(i);
+    if (k && k.fx1) {
+      sendMidiSysEx([0xF0, 0x7D, 0x54, 0x47, 0x02, i & 0x7F, 0, ...buildKnob15Bytes(k.fx1, k.master), 0xF7]);
+      await pause(15);
+    }
+    if (k && k.fx2 && c.effect2) {
+      sendMidiSysEx([0xF0, 0x7D, 0x54, 0x47, 0x02, i & 0x7F, 1, ...buildKnob15Bytes(k.fx2, k.master), 0xF7]);
+      await pause(15);
+    }
+  }
+  const ackPromise = waitForSaveAck(2400);
+  sendMidiSysEx([0xF0, 0x7D, 0x54, 0x47, 0x03, 0xF7]);
+  const ack = await ackPromise;
+  if (!ack) {
+    return { ok: false, reason: "no_ack" };
+  }
+  if (ack.rc !== 0) {
+    return { ok: false, reason: "flash_err", rc: ack.rc };
+  }
+  sendMidiCC(102, Math.min(activeChainIdx, Math.max(0, ack.count - 1)));
+  return { ok: true, ack };
+}
+
+function buildChainsPayload() {
+  return {
+    num_banks: draftChains.length,
+    banks: draftChains.map((c, i) => {
+      ensureChainButtons(c);
+      const copy = Object.assign({}, c);
+      copy.buttons1 = cloneButtonMap(c.buttons1);
+      if (c.effect2) copy.buttons2 = cloneButtonMap(c.buttons2);
+      else delete copy.buttons2;
+      const k = chainKnobs[i];
+      if (k && k.fx1) {
+        const d1 = Object.assign({}, k.fx1);
+        if (k.master !== undefined) d1.MASTER = k.master;
+        copy.knobs1 = d1;
+      }
+      if (k && k.fx2 && c.effect2) {
+        const d2 = Object.assign({}, k.fx2);
+        if (k.master !== undefined) d2.MASTER = k.master;
+        copy.knobs2 = d2;
+      }
+      return copy;
+    }),
+  };
+}
+
+function sendMidiKnobNow(knobName, raw) {
+  if (!midiOutput) return;
+  const idx = MIDI_KNOB_INDEX[String(knobName).toUpperCase()];
+  if (idx === undefined) return;
+  const v = Math.max(0, Math.min(1023, Math.round(raw)));
+  sendMidiCC(20 + idx, v >> 3);
+  sendMidiCC(52 + idx, v & 7);
+}
+
+function sendMidiKnob(knobName, raw, immediate) {
+  if (!midiOutput) return;
+  if (immediate) {
+    clearTimeout(midiThrottleTimers[knobName]);
+    delete midiThrottleTimers[knobName];
+    delete midiPendingVals[knobName];
+    sendMidiKnobNow(knobName, raw);
+    return;
+  }
+  midiPendingVals[knobName] = raw;
+  if (midiThrottleTimers[knobName]) return;
+  sendMidiKnobNow(knobName, raw);
+  midiThrottleTimers[knobName] = setTimeout(() => {
+    delete midiThrottleTimers[knobName];
+    if (midiPendingVals[knobName] !== undefined) {
+      const last = midiPendingVals[knobName];
+      delete midiPendingVals[knobName];
+      sendMidiKnobNow(knobName, last);
+    }
+  }, 15);
+}
+
+function attachMidiInputFor(outPort) {
+  if (midiInput) {
+    try { midiInput.onmidimessage = null; } catch (_) {}
+    midiInput = null;
+  }
+  if (!midiAccess || !outPort) return;
+  const ins = Array.from(midiAccess.inputs.values());
+  const outName = (outPort.name || "").toLowerCase();
+  let match = ins.find(p => (p.name || "").toLowerCase() === outName);
+  if (!match) match = ins.find(p => {
+    const low = (p.name || "").toLowerCase();
+    return low.includes("tank-g") || low.includes("tankg") || low.includes("m-vave") || low.includes("mvave");
+  });
+  if (!match && ins.length === 1) match = ins[0];
+  if (match) {
+    midiInput = match;
+    midiInput.onmidimessage = onMidiMessage;
+  }
+}
+
+function updateMidiButtons() {
+  const showSysex = !!(midiOutput && midiSysexOk);
+  const bs = $("btnMidiSync"); if (bs) bs.style.display = showSysex ? "inline-flex" : "none";
+  const bd = $("btnMidiDefaults"); if (bd) bd.style.display = showSysex ? "inline-flex" : "none";
+  const br = $("btnMidiRelease"); if (br) br.style.display = midiOutput ? "inline-flex" : "none";
+}
+
+function refreshMidiPorts() {
+  const sel = $("midiOutSelect");
+  const pill = $("midiPill");
+  if (!midiAccess) return;
+  const prev = sel.value;
+  sel.innerHTML = "";
+  const outs = Array.from(midiAccess.outputs.values());
+  if (!outs.length) {
+    midiOutput = null;
+    attachMidiInputFor(null);
+    stopTelemetryPolling();
+    liveTelemetry = null;
+    sel.style.display = "none";
+    updateMidiButtons();
+    pill.style.display = "inline-flex";
+    pill.className = "pill warn";
+    pill.textContent = "Sem porta MIDI";
+    renderActiveChain();
+    renderPedals();
+    renderTelemetry();
+    return;
+  }
+  let autoPick = null;
+  let fallbackPick = null;
+  outs.forEach(p => {
+    const o = document.createElement("option");
+    const pname = (p.name || p.id);
+    const low = pname.toLowerCase();
+    o.value = p.id; o.textContent = pname;
+    sel.appendChild(o);
+    if (!autoPick && (low.includes("tank-g") || low.includes("tankg") || low.includes("m-vave") || low.includes("mvave"))) autoPick = p.id;
+    if (!fallbackPick && !low.includes("microsoft gs wavetable")) fallbackPick = p.id;
+  });
+  sel.style.display = "inline-block";
+  sel.value = outs.some(p => p.id === prev) ? prev : (autoPick || fallbackPick || outs[0].id);
+  midiOutput = midiAccess.outputs.get(sel.value) || null;
+  attachMidiInputFor(midiOutput);
+  updateMidiButtons();
+  pill.style.display = "inline-flex";
+  pill.className = midiOutput ? "pill ok" : "pill";
+  pill.textContent = midiOutput ? `MIDI: ${midiOutput.name || midiOutput.id}` : "—";
+  if (midiOutput && midiSysexOk) startTelemetryPolling();
+  else stopTelemetryPolling();
+  renderActiveChain();
+  renderPedals();
+  renderTelemetry();
+}
+
+// ------------------------------------------------------------------ Code Editor Tab
+
+function renderEffectsBar() {
+  const bar = $("effectsBar");
+  bar.innerHTML = "";
+  (appState.effects || []).forEach(e => {
+    const chip = document.createElement("div");
+    chip.className = "eff-chip" + (selectedEffect === e.name ? " active" : "");
+    chip.addEventListener("click", () => selectEffect(e.name));
+    chip.innerHTML = `<span>${e.name}</span><span class="pill ${e.origin === "python" ? "py" : "c"}">${e.origin === "python" ? "PY" : "C"}</span>`;
+    bar.appendChild(chip);
+  });
+}
+
+async function selectEffect(name) {
   try {
-    const res = await api("/api/flash", { method: "POST", body: JSON.stringify({ mode }) });
-    toast(res.message);
-    logConsole(res.message, true);
+    const detail = await api(`/api/effect/${encodeURIComponent(name)}`);
+    selectedEffect = name;
+    selectedEffectDetail = detail;
+    $("codeEditor").value = detail.code;
+    $("codeEditor").readOnly = !detail.editable;
+    $("btnSaveCode").disabled = !detail.editable;
+    $("btnDeleteEff").disabled = !detail.editable;
+    $("editorLabel").textContent = detail.editable
+      ? `slots_py/${name}.py`
+      : `firmware/slots/${name}.c (somente leitura)`;
+    setBanner("editorBanner", "", "");
+    renderEffectsBar();
   } catch (err) {
     toast(err.message, true);
   }
 }
 
-$("btnInstall").addEventListener("click", () => runFlashBat("install"));
-$("btnBackup").addEventListener("click", () => runFlashBat("backup"));
-
-$("btnReport").addEventListener("click", async () => {
+async function saveCurrentCode() {
+  if (!selectedEffect || !selectedEffectDetail || !selectedEffectDetail.editable) return;
   try {
-    const res = await api("/api/report");
+    const res = await api(`/api/effect/${encodeURIComponent(selectedEffect)}/save`, {
+      method: "POST",
+      body: JSON.stringify({ code: $("codeEditor").value }),
+    });
     if (!res.ok) {
-      logConsole("Relatório: " + (res.error || "indisponível"));
-      toast(res.error || "Sem relatório", true);
+      setBanner("editorBanner", "err", "Salvo em .py, erro ao transpilar:\n" + res.error);
+      toast("Erro de transpilação", true);
       return;
     }
-    let txt = `=== ${res.file} ===\n` + res.lines.join("\n");
-    if (res.warns && res.warns.length) txt += "\n\nAVISOS:\n" + res.warns.join("\n");
-    logConsole(txt);
-    toast("Relatório carregado no console.");
+    setBanner("editorBanner", "ok", `Salvo e transpilado! RAM_A=${res.ram_a_bytes} B · RAM_B=${res.ram_b_bytes} B`);
+    await refreshState(true);
+    toast("Salvo e transpilado!");
   } catch (err) {
-    toast(err.message, true);
+    setBanner("editorBanner", "err", err.message);
   }
-});
+}
 
-$("btnClearLog").addEventListener("click", () => { $("consoleLog").textContent = ""; });
-
-$("btnShutdown").addEventListener("click", async () => {
-  if (!confirm("Encerrar o servidor local do Tank-G FX Studio?")) return;
-  stopLive("Servidor encerrado");
-  try {
-    await api("/api/shutdown", { method: "POST", body: "{}" });
-    toast("Servidor encerrado. Pode fechar esta aba.");
-    logConsole("Servidor local encerrado.");
-    $("btnShutdown").disabled = true;
-    $("btnShutdown").textContent = "Encerrado";
-  } catch (err) {
-    toast("Servidor já encerrado.");
-  }
-});
-
-// ------------------------------------------------------------------ abas e tutorial
+// ------------------------------------------------------------------ Docs Tab
 
 let docsSections = [];
 let activeDocId = null;
-
-function escHtml(s) {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
-function slugify(s) {
-  return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "secao";
-}
-
+function escHtml(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function slugify(s) { return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "secao"; }
 function renderInline(text) {
   const tokens = [];
-  let s = text.replace(/`([^`]+)`/g, (_, code) => {
-    const idx = tokens.length;
-    tokens.push("<code>" + escHtml(code) + "</code>");
-    return "\u0000" + idx + "\u0000";
-  });
-  s = escHtml(s);
-  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-  s = s.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+  let s = text.replace(/`([^`]+)`/g, (_, code) => { const idx = tokens.length; tokens.push("<code>" + escHtml(code) + "</code>"); return "\u0000" + idx + "\u0000"; });
+  s = escHtml(s).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/\*([^*]+)\*/g, "<em>$1</em>");
   return s.replace(/\u0000(\d+)\u0000/g, (_, i) => tokens[Number(i)]);
 }
-
 function renderMarkdown(md) {
   const lines = md.replace(/\r\n/g, "\n").split("\n");
-  const html = [];
-  const toc = [];
+  const html = [], toc = [];
   let i = 0;
-
   while (i < lines.length) {
     const line = lines[i];
-
-    // Bloco de código
     if (line.trim().startsWith("```")) {
-      const codeLines = [];
+      const cl = []; i++;
+      while (i < lines.length && !lines[i].trim().startsWith("```")) { cl.push(lines[i]); i++; }
       i++;
-      while (i < lines.length && !lines[i].trim().startsWith("```")) {
-        codeLines.push(lines[i]);
-        i++;
-      }
-      i++;
-      html.push('<div class="tut-code-wrap"><button class="tut-copy-btn" type="button">Copiar</button><pre><code>'
-        + escHtml(codeLines.join("\n")) + "</code></pre></div>");
+      html.push('<div class="tut-code-wrap"><button class="tut-copy-btn" type="button">Copiar</button><pre><code>' + escHtml(cl.join("\n")) + "</code></pre></div>");
       continue;
     }
-
     if (!line.trim()) { i++; continue; }
-
-    // Linha horizontal
-    if (/^---+$/.test(line.trim())) {
-      html.push("<hr>");
-      i++;
-      continue;
-    }
-
-    // Cabeçalho
+    if (/^---+$/.test(line.trim())) { html.push("<hr>"); i++; continue; }
     const hm = /^(#{1,4})\s+(.+)$/.exec(line);
     if (hm) {
-      const lvl = hm[1].length;
-      const rawTitle = hm[2].trim();
-      const id = slugify(rawTitle);
-      if (lvl === 2 || lvl === 3) toc.push({ lvl, id, title: rawTitle.replace(/`/g, "") });
-      html.push(`<h${lvl} id="${id}">${renderInline(rawTitle)}</h${lvl}>`);
-      i++;
-      continue;
+      const lvl = hm[1].length, raw = hm[2].trim(), id = slugify(raw);
+      if (lvl === 2 || lvl === 3) toc.push({ lvl, id, title: raw.replace(/`/g, "") });
+      html.push(`<h${lvl} id="${id}">${renderInline(raw)}</h${lvl}>`); i++; continue;
     }
-
-    // Blockquote
     if (line.trim().startsWith(">")) {
-      const q = [];
-      while (i < lines.length && lines[i].trim().startsWith(">")) {
-        q.push(lines[i].trim().replace(/^>\s?/, ""));
-        i++;
-      }
-      html.push("<blockquote><p>" + q.map(renderInline).join("<br>") + "</p></blockquote>");
-      continue;
+      const q = []; while (i < lines.length && lines[i].trim().startsWith(">")) { q.push(lines[i].trim().replace(/^>\s?/, "")); i++; }
+      html.push("<blockquote><p>" + q.map(renderInline).join("<br>") + "</p></blockquote>"); continue;
     }
-
-    // Tabela
     if (line.trim().startsWith("|") && i + 1 < lines.length && /^\|[\s:|\-]+\|$/.test(lines[i + 1].trim())) {
-      const splitRow = r => r.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim());
-      const head = splitRow(line);
-      i += 2;
-      const rows = [];
-      while (i < lines.length && lines[i].trim().startsWith("|")) {
-        rows.push(splitRow(lines[i]));
-        i++;
-      }
-      let t = "<table><thead><tr>" + head.map(c => "<th>" + renderInline(c) + "</th>").join("") + "</tr></thead><tbody>";
-      rows.forEach(r => {
-        t += "<tr>" + r.map(c => "<td>" + renderInline(c) + "</td>").join("") + "</tr>";
-      });
-      t += "</tbody></table>";
-      html.push(t);
+      const sr = r => r.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim());
+      const head = sr(line); i += 2; const rows = [];
+      while (i < lines.length && lines[i].trim().startsWith("|")) { rows.push(sr(lines[i])); i++; }
+      html.push("<table><thead><tr>" + head.map(c => "<th>" + renderInline(c) + "</th>").join("") + "</tr></thead><tbody>" + rows.map(r => "<tr>" + r.map(c => "<td>" + renderInline(c) + "</td>").join("") + "</tr>").join("") + "</tbody></table>");
       continue;
     }
-
-    // Lista não ordenada
     if (/^[-*]\s+/.test(line.trim())) {
-      html.push("<ul>");
-      while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
-        html.push("<li>" + renderInline(lines[i].trim().replace(/^[-*]\s+/, "")) + "</li>");
-        i++;
-      }
-      html.push("</ul>");
-      continue;
+      html.push("<ul>"); while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) { html.push("<li>" + renderInline(lines[i].trim().replace(/^[-*]\s+/, "")) + "</li>"); i++; } html.push("</ul>"); continue;
     }
-
-    // Lista ordenada
     if (/^\d+\.\s+/.test(line.trim())) {
-      html.push("<ol>");
-      while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
-        html.push("<li>" + renderInline(lines[i].trim().replace(/^\d+\.\s+/, "")) + "</li>");
-        i++;
-      }
-      html.push("</ol>");
-      continue;
+      html.push("<ol>"); while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) { html.push("<li>" + renderInline(lines[i].trim().replace(/^\d+\.\s+/, "")) + "</li>"); i++; } html.push("</ol>"); continue;
     }
-
-    // Parágrafo
     const p = [];
-    while (i < lines.length && lines[i].trim()
-      && !lines[i].trim().startsWith("```")
-      && !lines[i].trim().startsWith("#")
-      && !lines[i].trim().startsWith(">")
-      && !lines[i].trim().startsWith("|")
-      && !/^---+$/.test(lines[i].trim())
-      && !/^[-*]\s+/.test(lines[i].trim())
-      && !/^\d+\.\s+/.test(lines[i].trim())) {
-      p.push(lines[i].trim());
-      i++;
-    }
+    while (i < lines.length && lines[i].trim() && !lines[i].trim().startsWith("```") && !lines[i].trim().startsWith("#") && !lines[i].trim().startsWith(">") && !lines[i].trim().startsWith("|") && !/^---+$/.test(lines[i].trim()) && !/^[-*]\s+/.test(lines[i].trim()) && !/^\d+\.\s+/.test(lines[i].trim())) { p.push(lines[i].trim()); i++; }
     html.push("<p>" + renderInline(p.join(" ")) + "</p>");
   }
-
   return { html: html.join("\n"), toc };
 }
-
 async function loadDocs() {
   if (docsSections.length) return;
   try {
     const res = await api("/api/docs");
-    if (!res.ok || !res.sections || !res.sections.length) {
-      throw new Error(res.error || "Falha ao carregar documentação");
-    }
-    docsSections = res.sections;
-    renderDocSubtabs();
-    showDocSection(docsSections[0].id);
-  } catch (err) {
-    $("tutBody").innerHTML = `<div class="banner show err">${escHtml(err.message)}</div>`;
-  }
+    docsSections = res.sections || [];
+    if (docsSections.length) showDocSection(docsSections[0].id);
+  } catch (err) { $("tutBody").innerHTML = `<div class="banner show err">${escHtml(err.message)}</div>`; }
 }
-
-function renderDocSubtabs() {
-  const bar = $("docSubtabs");
-  bar.innerHTML = "";
-  docsSections.forEach(sec => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "doc-subtab" + (activeDocId === sec.id ? " active" : "");
-    btn.textContent = sec.title;
-    btn.addEventListener("click", () => showDocSection(sec.id));
-    bar.appendChild(btn);
-  });
-  const cur = docsSections.find(s => s.id === activeDocId);
-  if (cur) {
-    const pill = document.createElement("span");
-    pill.className = "pill doc-path";
-    pill.textContent = cur.path;
-    bar.appendChild(pill);
-  }
-}
-
 function showDocSection(id) {
   const sec = docsSections.find(s => s.id === id);
   if (!sec) return;
   activeDocId = sec.id;
-  renderDocSubtabs();
+  const bar = $("docSubtabs");
+  bar.innerHTML = "";
+  docsSections.forEach(s => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "doc-subtab" + (s.id === activeDocId ? " active" : "");
+    b.textContent = s.title;
+    b.addEventListener("click", () => showDocSection(s.id));
+    bar.appendChild(b);
+  });
+  const pill = document.createElement("span");
+  pill.className = "pill doc-path";
+  pill.textContent = sec.path;
+  bar.appendChild(pill);
   const rendered = renderMarkdown(sec.markdown);
   $("tutBody").innerHTML = rendered.html;
   const tocEl = $("tutToc");
   tocEl.innerHTML = "";
-  rendered.toc.forEach(item => {
+  rendered.toc.forEach(it => {
     const a = document.createElement("a");
-    a.href = "#" + item.id;
-    a.textContent = item.title;
-    if (item.lvl === 3) a.className = "lvl3";
+    a.href = "#" + it.id; a.textContent = it.title;
+    if (it.lvl === 3) a.className = "lvl3";
     tocEl.appendChild(a);
   });
   $("tutBody").querySelectorAll(".tut-copy-btn").forEach(btn => {
     btn.addEventListener("click", async () => {
-      const code = btn.parentElement.querySelector("code").textContent;
-      try {
-        await navigator.clipboard.writeText(code);
-        btn.textContent = "Copiado!";
-        setTimeout(() => { btn.textContent = "Copiar"; }, 1400);
-      } catch (_) {
-        toast("Não consegui copiar automaticamente.", true);
-      }
+      try { await navigator.clipboard.writeText(btn.parentElement.querySelector("code").textContent); btn.textContent = "Copiado!"; setTimeout(() => { btn.textContent = "Copiar"; }, 1200); }
+      catch (_) {}
     });
   });
-  window.scrollTo({ top: 0, behavior: "instant" });
 }
 
 function showTab(which) {
-  const isDocs = which === "docs";
-  $("viewStudio").style.display = isDocs ? "none" : "flex";
-  $("viewDocs").style.display = isDocs ? "flex" : "none";
-  $("tabStudio").className = "nav-tab" + (isDocs ? "" : " active");
-  $("tabDocs").className = "nav-tab" + (isDocs ? " active" : "");
-  if (isDocs) loadDocs();
+  $("viewChains").style.display = which === "chains" ? "flex" : "none";
+  $("viewCode").style.display = which === "code" ? "flex" : "none";
+  $("viewDocs").style.display = which === "docs" ? "flex" : "none";
+  $("tabChains").className = "nav-tab" + (which === "chains" ? " active" : "");
+  $("tabCode").className = "nav-tab" + (which === "code" ? " active" : "");
+  $("tabDocs").className = "nav-tab" + (which === "docs" ? " active" : "");
+  if (which === "docs") loadDocs();
 }
 
-$("tabStudio").addEventListener("click", () => showTab("studio"));
+async function refreshState(keepDraft) {
+  appState = await api("/api/state");
+  if (!keepDraft) {
+    draftChains = appState.banks.map(b => {
+      const c = {
+        seg: b.seg,
+        rgb: b.rgb.slice(),
+        effect: b.effect,
+        effect2: b.effect2 || null,
+        use_master: b.use_master,
+      };
+      if (b.knobs1) c.knobs1 = b.knobs1;
+      if (b.knobs2) c.knobs2 = b.knobs2;
+      if (b.buttons1) c.buttons1 = cloneButtonMap(b.buttons1);
+      if (b.buttons2) c.buttons2 = cloneButtonMap(b.buttons2);
+      return c;
+    });
+    markDirty(false);
+  }
+  renderHeader();
+  renderAllChains();
+  renderEffectsBar();
+  renderClipsAndTemplates();
+}
+
+// ------------------------------------------------------------------ Event Wiring
+
+$("tabChains").addEventListener("click", () => showTab("chains"));
+$("tabCode").addEventListener("click", () => showTab("code"));
 $("tabDocs").addEventListener("click", () => showTab("docs"));
+
+$("activeSegInput").addEventListener("input", () => {
+  draftChains[activeChainIdx].seg = $("activeSegInput").value;
+  markDirty(true);
+  renderChainStrip();
+});
+$("activeColorInput").addEventListener("input", () => {
+  draftChains[activeChainIdx].rgb = hexToRgb($("activeColorInput").value, draftChains[activeChainIdx].rgb);
+  markDirty(true);
+  renderChainStrip();
+  renderPedals();
+});
+$("activeMasterChk").addEventListener("change", () => {
+  draftChains[activeChainIdx].use_master = $("activeMasterChk").checked;
+  markDirty(true);
+  renderActiveChain();
+});
+$("fx1Select").addEventListener("change", () => {
+  const ch = draftChains[activeChainIdx];
+  ch.effect = $("fx1Select").value || null;
+  if (!ch.effect) ch.effect2 = null;
+  ch.buttons1 = defaultButtonsFor(ch.effect, !!ch.effect2, 0);
+  if (!ch.effect2) ch.buttons2 = defaultButtonsFor(null, false, 1);
+  if (livePlaying) stopLive("cadeia alterada");
+  markDirty(true);
+  renderAllChains();
+});
+$("fx2Select").addEventListener("change", () => {
+  const ch = draftChains[activeChainIdx];
+  const hadFx2 = !!ch.effect2;
+  ch.effect2 = $("fx2Select").value || null;
+  const hasFx2 = !!ch.effect2;
+  if (hadFx2 !== hasFx2) {
+    ch.buttons1 = defaultButtonsFor(ch.effect, hasFx2, 0);
+  }
+  ch.buttons2 = hasFx2 ? defaultButtonsFor(ch.effect2, true, 1) : defaultButtonsFor(null, false, 1);
+  if (livePlaying) stopLive("cadeia alterada");
+  markDirty(true);
+  renderAllChains();
+});
+$("btnSwapFx").addEventListener("click", () => {
+  const ch = draftChains[activeChainIdx];
+  if (!ch.effect || !ch.effect2) return;
+  const t = ch.effect; ch.effect = ch.effect2; ch.effect2 = t;
+  const tb = ch.buttons1; ch.buttons1 = ch.buttons2; ch.buttons2 = tb;
+  const st = ensureChainKnobs(activeChainIdx);
+  const tk = st.fx1; st.fx1 = st.fx2; st.fx2 = tk;
+  if (livePlaying) stopLive("ordem alterada");
+  markDirty(true);
+  renderAllChains();
+});
+$("btnClearFx2").addEventListener("click", () => {
+  const ch = draftChains[activeChainIdx];
+  ch.effect2 = null;
+  ch.buttons1 = defaultButtonsFor(ch.effect, false, 0);
+  ch.buttons2 = defaultButtonsFor(null, false, 1);
+  if (livePlaying) stopLive("cadeia alterada");
+  markDirty(true);
+  renderAllChains();
+});
+$("btnMoveLeft").addEventListener("click", () => {
+  if (activeChainIdx <= 0) return;
+  const tmp = draftChains[activeChainIdx];
+  draftChains[activeChainIdx] = draftChains[activeChainIdx - 1];
+  draftChains[activeChainIdx - 1] = tmp;
+  const tk = chainKnobs[activeChainIdx];
+  chainKnobs[activeChainIdx] = chainKnobs[activeChainIdx - 1];
+  chainKnobs[activeChainIdx - 1] = tk;
+  activeChainIdx--;
+  markDirty(true);
+  renderAllChains();
+});
+$("btnMoveRight").addEventListener("click", () => {
+  if (activeChainIdx >= draftChains.length - 1) return;
+  const tmp = draftChains[activeChainIdx];
+  draftChains[activeChainIdx] = draftChains[activeChainIdx + 1];
+  draftChains[activeChainIdx + 1] = tmp;
+  const tk = chainKnobs[activeChainIdx];
+  chainKnobs[activeChainIdx] = chainKnobs[activeChainIdx + 1];
+  chainKnobs[activeChainIdx + 1] = tk;
+  activeChainIdx++;
+  markDirty(true);
+  renderAllChains();
+});
+$("btnRemoveChain").addEventListener("click", () => {
+  if (draftChains.length <= 1) return;
+  draftChains.splice(activeChainIdx, 1);
+  if (activeChainIdx >= draftChains.length) activeChainIdx = draftChains.length - 1;
+  if (livePlaying) stopLive("cadeia removida");
+  markDirty(true);
+  renderAllChains();
+});
+$("btnMidiActivate").addEventListener("click", () => {
+  if (midiOutput) { sendMidiCC(102, activeChainIdx); toast(`Cadeia ${activeChainIdx + 1} ativada na pedaleira`); }
+});
+$("btnMidiSync").addEventListener("click", async () => {
+  const r = await syncChainsToPedal();
+  if (r.ok) {
+    toast(`Pedaleira confirmou: ${r.ack.count} cadeias salvas na Flash!`);
+  } else if (r.reason === "flash_err") {
+    toast(`Erro ao gravar na Flash da pedaleira (rc=${r.rc}).`, true);
+  } else if (r.reason === "no_ack") {
+    toast("Pedaleira não confirmou o SysEx (instale o firmware mais novo e verifique MIDI In/Out).", true);
+  } else {
+    toast("Conecte MIDI com permissão SysEx para sincronizar.", true);
+  }
+});
+
+$("btnMidiDefaults").addEventListener("click", async () => {
+  if (!midiOutput || !midiSysexOk) return;
+  const ackPromise = waitForSaveAck(2400);
+  sendMidiSysEx([0xF0, 0x7D, 0x54, 0x47, 0x04, 0xF7]);
+  const ack = await ackPromise;
+  if (ack && ack.rc === 0) toast(`Padrão compilado restaurado na pedaleira (${ack.count} cadeias)!`);
+  else if (ack) toast(`Erro ao restaurar padrão (rc=${ack.rc}).`, true);
+  else toast("Sem resposta da pedaleira (instale o firmware mais novo).", true);
+});
+
+$("btnSaveChains").addEventListener("click", async () => {
+  try {
+    const res = await api("/api/banks", {
+      method: "POST",
+      body: JSON.stringify(buildChainsPayload()),
+    });
+    if (!res.ok) throw new Error(res.error || "Erro ao salvar cadeias");
+    await refreshState(false);
+    if (midiOutput && midiSysexOk) {
+      const r = await syncChainsToPedal();
+      if (r.ok) {
+        toast(`Cadeias (${r.ack.count}) confirmadas e salvas na Flash da pedaleira!`);
+      } else if (r.reason === "flash_err") {
+        toast(`Salvo no PC, mas erro na Flash da pedaleira (rc=${r.rc}).`, true);
+      } else {
+        toast("Salvo no PC, mas a pedaleira não respondeu ao SysEx (instale o firmware novo e clique em Sincronizar MIDI).", true);
+      }
+    } else {
+      toast("Cadeias salvas no PC! Conecte MIDI (SysEx) para enviar ao vivo ou Compile + Instale.");
+    }
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+$("masterVolSlider").addEventListener("input", () => {
+  const v = parseInt($("masterVolSlider").value, 10);
+  ensureChainKnobs(activeChainIdx).master = v;
+  $("masterVolVal").textContent = (v / 512).toFixed(2) + "×";
+  sendMidiKnob("MASTER", v, false);
+});
+$("masterVolSlider").addEventListener("change", () => {
+  const v = parseInt($("masterVolSlider").value, 10);
+  sendMidiKnob("MASTER", v, true);
+});
+
+$("clipSelect").addEventListener("change", async () => {
+  if (livePlaying) {
+    try { await api("/api/live/clip", { method: "POST", body: JSON.stringify({ clip: $("clipSelect").value }) }); }
+    catch (err) { toast(err.message, true); }
+  }
+});
+$("btnUploadWav").addEventListener("click", () => $("wavUpload").click());
+$("wavUpload").addEventListener("change", e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const res = await api("/api/audio/upload", { method: "POST", body: JSON.stringify({ data_b64: reader.result }) });
+      if (!res.ok) throw new Error(res.error || "Falha ao enviar WAV");
+      await refreshState(true);
+      $("clipSelect").value = "personalizado";
+      toast(`WAV carregado (${res.duration_s} s)!`);
+    } catch (err) { toast(err.message, true); }
+    finally { e.target.value = ""; }
+  };
+  reader.readAsDataURL(file);
+});
+
+$("btnLiveToggle").addEventListener("click", () => {
+  if (livePlaying) stopLive("parado");
+  else startLive().catch(err => setBanner("liveBanner", "err", err.message));
+});
+
+$("btnMidiConnect").addEventListener("click", async () => {
+  if (!navigator.requestMIDIAccess) { toast("Web MIDI não suportado (use Chrome ou Edge).", true); return; }
+  try {
+    try {
+      midiAccess = await navigator.requestMIDIAccess({ sysex: true });
+      midiSysexOk = true;
+    } catch (_) {
+      midiAccess = await navigator.requestMIDIAccess({ sysex: false });
+      midiSysexOk = false;
+    }
+    midiAccess.onstatechange = refreshMidiPorts;
+    refreshMidiPorts();
+    if (midiOutput) toast(`MIDI conectado: ${midiOutput.name}${midiSysexOk ? " (SysEx OK)" : ""}`);
+  } catch (err) { toast("Erro MIDI: " + err.message, true); }
+});
+$("midiOutSelect").addEventListener("change", () => {
+  if (!midiAccess) return;
+  midiOutput = midiAccess.outputs.get($("midiOutSelect").value) || null;
+  attachMidiInputFor(midiOutput);
+  updateMidiButtons();
+  const pill = $("midiPill");
+  if (pill) {
+    pill.style.display = "inline-flex";
+    pill.className = midiOutput ? "pill ok" : "pill";
+    pill.textContent = midiOutput ? `MIDI: ${midiOutput.name || midiOutput.id}` : "—";
+  }
+  if (midiOutput && midiSysexOk) startTelemetryPolling();
+  else stopTelemetryPolling();
+  renderActiveChain();
+  renderPedals();
+  renderTelemetry();
+});
+$("btnMidiRelease").addEventListener("click", () => {
+  if (!midiOutput) return;
+  sendMidiCC(106, 127);
+  midiFocus = 3;
+  renderPedals();
+  toast("Knobs devolvidos aos potenciômetros físicos!");
+});
+
+// Code tab events
+$("btnToggleNew").addEventListener("click", () => { $("newForm").classList.toggle("open"); $("newName").focus(); });
+$("btnCancelNew").addEventListener("click", () => $("newForm").classList.remove("open"));
+$("btnCreateEff").addEventListener("click", async () => {
+  const name = $("newName").value.trim().toLowerCase();
+  const template = $("newTemplate").value;
+  const bankVal = $("newBank").value;
+  try {
+    const res = await api("/api/effect/new", { method: "POST", body: JSON.stringify({ name, template, bank: bankVal ? parseInt(bankVal, 10) : null }) });
+    if (!res.ok) throw new Error(res.error || "Erro ao criar");
+    $("newName").value = ""; $("newForm").classList.remove("open");
+    await refreshState(false);
+    await selectEffect(res.name);
+    toast(`Efeito '${res.name}' criado!`);
+  } catch (err) { toast(err.message, true); }
+});
+$("btnSaveCode").addEventListener("click", saveCurrentCode);
+$("btnDeleteEff").addEventListener("click", async () => {
+  if (!selectedEffect || !selectedEffectDetail || !selectedEffectDetail.editable) return;
+  if (!confirm(`Excluir '${selectedEffect}'?`)) return;
+  try {
+    const res = await api(`/api/effect/${encodeURIComponent(selectedEffect)}`, { method: "DELETE" });
+    if (!res.ok) throw new Error(res.error || "Erro ao excluir");
+    selectedEffect = null; selectedEffectDetail = null; $("codeEditor").value = "";
+    await refreshState(false);
+    toast("Efeito excluído.");
+  } catch (err) { toast(err.message, true); }
+});
+$("codeEditor").addEventListener("keydown", e => {
+  if (e.key === "Tab" && !e.target.readOnly) {
+    e.preventDefault();
+    const s = e.target.selectionStart, en = e.target.selectionEnd;
+    e.target.value = e.target.value.slice(0, s) + "    " + e.target.value.slice(en);
+    e.target.selectionStart = e.target.selectionEnd = s + 4;
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+    e.preventDefault(); saveCurrentCode();
+  }
+});
+
+// Header build / flash actions
+$("btnBuild").addEventListener("click", async () => {
+  const btn = $("btnBuild");
+  btn.disabled = true; btn.textContent = "Compilando...";
+  logConsole("Compilando + fsim2...");
+  try {
+    const res = await api("/api/build", { method: "POST", body: JSON.stringify({ run_fsim: true }) });
+    logConsole((res.log || "") + (res.fsim_log ? "\n\n=== fsim2 ===\n" + res.fsim_log : ""));
+    await refreshState(true);
+    toast(res.ok ? "Compilado + fsim2 OK!" : "Erro no build — veja aba Código", !res.ok);
+    if (!res.ok) showTab("code");
+  } catch (err) { logConsole("ERRO: " + err.message); toast(err.message, true); }
+  finally { btn.disabled = false; btn.textContent = "Compilar"; }
+});
+async function runFlash(mode) {
+  try { const r = await api("/api/flash", { method: "POST", body: JSON.stringify({ mode }) }); toast(r.message); logConsole(r.message, true); }
+  catch (err) { toast(err.message, true); }
+}
+$("btnInstall").addEventListener("click", () => runFlash("install"));
+$("btnBackup").addEventListener("click", () => runFlash("backup"));
+$("btnReport").addEventListener("click", async () => {
+  try {
+    const r = await api("/api/report");
+    if (!r.ok) { toast(r.error || "Sem relatório", true); return; }
+    logConsole(`=== ${r.file} ===\n` + r.lines.join("\n"));
+    showTab("code");
+    toast("Relatório carregado.");
+  } catch (err) { toast(err.message, true); }
+});
+$("btnClearLog").addEventListener("click", () => { $("consoleLog").textContent = ""; });
+$("btnShutdown").addEventListener("click", async () => {
+  if (!confirm("Encerrar servidor local?")) return;
+  stopLive("encerrado");
+  try { await api("/api/shutdown", { method: "POST", body: "{}" }); toast("Servidor encerrado."); }
+  catch (_) {}
+});
 
 // Boot
 (async () => {
   try {
     await refreshState(false);
-    const firstPy = appState.effects.find(e => e.origin === "python") || appState.effects[0];
-    if (firstPy) await selectEffect(firstPy.name);
+    const first = appState.effects.find(e => e.origin === "python") || appState.effects[0];
+    if (first) await selectEffect(first.name);
   } catch (err) {
-    toast("Falha ao carregar estado: " + err.message, true);
+    toast("Falha ao carregar: " + err.message, true);
   }
 })();
 </script>

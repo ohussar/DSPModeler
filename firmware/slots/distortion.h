@@ -7,6 +7,8 @@
 
 #include "../fx_api.h"
 
+#define DISTORTION_RAM_A_BYTES 0u
+#define DISTORTION_RAM_B_BYTES 0u
 #define DISTORTION_KNOBS ( KNOB_BIT(KNOB_GAIN) | KNOB_BIT(KNOB_TREBLE) | KNOB_BIT(KNOB_MIDDLE) )
 
 void distortion_init(struct fx_ctx *ctx);

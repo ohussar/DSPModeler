@@ -77,25 +77,57 @@ if ($dataSize -ne "00000000") {
     throw "Build failed: .data section is not empty (size 0x$dataSize)"
 }
 
-# Strict check 3: .bss must stay within 0x4000 bytes (0x01C40000..0x01C43FFF, before FX_MEM_AUX)
+# Strict check 3: .ramtext + .bss must stay within 0x4000 bytes (0x01C40000..0x01C43FFF, before FX_MEM_AUX)
+$textLine = $secDump | Where-Object { $_ -match '^\s*\d+\s+\.text\s+' } | Select-Object -First 1
+$textSize = 0
+if ($textLine) {
+    $textHex = ($textLine.Trim() -split '\s+')[2]
+    $textSize = [Convert]::ToInt32($textHex, 16)
+}
+$ramtextLine = $secDump | Where-Object { $_ -match '^\s*\d+\s+\.ramtext\s+' } | Select-Object -First 1
+$ramtextSize = 0
+if ($ramtextLine) {
+    $ramtextHex = ($ramtextLine.Trim() -split '\s+')[2]
+    $ramtextSize = [Convert]::ToInt32($ramtextHex, 16)
+}
 $bssLine = $secDump | Where-Object { $_ -match '^\s*\d+\s+\.bss\s+' } | Select-Object -First 1
 $bssSize = 0
 if ($bssLine) {
     $bssHex = ($bssLine.Trim() -split '\s+')[2]
     $bssSize = [Convert]::ToInt32($bssHex, 16)
-    if ($bssSize -gt 0x4000) {
-        Write-Host $secDump
-        throw ("Build failed: .bss section too large (0x{0:X} > 0x4000, collides with FX_MEM_AUX)" -f $bssSize)
-    }
+}
+if (($ramtextSize + $bssSize) -gt 0x4000) {
+    Write-Host $secDump
+    throw ("Build failed: .ramtext + .bss too large (0x{0:X} + 0x{1:X} > 0x4000, collides with FX_MEM_AUX)" -f $ramtextSize, $bssSize)
 }
 
-# Extract .text binary
+# Extract .text + .ramtext binary (contiguous by LMA)
 $bin = Join-Path $buildDir "tankg_fx_app.bin"
-& $objcopy -O binary -j .text $elf $bin
-if ($LASTEXITCODE -ne 0) { throw "objcopy failed" }
+$textBin = Join-Path $buildDir "_text.bin"
+$ramBin  = Join-Path $buildDir "_ramtext.bin"
+& $objcopy -O binary -j .text $elf $textBin
+if ($LASTEXITCODE -ne 0) { throw "objcopy (.text) failed" }
+$textBytes = [System.IO.File]::ReadAllBytes($textBin)
+Remove-Item -Path $textBin -Force -ErrorAction SilentlyContinue
+if ($ramtextSize -gt 0) {
+    & $objcopy -O binary -j .ramtext $elf $ramBin
+    if ($LASTEXITCODE -ne 0) { throw "objcopy (.ramtext) failed" }
+    $ramBytes = [System.IO.File]::ReadAllBytes($ramBin)
+    Remove-Item -Path $ramBin -Force -ErrorAction SilentlyContinue
+    $pad = (4 - ($textBytes.Length % 4)) % 4
+    $bytes = New-Object byte[] ($textBytes.Length + $pad + $ramBytes.Length)
+    [Array]::Copy($textBytes, 0, $bytes, 0, $textBytes.Length)
+    [Array]::Copy($ramBytes, 0, $bytes, $textBytes.Length + $pad, $ramBytes.Length)
+} else {
+    $bytes = $textBytes
+}
+[System.IO.File]::WriteAllBytes($bin, $bytes)
 
 # Validate entry header (goto +4; rts -> 04 81 80 00) and size limit
-$bytes = [System.IO.File]::ReadAllBytes($bin)
+$expectedSize = $textSize + $ramtextSize
+if ($bytes.Length -lt $expectedSize -or ($bytes.Length - $expectedSize) -gt 16) {
+    throw ("Unexpected binary size: {0} bytes (expected ~{1} = .text 0x{2:X} + .ramtext 0x{3:X})" -f $bytes.Length, $expectedSize, $textSize, $ramtextSize)
+}
 if ($bytes.Length -lt 4 -or $bytes[0] -ne 0x04 -or $bytes[1] -ne 0x81 -or $bytes[2] -ne 0x80 -or $bytes[3] -ne 0x00) {
     throw ("Invalid entry header: {0:X2} {1:X2} {2:X2} {3:X2} (expected 04 81 80 00)" -f $bytes[0], $bytes[1], $bytes[2], $bytes[3])
 }
@@ -107,7 +139,7 @@ if ($bytes.Length -gt 0x75400) {
 }
 
 $sha = (Get-FileHash -Path $bin -Algorithm SHA256).Hash.ToLowerInvariant()
-Write-Host ("Built {0}: {1} bytes (0x{1:X}), .data=00000000, .bss=0x{2:X}, undef=0" -f $bin, $bytes.Length, $bssSize)
+Write-Host ("Built {0}: {1} bytes (0x{1:X}), .data=00000000, .ramtext=0x{2:X}, .bss=0x{3:X}, undef=0" -f $bin, $bytes.Length, $ramtextSize, $bssSize)
 Write-Host ("SHA-256: {0}" -f $sha)
 
 if (-not $NoSyncInstaller) {

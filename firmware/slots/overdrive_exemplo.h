@@ -12,6 +12,8 @@
 
 #include "../fx_api.h"
 
+#define OVERDRIVE_EXEMPLO_RAM_A_BYTES 0u
+#define OVERDRIVE_EXEMPLO_RAM_B_BYTES 0u
 #define OVERDRIVE_EXEMPLO_KNOBS ( KNOB_BIT(KNOB_TYPE) | KNOB_BIT(KNOB_GAIN) | KNOB_BIT(KNOB_VOLUME) )
 
 void overdrive_exemplo_init(struct fx_ctx *ctx);

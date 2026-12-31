@@ -90,6 +90,18 @@ def decode(data):
     else:
         lines.append("ctx->dbg[0..3] = 0x%08X 0x%08X 0x%08X 0x%08X" % tuple(dbg))
 
+    if w[86] != 0:
+        st_cnt = w[86] & 0xFF
+        st_act = (w[86] >> 8) & 0xFF
+        st_cat = (w[86] >> 24) & 0xFF
+        lines.append("Cadeias em RAM: count=%d, ativa=%d, catálogo=%d efeitos, CRC32=0x%08X"
+                     % (st_cnt, st_act + 1, st_cat, w[87]))
+        lines.append("Flash/SFC (diag): SFC_CON=0x%08X SFCENC_CON=0x%08X KEY=0x%04X SPI0_CON=0x%08X IOMAP0=0x%08X IOMAP1=0x%08X"
+                     % (w[80], w[81], w[82] & 0xFFFF, w[83], w[84], w[85]))
+        boot_str = {0: "carregado da Flash", 1: "Flash vazia (usou padrão)"}.get(w[89], "erro=%d" % w[89])
+        lines.append("Flash NOR (0xBC000): JEDEC=0x%06X | boot=%s | saves=%d (last_rc=%d)"
+                     % (w[88] & 0xFFFFFF, boot_str, w[91], w[90]))
+
     if w[17] > 0:
         warns.append("overruns de áudio > 0: o efeito não terminou a tempo em algum bloco (otimize o process())")
     if busy_peak > 85:

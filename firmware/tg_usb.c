@@ -141,8 +141,14 @@ static struct {
     int16_t spk_vol_l, spk_vol_r, mic_vol_l, mic_vol_r;
     uint16_t spk_gain_l, spk_gain_r, mic_gain_l, mic_gain_r;
 
-    uint8_t sysex[16];
+#define SXQ    8u
+#define SX_MAX 64u
+
+    uint8_t sysex[128];
     uint8_t sx_len, sx_on;
+    uint8_t app_sx_q[SXQ][SX_MAX];
+    uint8_t app_sx_len[SXQ];
+    volatile uint32_t app_sx_r, app_sx_w;
     volatile uint8_t uboot_req;
     uint8_t rx_pend;
 } tg_usb;
@@ -908,8 +914,41 @@ static void sysex_byte(uint8_t b)
         for (i = 0; is_ident && i < 10u; i++) is_ident = (tg_usb.sysex[i] == IDENT_Q[i]);
         if (is_uboot)      tg_usb.uboot_req = 1;
         else if (is_ident) ident_reply();
+        else if (tg_usb.sx_len >= 6u
+                 && tg_usb.sx_len <= SX_MAX
+                 && tg_usb.sysex[0] == 0xF0u
+                 && tg_usb.sysex[1] == 0x7Du
+                 && tg_usb.sysex[2] == 0x54u
+                 && tg_usb.sysex[3] == 0x47u
+                 && (tg_usb.app_sx_w - tg_usb.app_sx_r) < SXQ) {
+            uint32_t slot = tg_usb.app_sx_w % SXQ;
+            for (i = 0; i < tg_usb.sx_len; i++) {
+                tg_usb.app_sx_q[slot][i] = tg_usb.sysex[i];
+            }
+            tg_usb.app_sx_len[slot] = tg_usb.sx_len;
+            RING_PUBLISH();
+            tg_usb.app_sx_w++;
+        }
         tg_usb.sx_on = 0;
     }
+}
+
+static int app_sx_pop(uint8_t *dst, uint32_t *len_out)
+{
+    uint32_t i, slot, n;
+    if (tg_usb.app_sx_r == tg_usb.app_sx_w) {
+        return 0;
+    }
+    slot = tg_usb.app_sx_r % SXQ;
+    n = tg_usb.app_sx_len[slot];
+    if (n > SX_MAX) n = SX_MAX;
+    for (i = 0; i < n; i++) {
+        dst[i] = tg_usb.app_sx_q[slot][i];
+    }
+    *len_out = n;
+    RING_PUBLISH();
+    tg_usb.app_sx_r++;
+    return 1;
 }
 
 static void midi_in_event(uint32_t pkt)
@@ -933,6 +972,15 @@ static void midi_in_event(uint32_t pkt)
     }
 }
 
+static int midi_in_pop(uint32_t *pkt)
+{
+    if (mi_r == mi_w) return 0;
+    *pkt = midi_in_q[mi_r % MQ];
+    RING_PUBLISH();
+    mi_r++;
+    return 1;
+}
+
 static void ep_midi_rx(void)
 {
     uint32_t csr, n, i;
@@ -954,7 +1002,6 @@ static void ep_midi_rx(void)
                      | ((uint32_t)ep4rx[i + 3u] << 24);
         midi_in_event(pkt);
     }
-    mi_r = mi_w;                                        /* ainda sem consumidor de notas/CCs */
     tg_usb.rx_pend = 0;
     tg_usb.rx_pkts++;
     csr = (csr & ~RXCSR_CLR_MASK) | RXCSR1_FLUSH_FIFO;
@@ -1002,6 +1049,8 @@ static void usb_poll(void)
         tg_usb.resets++;
         sie_wr(S_FADDR, 0);
         tg_usb.config        = 0;
+        mi_r                 = 0;
+        mi_w                 = 0;
         mo_r                 = mo_w;
         tg_usb.sx_on         = 0;
         tg_usb.e0_tx         = 0;
@@ -1051,6 +1100,7 @@ static void usb_start(void)
     tg_usb.e0_rx       = 0;
     usb_spk_w = 0; usb_spk_r = 0; usb_spk_primed = 0;
     usb_mic_w = 0; usb_mic_r = 0;
+    mi_r = 0; mi_w = 0;
 
     fm1_usb_reset();                                    /* limpa estado deixado pela ROM / bootloader */
     delay_fed(600000u);                                 /* >= 25 ms em qualquer clock */

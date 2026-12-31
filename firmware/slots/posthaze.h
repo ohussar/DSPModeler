@@ -25,16 +25,19 @@
  *   - KNOB_RVB_MIX    : Nível do reverb estéreo
  *   - KNOB_TREBLE     : Tone compartilhado (escuro/enevoado .. aberto/brilhante)
  *
- * Mapa dos footswitches e anéis RGB (dentro do Banco 1):
+ * Mapa dos footswitches e anéis RGB (padrão; Press/Hold de A..D configuráveis por cadeia):
  *   - A (Azul nebuloso; magenta em Wet-Only): Tap = Bypass/Ativo | Hold = Wet-Only (corta seco)
  *   - B (Rosa quente quando ligado)         : Tap/Hold = Congela ou libera o Drone infinito
- *   - C (Azul; ciano forte em repetição inf): Tap = Eco ON/OFF   | Hold = Feedback infinito (~92%)
+ *   - C (Azul quando eco ligado)           : Tap = Eco ON/OFF   | Hold = Eco Feedback Infinito
  *   - D (Violeta quando ligado)             : Tap/Hold = Cordas / Ensemble ON/OFF
  */
 #ifndef POSTHAZE_H
 #define POSTHAZE_H
 
 #include "../fx_api.h"
+
+#define POSTHAZE_RAM_A_BYTES 112640u
+#define POSTHAZE_RAM_B_BYTES 131072u
 
 #define POSTHAZE_KNOBS ( \
     KNOB_BIT(KNOB_GAIN)       | \

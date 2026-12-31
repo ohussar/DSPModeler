@@ -443,6 +443,129 @@ _C_KNOB_CHOICES = {
 }
 
 
+_BASE_BUTTON_ACTIONS = [
+    {"id": "none", "code": 0, "label": "— (Nenhum)"},
+    {"id": "bypass", "code": 1, "label": "Bypass (Ligar/Desligar)"},
+    {"id": "focus", "code": 2, "label": "Focar Knobs"},
+]
+
+_C_BUTTON_ACTIONS = {
+    "posthaze": [
+        {"id": "tap_b", "code": 4, "label": "Drone Infinito"},
+        {"id": "tap_c", "code": 5, "label": "Eco ON/OFF"},
+        {"id": "hold_c", "code": 9, "label": "Eco Feedback Infinito"},
+        {"id": "tap_d", "code": 6, "label": "Cordas / Ensemble"},
+        {"id": "hold_a", "code": 7, "label": "Wet-Only (Cortar Seco)"},
+    ],
+    "harmonist": [
+        {"id": "tap_b", "code": 4, "label": "Voz 1 ON/OFF"},
+        {"id": "tap_c", "code": 5, "label": "Voz 2 ON/OFF"},
+        {"id": "tap_d", "code": 6, "label": "S-Bend (+1 Oitava)"},
+    ],
+}
+
+
+def _read_py_button_actions(py_path):
+    """Detecta ações de footswitch declaradas (BUTTON_LABELS / on_tap / on_hold) em um slot Python."""
+    actions = [dict(a) for a in _BASE_BUTTON_ACTIONS]
+    seen = {a["id"] for a in actions}
+    try:
+        src = py_path.read_text(encoding="utf-8")
+        tree = ast.parse(src, filename=str(py_path))
+    except Exception:
+        return actions
+
+    btn_labels = {}
+    tap_fn = None
+    hold_fn = None
+    for stmt in tree.body:
+        if isinstance(stmt, ast.FunctionDef):
+            if stmt.name == "on_tap":
+                tap_fn = stmt
+            elif stmt.name == "on_hold":
+                hold_fn = stmt
+        elif (isinstance(stmt, ast.Assign) and len(stmt.targets) == 1
+              and isinstance(stmt.targets[0], ast.Name) and stmt.targets[0].id == "BUTTON_LABELS"):
+            try:
+                val = ast.literal_eval(stmt.value)
+                if isinstance(val, dict):
+                    for k, v in val.items():
+                        btn_labels[str(k).strip().lower()] = str(v).strip()
+            except Exception:
+                pass
+
+    # Chaves explícitas em BUTTON_LABELS têm prioridade
+    for k, lbl in btn_labels.items():
+        if k in project.ACT_TO_CODE and k not in seen and project.ACT_TO_CODE[k] >= 3:
+            actions.append({"id": k, "code": project.ACT_TO_CODE[k], "label": lbl or k})
+            seen.add(k)
+
+    def _detect_btns_in_fn(fn_node, prefix):
+        if fn_node is None:
+            return
+        param_name = fn_node.args.args[1].arg if len(fn_node.args.args) >= 2 else None
+        const_map = {"FX_BTN_A": "a", "FX_BTN_B": "b", "FX_BTN_C": "c", "FX_BTN_D": "d"}
+        found = set()
+        for node in ast.walk(fn_node):
+            if isinstance(node, ast.Name) and node.id in const_map:
+                found.add(const_map[node.id])
+            elif param_name and isinstance(node, ast.Compare) and isinstance(node.left, ast.Name) and node.left.id == param_name:
+                for c in node.comparators:
+                    if isinstance(c, ast.Constant) and isinstance(c.value, int) and 0 <= c.value <= 3:
+                        found.add("abcd"[c.value])
+        if prefix == "tap":
+            # Ignora tap_a se só alternar ctx.bypassed (já coberto por 'bypass')
+            only_byp = ("a" in found) and (len(found) == 1) and ("bypassed" in ast.dump(fn_node))
+            if only_byp:
+                found.discard("a")
+        for b in ("a", "b", "c", "d"):
+            if b in found:
+                aid = "%s_%s" % (prefix, b)
+                if aid not in seen and aid in project.ACT_TO_CODE:
+                    default_lbl = ("Tap %s" if prefix == "tap" else "Hold %s") % b.upper()
+                    actions.append({"id": aid, "code": project.ACT_TO_CODE[aid], "label": btn_labels.get(aid, default_lbl)})
+                    seen.add(aid)
+
+    _detect_btns_in_fn(tap_fn, "tap")
+    _detect_btns_in_fn(hold_fn, "hold")
+    return actions
+
+
+def _read_c_button_actions(name):
+    """Retorna as ações de footswitch suportadas por um efeito em C."""
+    actions = [dict(a) for a in _BASE_BUTTON_ACTIONS]
+    if name in _C_BUTTON_ACTIONS:
+        actions.extend(dict(a) for a in _C_BUTTON_ACTIONS[name])
+        return actions
+    c_path = project.SLOTS / (name + ".c")
+    if not c_path.exists():
+        return actions
+    try:
+        src = project._strip_c_comments(c_path.read_text(encoding="utf-8"))
+    except Exception:
+        return actions
+    seen = {a["id"] for a in actions}
+    m_tap = re.search(r"void\s+" + re.escape(name) + r"_on_tap\s*\([^)]*\)\s*\{([^}]*)\}", src, flags=re.S)
+    if m_tap:
+        body = m_tap.group(1)
+        for b in ("B", "C", "D"):
+            if re.search(r"\bFX_BTN_" + b + r"\b", body):
+                aid = "tap_" + b.lower()
+                if aid not in seen:
+                    actions.append({"id": aid, "code": project.ACT_TO_CODE[aid], "label": "Tap %s" % b})
+                    seen.add(aid)
+    m_hold = re.search(r"void\s+" + re.escape(name) + r"_on_hold\s*\([^)]*\)\s*\{([^}]*)\}", src, flags=re.S)
+    if m_hold:
+        body = m_hold.group(1)
+        for b in ("A", "B", "C", "D"):
+            if re.search(r"\bFX_BTN_" + b + r"\b", body):
+                aid = "hold_" + b.lower()
+                if aid not in seen:
+                    actions.append({"id": aid, "code": project.ACT_TO_CODE[aid], "label": "Hold %s" % b})
+                    seen.add(aid)
+    return actions
+
+
 def _read_c_knob_meta(h_path, use_master=True):
     """Extrai labels documentados nos comentários `- KNOB_X : descrição` de headers C e opções discretas conhecidas."""
     meta = {}
@@ -481,6 +604,64 @@ def _safe_effect_name(name):
     return bool(re.fullmatch(r"[a-z][a-z0-9_]*", name or ""))
 
 
+def _read_elf_sram_bytes():
+    """Lê tamanho de (.ramtext + .bss) do último fw.elf compilado, ou 0 se indisponível."""
+    elf = project.FIRMWARE / "build" / "fw.elf"
+    objdump = runner.TOOLCHAIN_BIN / "llvm-objdump.exe"
+    if not elf.exists() or not objdump.exists():
+        return 0, 0
+    try:
+        rc, out = runner._run_captured([str(objdump), "-h", str(elf)], project.FIRMWARE)
+        if rc != 0:
+            return 0, 0
+        ramtext = 0
+        bss = 0
+        for line in out.splitlines():
+            m = re.match(r"^\s*\d+\s+(\.\w+)\s+([0-9a-fA-F]+)", line)
+            if not m:
+                continue
+            if m.group(1) == ".ramtext":
+                ramtext = int(m.group(2), 16)
+            elif m.group(1) == ".bss":
+                bss = int(m.group(2), 16)
+        return ramtext, bss
+    except Exception:
+        return 0, 0
+
+
+def _read_latest_report_summary():
+    """Retorna resumo numérico do último firmware_status.bin (fallback quando MIDI está offline)."""
+    try:
+        import struct
+        path = report.latest_status_file()
+        if path is None:
+            return None
+        data = path.read_bytes()
+        if len(data) < 1024:
+            return None
+        w = struct.unpack("<256I", data[:1024])
+        if w[0] != 0x7A6B0001:
+            return None
+        i0, avg, worst = w[15], w[18], w[16]
+        cpu_avg = round(100.0 * (1.0 - avg / float(i0)), 1) if i0 else None
+        cpu_peak = round(100.0 * (1.0 - worst / float(i0)), 1) if i0 else None
+        return {
+            "file": str(path.relative_to(project.ROOT)),
+            "cpu_avg": max(0.0, min(100.0, cpu_avg)) if cpu_avg is not None else None,
+            "cpu_peak": max(0.0, min(100.0, cpu_peak)) if cpu_peak is not None else None,
+            "overruns": int(w[17]),
+            "clips": int(w[31]),
+            "store_count": int(w[86] & 0xFF) if w[86] else None,
+            "active_bank": int((w[86] >> 8) & 0xFF) if w[86] else int(w[46] & 0xF),
+            "flash_saves": int(w[91]),
+            "flash_save_rc": int(w[90]),
+            "flash_boot_rc": int(w[89]),
+            "catalog_count": int((w[86] >> 24) & 0xFF) if w[86] else None,
+        }
+    except Exception:
+        return None
+
+
 def build_state():
     data = project.load_manifest()
     c_effects = project.discover_effects()
@@ -490,8 +671,15 @@ def build_state():
     banks_out = []
     for i, b in enumerate(raw_banks, 1):
         eff = b.get("effect")
+        eff2 = b.get("effect2") or None
         if eff:
-            bank_map.setdefault(eff, []).append(i)
+            bank_map.setdefault(eff, [])
+            if i not in bank_map[eff]:
+                bank_map[eff].append(i)
+        if eff2:
+            bank_map.setdefault(eff2, [])
+            if i not in bank_map[eff2]:
+                bank_map[eff2].append(i)
         py_p = project.SLOTS_PY / (eff + ".py") if eff else None
         c_p = project.SLOTS / (eff + ".c") if eff else None
         use_master = bool(b.get("use_master", True))
@@ -511,20 +699,27 @@ def build_state():
         else:
             origin = "missing"
             knobs = []
-        banks_out.append({
+        entry_out = {
             "index": i,
             "seg": b.get("seg", " "),
             "rgb": b.get("rgb", [0, 0, 0]),
             "effect": eff,
+            "effect2": eff2,
             "use_master": use_master,
             "origin": origin,
             "knobs": knobs,
             "knob_meta": knob_meta,
-        })
+        }
+        if b.get("knobs1") is not None:
+            entry_out["knobs1"] = b["knobs1"]
+        if b.get("knobs2") is not None:
+            entry_out["knobs2"] = b["knobs2"]
+        banks_out.append(entry_out)
 
     # Reúne todos os efeitos (Python e C)
     seen = set()
     effects_out = []
+    eff_btn_ids = {}
     if project.SLOTS_PY.is_dir():
         for py_file in sorted(project.SLOTS_PY.glob("*.py")):
             if py_file.name.startswith("_"):
@@ -532,6 +727,9 @@ def build_state():
             name = py_file.stem
             seen.add(name)
             knobs, defaults, um, knob_meta = _read_py_meta(py_file)
+            btn_acts = _read_py_button_actions(py_file)
+            eff_btn_ids[name] = [a["id"] for a in btn_acts]
+            ce = c_effects.get(name)
             effects_out.append({
                 "name": name,
                 "origin": "python",
@@ -539,14 +737,19 @@ def build_state():
                 "banks": bank_map.get(name, []),
                 "knobs": knobs,
                 "knob_meta": knob_meta,
+                "button_actions": btn_acts,
                 "default_knobs": defaults,
                 "use_master": um,
+                "ram_a_bytes": ce.ram_a_bytes if ce else None,
+                "ram_b_bytes": ce.ram_b_bytes if ce else None,
             })
 
     for name, eff in sorted(c_effects.items()):
         if name in seen:
             continue
         um = csim.effect_use_master(name)
+        btn_acts = _read_c_button_actions(name)
+        eff_btn_ids[name] = [a["id"] for a in btn_acts]
         effects_out.append({
             "name": name,
             "origin": "c",
@@ -554,11 +757,35 @@ def build_state():
             "banks": bank_map.get(name, []),
             "knobs": [k[5:] for k in eff.knobs],
             "knob_meta": _read_c_knob_meta(eff.header, use_master=um),
+            "button_actions": btn_acts,
             "default_knobs": {},
             "use_master": um,
+            "ram_a_bytes": eff.ram_a_bytes,
+            "ram_b_bytes": eff.ram_b_bytes,
         })
 
+    # Preenche buttons1/buttons2 em cada banco com valor salvo ou padrão inteligente
+    for b_out, b_raw in zip(banks_out, raw_banks):
+        eff = b_out.get("effect")
+        eff2 = b_out.get("effect2")
+        is_chained = bool(eff and eff2)
+        try:
+            bm1 = project.normalize_button_map(b_raw.get("buttons1"))
+        except Exception:
+            bm1 = None
+        if bm1 is None:
+            bm1 = project.default_button_map(eff, is_chained, 0, eff_btn_ids.get(eff))
+        try:
+            bm2 = project.normalize_button_map(b_raw.get("buttons2"))
+        except Exception:
+            bm2 = None
+        if bm2 is None:
+            bm2 = project.default_button_map(eff2, True, 1, eff_btn_ids.get(eff2)) if eff2 else {k: ["none", "none"] for k in project.BTN_KEYS}
+        b_out["buttons1"] = bm1
+        b_out["buttons2"] = bm2
+
     bin_path = project.FIRMWARE / "build" / "tankg_fx_app.bin"
+    ramtext_sz, bss_sz = _read_elf_sram_bytes()
     if bin_path.exists():
         sz = bin_path.stat().st_size
         fw_info = {
@@ -567,18 +794,34 @@ def build_state():
             "max_size": runner.MAX_APP_BYTES,
             "pct": round(100.0 * sz / runner.MAX_APP_BYTES, 1),
             "sha": runner.sha256_of(bin_path),
+            "ramtext": ramtext_sz,
+            "bss": bss_sz,
+            "sram_used": ramtext_sz + bss_sz,
+            "sram_max": runner.MAX_BSS_BYTES,
         }
     else:
-        fw_info = {"exists": False, "size": 0, "max_size": runner.MAX_APP_BYTES, "pct": 0.0, "sha": ""}
+        fw_info = {
+            "exists": False,
+            "size": 0,
+            "max_size": runner.MAX_APP_BYTES,
+            "pct": 0.0,
+            "sha": "",
+            "ramtext": ramtext_sz,
+            "bss": bss_sz,
+            "sram_used": ramtext_sz + bss_sz,
+            "sram_max": runner.MAX_BSS_BYTES,
+        }
 
     return {
         "num_banks": project.num_banks(),
         "banks": banks_out,
         "effects": effects_out,
+        "catalog": [{"id": i, "name": n} for i, n in enumerate(project.catalog_list(c_effects))],
         "audio_clips": list_audio_clips(),
         "templates": [{"id": k, "title": v.title} for k, v in templates.TEMPLATES.items()],
         "seg_chars": segfont.available_chars(),
         "firmware": fw_info,
+        "last_report": _read_latest_report_summary(),
     }
 
 
@@ -626,18 +869,42 @@ def save_banks(payload):
             py_p = project.SLOTS_PY / (eff + ".py")
             if py_p.exists():
                 transpile.transpile_file(py_p, write=True)
+        eff2 = b.get("effect2") or None
+        if eff2 is not None:
+            eff2 = str(eff2).strip()
+            if not eff2 or eff2.lower() in ("none", "null", "vazio"):
+                eff2 = None
+        if eff2 is not None:
+            py_p2 = project.SLOTS_PY / (eff2 + ".py")
+            if py_p2.exists():
+                transpile.transpile_file(py_p2, write=True)
         seg = str(b.get("seg", " "))
         segfont.parse_seg(seg)
         rgb = b.get("rgb", [0, 0, 0])
         if not (isinstance(rgb, list) and len(rgb) == 3 and all(isinstance(v, (int, float)) for v in rgb)):
             raise project.TgfxError("banco %d: rgb deve ser [R, G, B]" % i)
         rgb_i = [max(0, min(255, int(round(v)))) for v in rgb]
-        clean_banks.append({
+        entry = {
             "seg": seg,
             "rgb": rgb_i,
             "effect": eff,
             "use_master": bool(b.get("use_master", True)),
-        })
+        }
+        if eff2 is not None:
+            entry["effect2"] = eff2
+        k1 = project._normalize_knob_array(b.get("knobs1"))
+        k2 = project._normalize_knob_array(b.get("knobs2"))
+        if k1 is not None:
+            entry["knobs1"] = k1
+        if k2 is not None:
+            entry["knobs2"] = k2
+        bm1 = project.normalize_button_map(b.get("buttons1"))
+        bm2 = project.normalize_button_map(b.get("buttons2"))
+        if eff is not None and bm1 is not None:
+            entry["buttons1"] = bm1
+        if eff2 is not None and bm2 is not None:
+            entry["buttons2"] = bm2
+        clean_banks.append(entry)
 
     data = {"banks": clean_banks}
     effects = project.discover_effects()
@@ -767,6 +1034,9 @@ def _exec_effect_code(code, label):
 
 def test_effect_offline(payload):
     name = str(payload.get("name", "preview")).strip()
+    name2 = str(payload.get("name2") or "").strip() or None
+    if name2 and name2.lower() in ("none", "null", "vazio"):
+        name2 = None
     code = payload.get("code")
     clip_id = str(payload.get("clip", "arpejo_guitarra")).strip()
     tail_s = float(payload.get("tail_s", 1.0))
@@ -785,9 +1055,10 @@ def test_effect_offline(payload):
         events.append(sim.parse_event(str(ev)))
 
     knob_info = None
+    stage1_master = False if name2 else None
     if _is_c_effect(name):
         try:
-            res = csim.run_c_effect(name, samples, knobs=knobs, events=events, tail_s=tail_s)
+            res = csim.run_c_effect(name, samples, knobs=knobs, events=events, tail_s=tail_s, master=stage1_master)
         except Exception as exc:
             return {"ok": False, "error": str(exc)}
     else:
@@ -813,9 +1084,41 @@ def test_effect_offline(payload):
             return {"ok": False, "error": "Erro ao carregar código: %s" % exc}
 
         try:
-            res = sim.run_effect(mod, samples, knobs=knobs, events=events, tail_s=tail_s)
+            res = sim.run_effect(mod, samples, knobs=knobs, events=events, tail_s=tail_s, master=stage1_master)
         except Exception as exc:
             return {"ok": False, "error": str(exc)}
+
+    if name2:
+        if not _safe_effect_name(name2):
+            raise project.TgfxError("efeito 2 inválido para teste offline: %r" % (name2,))
+        t1_elapsed = res["elapsed"]
+        peak_in = res["peak_in"]
+        if _is_c_effect(name2):
+            try:
+                mono_mid = [(l + r) >> 1 for l, r in zip(res["out_l"], res["out_r"])]
+                res2 = csim.run_c_effect(name2, mono_mid, knobs=knobs, events=[], tail_s=0.0, master=None)
+            except Exception as exc:
+                return {"ok": False, "error": "Erro no efeito 2 (%s): %s" % (name2, exc)}
+        else:
+            py_path2 = project.SLOTS_PY / (name2 + ".py")
+            if not py_path2.exists():
+                raise project.TgfxError("efeito 2 não encontrado: %s" % name2)
+            code2 = py_path2.read_text(encoding="utf-8")
+            try:
+                mod2 = _exec_effect_code(code2, str(py_path2))
+                res2 = sim.run_effect(mod2, res["out_l"], knobs=knobs, events=[], tail_s=0.0, in_r=res["out_r"])
+            except Exception as exc:
+                return {"ok": False, "error": "Erro no efeito 2 (%s): %s" % (name2, exc)}
+        res = {
+            "out_l": res2["out_l"],
+            "out_r": res2["out_r"],
+            "peak_in": peak_in,
+            "peak_out": res2["peak_out"],
+            "clips": int(res["clips"]) + int(res2["clips"]),
+            "dc_l": res2["dc_l"],
+            "seconds": res2["seconds"],
+            "elapsed": t1_elapsed + res2["elapsed"],
+        }
 
     sim.write_wav(LAST_OUT_WAV, res["out_l"], res["out_r"])
     # Forma de onda mono combinada (pico de L/R)
@@ -869,14 +1172,12 @@ _CLIP_CACHE = {}                          # clip_id -> (mtime_ns, padded_samples
 _LIVE_LOCK = threading.Lock()
 _LIVE = {
     "active": False,
-    "kind": "py",
-    "name": "",
-    "mod": None,
-    "ctx": None,
-    "host": None,
-    "knobs16": [512] * 16,
+    "stage1": None,
+    "stage2": None,
+    "buttons1": None,
+    "buttons2": None,
     "use_master": True,
-    "last_ctrl": [512] * 16,
+    "master_raw": 512,
     "clip_id": "",
     "samples": [],
     "pos": 0,
@@ -884,14 +1185,20 @@ _LIVE = {
 }
 
 
-def _close_live_host_unlocked():
-    host = _LIVE.get("host")
-    _LIVE["host"] = None
-    if host is not None:
+def _close_stage_host(stage):
+    if stage and stage.get("host") is not None:
         try:
-            host.close()
+            stage["host"].close()
         except Exception:
             pass
+        stage["host"] = None
+
+
+def _close_live_host_unlocked():
+    _close_stage_host(_LIVE.get("stage1"))
+    _close_stage_host(_LIVE.get("stage2"))
+    _LIVE["stage1"] = None
+    _LIVE["stage2"] = None
 
 
 def close_live_host():
@@ -938,60 +1245,34 @@ def _init_live_ctx(mod, knobs_dict):
     return ctx
 
 
-def live_start(payload):
-    name = str(payload.get("name", "live")).strip()
-    code = payload.get("code")
-    clip_id = str(payload.get("clip", "di_guitarra_1")).strip()
-    keep_pos = bool(payload.get("keep_pos", False))
-
-    samples = _load_clip_padded(clip_id)
-
+def _build_live_stage(name, code, knobs_dict):
+    """Cria um estágio de tempo real ('c' ou 'py') com use_master=False (MASTER é aplicado no final)."""
     if _is_c_effect(name):
-        host = None
+        csim.ensure_tcc()
+        exe = csim.build_host(name)
+        host = csim.HostProcess(exe)
         try:
-            csim.ensure_tcc()
-            exe = csim.build_host(name)
-            host = csim.HostProcess(exe)
-            knobs16 = csim.knobs_to_16(payload.get("knobs") or {})
+            knobs16 = csim.knobs_to_16(knobs_dict or {})
             use_master = csim.effect_use_master(name)
             rgb = csim.effect_rgb(name)
-            meta = host.reset(knobs16, use_master=use_master, rgb=rgb, engaged=True)
-        except Exception as exc:
-            if host is not None:
-                host.close()
-            return {"ok": False, "error": str(exc)}
-
-        with _LIVE_LOCK:
-            prev_pos = _LIVE["pos"] if (keep_pos and _LIVE["active"]) else 0
-            pos = ((prev_pos % len(samples)) // fixed.BLOCK) * fixed.BLOCK
-            _close_live_host_unlocked()
-            _LIVE["active"] = True
-            _LIVE["kind"] = "c"
-            _LIVE["name"] = name
-            _LIVE["mod"] = None
-            _LIVE["ctx"] = None
-            _LIVE["host"] = host
-            _LIVE["knobs16"] = knobs16
-            _LIVE["use_master"] = use_master
-            _LIVE["last_ctrl"] = list(knobs16)
-            _LIVE["clip_id"] = clip_id
-            _LIVE["samples"] = samples
-            _LIVE["pos"] = pos
-            _LIVE["total_clips"] = 0 if not keep_pos else _LIVE["total_clips"]
-            rgb_copy = [list(c) for c in meta["rgb"]]
-            bypassed = int(meta["bypassed"])
-
+            meta = host.reset(knobs16, use_master=False, rgb=rgb, engaged=True)
+        except Exception:
+            host.close()
+            raise
         return {
-            "ok": True,
-            "duration_s": round(len(samples) / float(fixed.FS), 2),
-            "pos_s": round(pos / float(fixed.FS), 2),
-            "bypassed": bypassed,
-            "rgb": rgb_copy,
-        }
+            "kind": "c",
+            "name": name,
+            "host": host,
+            "knobs16": knobs16,
+            "use_master": use_master,
+            "bypassed": int(meta["bypassed"]),
+            "rgb": [list(c) for c in meta["rgb"]],
+            "base_rgb": list(rgb),
+        }, None
 
     if code is None:
         if not _safe_effect_name(name):
-            raise project.TgfxError("efeito inválido para reprodução em tempo real")
+            raise project.TgfxError("efeito inválido para reprodução em tempo real: %r" % (name,))
         py_path = project.SLOTS_PY / (name + ".py")
         if not py_path.exists():
             raise project.TgfxError("efeito não encontrado em slots_py/ nem em firmware/slots/: %s" % name)
@@ -1002,45 +1283,141 @@ def live_start(payload):
 
     k_list, k_defs, k_um, k_meta = _read_py_meta_text(code, label)
     knob_info = {"knobs": k_list, "knob_meta": k_meta, "default_knobs": k_defs, "use_master": k_um}
+    mod = _exec_effect_code(code, label)
+    ctx = _init_live_ctx(mod, knobs_dict or {})
+    return {
+        "kind": "py",
+        "name": name,
+        "mod": mod,
+        "ctx": ctx,
+        "last_ctrl": list(ctx.knob),
+        "use_master": bool(getattr(mod, "USE_MASTER", True)),
+        "bypassed": int(ctx.bypassed),
+        "rgb": [list(c) for c in ctx.rgb],
+    }, knob_info
 
+
+def _action_ring_rgb_live(stage, act_id, base_rgb):
+    if not stage or not act_id or act_id == "none":
+        return None
+    r1 = stage["rgb"]
+    br = r1[0] if (r1 and any(r1[0])) else base_rgb
+    if act_id == "bypass":
+        if stage["bypassed"]:
+            return [c >> 3 if (c >> 3) else (4 if c else 0) for c in br]
+        return list(br)
+    if act_id == "focus":
+        return None
+    if act_id.startswith("tap_") or act_id.startswith("hold_"):
+        if stage["bypassed"]:
+            return None
+        v = "abcd".index(act_id[-1])
+        col = r1[v] if (r1 and v < len(r1)) else [0, 0, 0]
+        return list(col) if any(col) else None
+    return None
+
+
+def _combined_live_rgb(stage1, stage2, bm1=None, bm2=None):
+    if not bm1:
+        bm1 = project.default_button_map(stage1["name"] if stage1 else None, bool(stage2), 0)
+    if not bm2:
+        bm2 = project.default_button_map(stage2["name"] if stage2 else None, True, 1) if stage2 else {k: ["none", "none"] for k in project.BTN_KEYS}
+    base1 = stage1.get("base_rgb") if (stage1 and stage1.get("base_rgb")) else [16, 36, 64]
+    base2 = stage2.get("base_rgb") if (stage2 and stage2.get("base_rgb")) else [8, 48, 48]
+    out = []
+    all_none = True
+    for key in project.BTN_KEYS:
+        t0, h0 = bm1.get(key, ["none", "none"])
+        t1, h1 = bm2.get(key, ["none", "none"]) if stage2 else ("none", "none")
+        if t0 != "none" or h0 != "none" or t1 != "none" or h1 != "none":
+            all_none = False
+        col = (_action_ring_rgb_live(stage1, t0, base1)
+               or (_action_ring_rgb_live(stage2, t1, base2) if stage2 else None)
+               or _action_ring_rgb_live(stage1, h0, base1)
+               or (_action_ring_rgb_live(stage2, h1, base2) if stage2 else None)
+               or [0, 0, 0])
+        out.append(col)
+    if all_none and stage1 and not stage1["bypassed"]:
+        out[0] = list(base1)
+    return out
+
+
+def live_start(payload):
+    name = str(payload.get("name", "live")).strip()
+    name2 = str(payload.get("name2") or "").strip() or None
+    if name2 and name2.lower() in ("none", "null", "vazio"):
+        name2 = None
+    code = payload.get("code")
+    code2 = payload.get("code2")
+    clip_id = str(payload.get("clip", "di_guitarra_1")).strip()
+    keep_pos = bool(payload.get("keep_pos", False))
+    knobs1 = payload.get("knobs1") if payload.get("knobs1") is not None else (payload.get("knobs") or {})
+    knobs2 = payload.get("knobs2") if payload.get("knobs2") is not None else (payload.get("knobs") or {})
+    master_raw = payload.get("master")
+    if master_raw is None:
+        master_raw = (knobs1 or {}).get("MASTER", 512)
+    master_raw = max(0, min(1023, int(round(master_raw))))
+
+    samples = _load_clip_padded(clip_id)
+
+    stage1 = None
+    stage2 = None
     try:
-        mod = _exec_effect_code(code, label)
+        stage1, knob_info1 = _build_live_stage(name, code, knobs1)
     except SyntaxError as exc:
-        return {"ok": False, "error": "Erro de sintaxe na linha %s: %s" % (exc.lineno or "?", exc.msg)}
+        return {"ok": False, "error": "Erro de sintaxe (FX1) na linha %s: %s" % (exc.lineno or "?", exc.msg)}
     except Exception as exc:
-        return {"ok": False, "error": "Erro ao carregar código: %s" % exc}
+        return {"ok": False, "error": "Erro ao iniciar FX1 (%s): %s" % (name, exc)}
 
-    try:
-        ctx = _init_live_ctx(mod, payload.get("knobs") or {})
-    except Exception as exc:
-        return {"ok": False, "error": "Erro em init(ctx): %s" % exc}
+    if name2:
+        try:
+            stage2, _ki2 = _build_live_stage(name2, code2, knobs2)
+        except SyntaxError as exc:
+            _close_stage_host(stage1)
+            return {"ok": False, "error": "Erro de sintaxe (FX2) na linha %s: %s" % (exc.lineno or "?", exc.msg)}
+        except Exception as exc:
+            _close_stage_host(stage1)
+            return {"ok": False, "error": "Erro ao iniciar FX2 (%s): %s" % (name2, exc)}
+
+    use_master = payload.get("use_master")
+    if use_master is None:
+        use_master = bool(stage1["use_master"] or (stage2 and stage2["use_master"]))
+    else:
+        use_master = bool(use_master)
+
+    bm1 = project.normalize_button_map(payload.get("buttons1")) or project.default_button_map(name, bool(name2), 0)
+    bm2 = (project.normalize_button_map(payload.get("buttons2")) or project.default_button_map(name2, True, 1)) if name2 else {k: ["none", "none"] for k in project.BTN_KEYS}
 
     with _LIVE_LOCK:
         prev_pos = _LIVE["pos"] if (keep_pos and _LIVE["active"]) else 0
         pos = ((prev_pos % len(samples)) // fixed.BLOCK) * fixed.BLOCK
         _close_live_host_unlocked()
         _LIVE["active"] = True
-        _LIVE["kind"] = "py"
-        _LIVE["name"] = name
-        _LIVE["mod"] = mod
-        _LIVE["ctx"] = ctx
-        _LIVE["use_master"] = bool(getattr(mod, "USE_MASTER", True))
-        _LIVE["last_ctrl"] = list(ctx.knob)
+        _LIVE["stage1"] = stage1
+        _LIVE["stage2"] = stage2
+        _LIVE["buttons1"] = bm1
+        _LIVE["buttons2"] = bm2
+        _LIVE["use_master"] = use_master
+        _LIVE["master_raw"] = master_raw
         _LIVE["clip_id"] = clip_id
         _LIVE["samples"] = samples
         _LIVE["pos"] = pos
         _LIVE["total_clips"] = 0 if not keep_pos else _LIVE["total_clips"]
-        rgb_copy = [list(c) for c in ctx.rgb]
-        bypassed = int(ctx.bypassed)
+        rgb_copy = _combined_live_rgb(stage1, stage2, bm1, bm2)
+        byp1 = int(stage1["bypassed"])
+        byp2 = int(stage2["bypassed"]) if stage2 else 0
 
-    return {
+    resp = {
         "ok": True,
         "duration_s": round(len(samples) / float(fixed.FS), 2),
         "pos_s": round(pos / float(fixed.FS), 2),
-        "bypassed": bypassed,
+        "bypassed": byp1,
+        "bypassed2": byp2,
         "rgb": rgb_copy,
-        "knob_info": knob_info,
     }
+    if knob_info1 is not None:
+        resp["knob_info"] = knob_info1
+    return resp
 
 
 def live_set_clip(payload):
@@ -1054,190 +1431,242 @@ def live_set_clip(payload):
     return {"ok": True, "clip": clip_id, "duration_s": dur_s}
 
 
+def _apply_stage_knobs(stage, knobs_dict):
+    if not stage or not knobs_dict:
+        return
+    if stage["kind"] == "c":
+        arr = stage["knobs16"]
+        for k, v in knobs_dict.items():
+            idx = fixed.knob_index(k)
+            arr[idx] = max(0, min(1023, int(v)))
+    else:
+        ctx = stage["ctx"]
+        for k, v in knobs_dict.items():
+            idx = fixed.knob_index(k)
+            ctx.knob[idx] = max(0, min(1023, int(v)))
+
+
+def _apply_stage_event(stage, kind, btn):
+    if stage["kind"] == "c":
+        if kind == "tap" and btn == 0:
+            stage["bypassed"] ^= 1
+            return []
+        return [csim.encode_event_byte(kind, btn)]
+    ctx = stage["ctx"]
+    mod = stage["mod"]
+    fn = getattr(mod, "on_tap" if kind == "tap" else "on_hold", None)
+    if fn is not None:
+        fn(ctx, btn)
+    elif kind == "tap" and btn == 0:
+        ctx.bypassed ^= 1
+    stage["bypassed"] = int(ctx.bypassed)
+    stage["rgb"] = [list(c) for c in ctx.rgb]
+    return []
+
+
+def _dispatch_live_action(stage, act_id):
+    if not stage or not act_id or act_id in ("none", "focus"):
+        return []
+    if act_id == "bypass":
+        stage["bypassed"] ^= 1
+        if stage["kind"] == "py":
+            stage["ctx"].bypassed = stage["bypassed"]
+        return []
+    if stage["bypassed"]:
+        return []
+    if act_id.startswith("tap_"):
+        vbtn = "abcd".index(act_id[-1])
+        if stage["kind"] == "c":
+            return [csim.encode_event_byte("tap", vbtn)]
+        fn = getattr(stage["mod"], "on_tap", None)
+        if fn is not None:
+            fn(stage["ctx"], vbtn)
+        stage["bypassed"] = int(stage["ctx"].bypassed)
+        stage["rgb"] = [list(c) for c in stage["ctx"].rgb]
+        return []
+    if act_id.startswith("hold_"):
+        vbtn = "abcd".index(act_id[-1])
+        if stage["kind"] == "c":
+            return [csim.encode_event_byte("hold", vbtn)]
+        fn = getattr(stage["mod"], "on_hold", None)
+        if fn is not None:
+            fn(stage["ctx"], vbtn)
+        stage["bypassed"] = int(stage["ctx"].bypassed)
+        stage["rgb"] = [list(c) for c in stage["ctx"].rgb]
+        return []
+    return []
+
+
+def _process_stage_chunk(stage, in_l, in_r, n_blocks, c_events):
+    """Processa n_blocks de 64 frames através de um estágio (in_l, in_r -> out_l, out_r)."""
+    block_sz = fixed.BLOCK
+    total_frames = n_blocks * block_sz
+    src_r = in_l if in_r is None else in_r
+    if stage["bypassed"]:
+        return list(in_l), list(src_r)
+
+    if stage["kind"] == "c":
+        if in_r is None:
+            mono = array.array("h", (fixed.clamp_s(int(v), 32767) for v in in_l))
+        else:
+            mono = array.array("h", (fixed.clamp_s((int(l) + int(r)) >> 1, 32767) for l, r in zip(in_l, in_r)))
+        pcm_bytes, rmeta = stage["host"].process(mono, stage["knobs16"], events=bytes(c_events))
+        stage["bypassed"] = int(rmeta["bypassed"])
+        stage["rgb"] = [list(c) for c in rmeta["rgb"]]
+        inter = array.array("h")
+        inter.frombytes(pcm_bytes)
+        return list(inter[0::2]), list(inter[1::2])
+
+    mod = stage["mod"]
+    ctx = stage["ctx"]
+    last_ctrl = stage["last_ctrl"]
+    ctrl_fn = getattr(mod, "control", None)
+    proc_fn = mod.process
+    out_l = [0] * total_frames
+    out_r = [0] * total_frames
+
+    for b in range(n_blocks):
+        i0 = b * block_sz
+        if ctx.bypassed:
+            out_l[i0:i0 + block_sz] = in_l[i0:i0 + block_sz]
+            out_r[i0:i0 + block_sz] = src_r[i0:i0 + block_sz]
+            continue
+        chg = 0
+        for k in range(15):
+            if abs(ctx.knob[k] - last_ctrl[k]) >= 8:
+                chg |= 1 << k
+                last_ctrl[k] = ctx.knob[k]
+        ctx.knob_changed |= chg
+        if ctrl_fn is not None:
+            ctrl_fn(ctx)
+        ctx.knob_changed = 0
+
+        left = list(in_l[i0:i0 + block_sz])
+        right = list(src_r[i0:i0 + block_sz])
+        proc_fn(ctx, left, right, block_sz)
+        out_l[i0:i0 + block_sz] = left
+        out_r[i0:i0 + block_sz] = right
+
+    stage["bypassed"] = int(ctx.bypassed)
+    stage["rgb"] = [list(c) for c in ctx.rgb]
+    return out_l, out_r
+
+
 def live_step_chunk(payload):
-    """Processa um chunk estéreo s16 interleaved e devolve (pcm_bytes, meta_dict) ou (None, err_dict)."""
-    knobs = payload.get("knobs") or {}
+    """Processa um chunk estéreo s16 interleaved (1 ou 2 efeitos com knobs separados)."""
+    knobs1 = payload.get("knobs1") if payload.get("knobs1") is not None else (payload.get("knobs") or {})
+    knobs2 = payload.get("knobs2") if payload.get("knobs2") is not None else (payload.get("knobs") or {})
     raw_events = payload.get("events") or []
     seek_ratio = payload.get("seek_ratio")
     req_frames = int(payload.get("frames") or (LIVE_CHUNK_BLOCKS * fixed.BLOCK))
     n_blocks = max(1, min(96, req_frames // fixed.BLOCK))
 
     with _LIVE_LOCK:
-        if not _LIVE["active"]:
+        stage1 = _LIVE.get("stage1")
+        stage2 = _LIVE.get("stage2")
+        if not _LIVE["active"] or stage1 is None:
             return None, {"ok": False, "error": "sessão em tempo real não iniciada"}
 
-        if _LIVE["kind"] == "c":
-            host = _LIVE["host"]
-            if host is None:
-                _LIVE["active"] = False
-                return None, {"ok": False, "error": "host C não iniciado"}
-            knobs16 = _LIVE["knobs16"]
-            for k, v in knobs.items():
-                idx = fixed.knob_index(k)
-                knobs16[idx] = max(0, min(1023, int(v)))
+        _apply_stage_knobs(stage1, knobs1)
+        if stage2 is not None:
+            _apply_stage_knobs(stage2, knobs2)
 
-            ev_bytes = bytearray()
+        if payload.get("buttons1") is not None:
+            _LIVE["buttons1"] = project.normalize_button_map(payload.get("buttons1"))
+        if payload.get("buttons2") is not None:
+            _LIVE["buttons2"] = project.normalize_button_map(payload.get("buttons2"))
+        bm1 = _LIVE.get("buttons1") or project.default_button_map(stage1["name"], bool(stage2), 0)
+        bm2 = (_LIVE.get("buttons2") or project.default_button_map(stage2["name"], True, 1)) if stage2 else {k: ["none", "none"] for k in project.BTN_KEYS}
+
+        if payload.get("master") is not None:
+            _LIVE["master_raw"] = max(0, min(1023, int(round(payload.get("master")))))
+        elif "MASTER" in knobs1:
+            _LIVE["master_raw"] = max(0, min(1023, int(round(knobs1["MASTER"]))))
+
+        c_ev1 = []
+        c_ev2 = []
+        try:
             for ev in raw_events:
                 txt = str(ev).strip().lower()
+                mb = re.fullmatch(r"byp:([01])", txt)
+                if mb:
+                    if mb.group(1) == "0":
+                        _dispatch_live_action(stage1, "bypass")
+                    elif stage2 is not None:
+                        _dispatch_live_action(stage2, "bypass")
+                    continue
                 m = re.fullmatch(r"(tap|hold):([abcd])", txt)
                 if not m:
                     continue
                 kind, btn_ch = m.group(1), m.group(2)
-                ev_bytes.append(csim.encode_event_byte(kind, "abcd".index(btn_ch)))
+                b_key = btn_ch.upper()
+                g_idx = 0 if kind == "tap" else 1
+                a1 = bm1.get(b_key, ["none", "none"])[g_idx]
+                c_ev1.extend(_dispatch_live_action(stage1, a1))
+                if stage2 is not None:
+                    a2 = bm2.get(b_key, ["none", "none"])[g_idx]
+                    c_ev2.extend(_dispatch_live_action(stage2, a2))
+        except Exception as exc:
+            _LIVE["active"] = False
+            _close_live_host_unlocked()
+            return None, {"ok": False, "error": "Erro em evento de footswitch: %s" % exc}
 
-            samples = _LIVE["samples"]
-            n_samples = len(samples)
-            pos = _LIVE["pos"]
-            if seek_ratio is not None:
-                sr = max(0.0, min(0.9999, float(seek_ratio)))
-                pos = (int(sr * n_samples) // fixed.BLOCK) * fixed.BLOCK
-
-            block_sz = fixed.BLOCK
-            in_arr = array.array("h")
-            for _ in range(n_blocks):
-                if pos >= n_samples:
-                    pos = 0
-                in_arr.extend(samples[pos:pos + block_sz])
-                pos += block_sz
-
-            try:
-                pcm_bytes, rmeta = host.process(in_arr, knobs16, events=bytes(ev_bytes))
-            except Exception as exc:
-                _LIVE["active"] = False
-                _close_live_host_unlocked()
-                return None, {"ok": False, "error": "Erro em tempo real (C): %s" % exc}
-
-            _LIVE["pos"] = pos
-            _LIVE["total_clips"] += int(rmeta["clips"])
-            meta = {
-                "pos": round(pos / float(n_samples), 4),
-                "pos_s": round(pos / float(fixed.FS), 2),
-                "dur_s": round(n_samples / float(fixed.FS), 2),
-                "peak_in": round(fixed.dbfs(rmeta["peak_in"]), 1),
-                "peak_out": round(fixed.dbfs(rmeta["peak_out"]), 1),
-                "clips": int(_LIVE["total_clips"]),
-                "chunk_clips": int(rmeta["clips"]),
-                "bypassed": int(rmeta["bypassed"]),
-                "rgb": [list(c) for c in rmeta["rgb"]],
-            }
-            return pcm_bytes, meta
-
-        if _LIVE["mod"] is None or _LIVE["ctx"] is None:
-            return None, {"ok": False, "error": "sessão em tempo real não iniciada"}
-        mod = _LIVE["mod"]
-        ctx = _LIVE["ctx"]
-        use_master = _LIVE["use_master"]
-        last_ctrl = _LIVE["last_ctrl"]
         samples = _LIVE["samples"]
         n_samples = len(samples)
         pos = _LIVE["pos"]
-
-        for k, v in knobs.items():
-            idx = fixed.knob_index(k)
-            ctx.knob[idx] = max(0, min(1023, int(v)))
-
-        for ev in raw_events:
-            txt = str(ev).strip().lower()
-            m = re.fullmatch(r"(tap|hold):([abcd])", txt)
-            if not m:
-                continue
-            kind, btn_ch = m.group(1), m.group(2)
-            btn = "abcd".index(btn_ch)
-            fn = getattr(mod, "on_tap" if kind == "tap" else "on_hold", None)
-            try:
-                if fn is not None:
-                    fn(ctx, btn)
-                elif kind == "tap" and btn == 0:
-                    ctx.bypassed ^= 1
-            except Exception as exc:
-                _LIVE["active"] = False
-                return None, {"ok": False, "error": "Erro em on_%s(%s): %s" % (kind, btn_ch.upper(), exc)}
-
         if seek_ratio is not None:
             sr = max(0.0, min(0.9999, float(seek_ratio)))
             pos = (int(sr * n_samples) // fixed.BLOCK) * fixed.BLOCK
 
-        ctrl_fn = getattr(mod, "control", None)
-        proc_fn = mod.process
-        mq12_fn = fixed.mq12
-        sc_fn = fixed.soft_clip
-        clamp_fn = fixed.clamp_s
         block_sz = fixed.BLOCK
-        pcm = array.array("h")
+        in_l = []
         peak_in = 0
-        peak_out = 0
-        chunk_clips = 0
+        for _ in range(n_blocks):
+            if pos >= n_samples:
+                pos = 0
+            seg = samples[pos:pos + block_sz]
+            pos += block_sz
+            for v in seg:
+                av = -v if v < 0 else v
+                if av > peak_in:
+                    peak_in = av
+            in_l.extend(seg)
 
         try:
-            for _ in range(n_blocks):
-                if pos >= n_samples:
-                    pos = 0
-                dry = samples[pos:pos + block_sz]
-                pos += block_sz
-                for v in dry:
-                    av = -v if v < 0 else v
-                    if av > peak_in:
-                        peak_in = av
-
-                if ctx.bypassed:
-                    for v in dry:
-                        cv = clamp_fn(v, 32767)
-                        av = -cv if cv < 0 else cv
-                        if av > peak_out:
-                            peak_out = av
-                        pcm.append(cv)
-                        pcm.append(cv)
-                    continue
-
-                chg = 0
-                for k in range(15):
-                    if abs(ctx.knob[k] - last_ctrl[k]) >= 8:
-                        chg |= 1 << k
-                        last_ctrl[k] = ctx.knob[k]
-                ctx.knob_changed |= chg
-                if ctrl_fn is not None:
-                    ctrl_fn(ctx)
-                ctx.knob_changed = 0
-
-                left = list(dry)
-                right = list(dry)
-                proc_fn(ctx, left, right, block_sz)
-
-                if use_master:
-                    g = ctx.knob[fixed.KNOB_MASTER] * 8
-                    for i in range(block_sz):
-                        lv = sc_fn(mq12_fn(left[i], g))
-                        rv = sc_fn(mq12_fn(right[i], g))
-                        if lv > 32767 or lv < -32767 or rv > 32767 or rv < -32767:
-                            chunk_clips += 1
-                        al = -lv if lv < 0 else lv
-                        ar = -rv if rv < 0 else rv
-                        if al > peak_out:
-                            peak_out = al
-                        if ar > peak_out:
-                            peak_out = ar
-                        pcm.append(clamp_fn(lv, 32767))
-                        pcm.append(clamp_fn(rv, 32767))
-                else:
-                    for i in range(block_sz):
-                        lv = left[i]
-                        rv = right[i]
-                        if lv > 32767 or lv < -32767 or rv > 32767 or rv < -32767:
-                            chunk_clips += 1
-                        al = -lv if lv < 0 else lv
-                        ar = -rv if rv < 0 else rv
-                        if al > peak_out:
-                            peak_out = al
-                        if ar > peak_out:
-                            peak_out = ar
-                        pcm.append(clamp_fn(lv, 32767))
-                        pcm.append(clamp_fn(rv, 32767))
+            out_l, out_r = _process_stage_chunk(stage1, in_l, None, n_blocks, c_ev1)
+            if stage2 is not None:
+                out_l, out_r = _process_stage_chunk(stage2, out_l, out_r, n_blocks, c_ev2)
         except fixed.Overflow32 as exc:
             _LIVE["active"] = False
+            _close_live_host_unlocked()
             return None, {"ok": False, "error": "Estouro de 32 bits em tempo real: %s" % exc}
         except Exception as exc:
             _LIVE["active"] = False
+            _close_live_host_unlocked()
             return None, {"ok": False, "error": "Erro em tempo real: %s" % exc}
+
+        mq12_fn = fixed.mq12
+        sc_fn = fixed.soft_clip
+        clamp_fn = fixed.clamp_s
+        use_master = _LIVE["use_master"]
+        g = _LIVE["master_raw"] * 8
+        pcm = array.array("h")
+        peak_out = 0
+        chunk_clips = 0
+        for lv, rv in zip(out_l, out_r):
+            if use_master:
+                lv = sc_fn(mq12_fn(lv, g))
+                rv = sc_fn(mq12_fn(rv, g))
+            if lv > 32767 or lv < -32767 or rv > 32767 or rv < -32767:
+                chunk_clips += 1
+            al = -lv if lv < 0 else lv
+            ar = -rv if rv < 0 else rv
+            if al > peak_out:
+                peak_out = al
+            if ar > peak_out:
+                peak_out = ar
+            pcm.append(clamp_fn(lv, 32767))
+            pcm.append(clamp_fn(rv, 32767))
 
         _LIVE["pos"] = pos
         _LIVE["total_clips"] += chunk_clips
@@ -1249,8 +1678,9 @@ def live_step_chunk(payload):
             "peak_out": round(fixed.dbfs(peak_out), 1),
             "clips": int(_LIVE["total_clips"]),
             "chunk_clips": int(chunk_clips),
-            "bypassed": int(ctx.bypassed),
-            "rgb": [list(c) for c in ctx.rgb],
+            "bypassed": int(stage1["bypassed"]),
+            "bypassed2": int(stage2["bypassed"]) if stage2 else 0,
+            "rgb": _combined_live_rgb(stage1, stage2, bm1, bm2),
         }
         return pcm.tobytes(), meta
 

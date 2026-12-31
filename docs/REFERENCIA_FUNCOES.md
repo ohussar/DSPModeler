@@ -60,6 +60,30 @@ Use a coluna **Constante (`PY`/`C`)** dentro do código (`ctx.knob[KNOB_GAIN]`, 
 | `KNOB_RANGES` | `dict[str, tuple]` | `PY + C + UI` | Faixa e escala do knob: `(min, max)` (`"int"`), `(min, max, "snap")` (inteiro com histerese `±10` ADC) ou `(min, max, "q12"\|"q15"\|"q8"\|"q4")`. |
 | `KNOB_CHOICES` | `dict[str, list[str]]` | `UI` (somente visual) | Lista de rótulos para exibir como dropdown sincronizado com o slider `snap` (ex.: `{"TYPE": ["Limpo", "Suave", "Duro"]}`). |
 | `DEFAULT_KNOBS` | `dict[str, int\|float]` | `PY + UI` | Posição inicial dos knobs no simulador e na interface (na escala de `KNOB_RANGES`, ou `0..1023` se sem range). |
+| `BUTTON_LABELS` | `dict[str, str]` | `UI` | Rótulos amigáveis exibidos no configurador de footswitches (**Press / Hold** de `A..D`) para ações extras de `on_tap` / `on_hold` (ex.: `{"tap_b": "Tap Tempo", "hold_c": "Congelar"}`). |
+
+### Configurando Footswitches (`on_tap`, `on_hold` e `BUTTON_LABELS`)
+
+Em cada cadeia, a interface **Tank-G FX Studio** permite remapear livremente o **Press (toque curto)** e o **Hold (~0,6 s)** de cada footswitch físico (**A, B, C, D**) para qualquer função de cada pedal — incluindo **Bypass**, **Focar Knobs** (em cadeia) ou **Nenhum** (caso não queira bypass em nenhum botão; o pedal fica sempre ativo).
+
+Em um slot Python, você pode nomear as ações extras declarando `BUTTON_LABELS`:
+
+```python
+BUTTON_LABELS = {
+    "tap_b": "Tap Tempo",
+    "hold_c": "Congelar Cauda",
+}
+
+def on_tap(ctx, button):
+    if button == FX_BTN_B:
+        ...
+
+def on_hold(ctx, button):
+    if button == FX_BTN_C:
+        ...
+```
+
+> As chaves válidas em `BUTTON_LABELS` são `tap_a`..`tap_d` e `hold_a`..`hold_d`. O mapeamento escolhido na interface é salvo em `banks.json`, enviado ao vivo via USB-MIDI SysEx (`0x06` / `0x01`) e persistido na Flash NOR da pedaleira.
 
 ---
 

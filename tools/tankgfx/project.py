@@ -25,6 +25,24 @@ KNOB_ENUM = ["KNOB_MASTER", "KNOB_RVB_DECAY", "KNOB_RVB_MIX", "KNOB_MOD_SPEED", 
              "KNOB_DLY_MIX", "KNOB_DLY_TIME", "KNOB_MOD_FX", "KNOB_VOLUME", "KNOB_GAIN",
              "KNOB_MIDDLE", "KNOB_NOISE_GATE", "KNOB_BASS", "KNOB_TYPE", "KNOB_TREBLE"]
 
+BTN_KEYS = ("A", "B", "C", "D")
+ACT_NAMES = ("none", "bypass", "focus", "tap_a", "tap_b", "tap_c", "tap_d",
+             "hold_a", "hold_b", "hold_c", "hold_d")
+ACT_TO_CODE = {n: i for i, n in enumerate(ACT_NAMES)}
+ACT_TO_C_ENUM = {
+    "none": "FX_ACT_NONE",
+    "bypass": "FX_ACT_BYPASS",
+    "focus": "FX_ACT_FOCUS",
+    "tap_a": "FX_ACT_TAP_A",
+    "tap_b": "FX_ACT_TAP_B",
+    "tap_c": "FX_ACT_TAP_C",
+    "tap_d": "FX_ACT_TAP_D",
+    "hold_a": "FX_ACT_HOLD_A",
+    "hold_b": "FX_ACT_HOLD_B",
+    "hold_c": "FX_ACT_HOLD_C",
+    "hold_d": "FX_ACT_HOLD_D",
+}
+
 
 class TgfxError(Exception):
     """Erro "esperado" de uso: a CLI mostra a mensagem sem traceback."""
@@ -79,18 +97,31 @@ def set_num_banks(n):
 
 # ---------------------------------------------------------------- efeitos existentes em firmware/slots
 
+FX_RAM_A_SIZE = 0x28000  # 160 KiB
+FX_RAM_B_SIZE = 0x30000  # 192 KiB
+
+
 class Effect(object):
-    def __init__(self, name, header, callbacks, knob_macro, knobs):
+    def __init__(self, name, header, callbacks, knob_macro, knobs, ram_a_bytes=None, ram_b_bytes=None):
         self.name = name
         self.header = header
         self.callbacks = callbacks      # subconjunto de CALLBACKS declarado no .h
         self.knob_macro = knob_macro    # 'POSTHAZE_KNOBS' ou None
         self.knobs = knobs              # lista de 'KNOB_X' usados
+        self.ram_a_bytes = ram_a_bytes  # int ou None (se não declarado)
+        self.ram_b_bytes = ram_b_bytes  # int ou None (se não declarado)
 
 
 def _strip_c_comments(text):
     text = re.sub(r"/\*.*?\*/", lambda m: re.sub(r"[^\n]", " ", m.group(0)), text, flags=re.S)
     return re.sub(r"//[^\n]*", "", text)
+
+
+def _parse_int_macro(text, macro_name):
+    m = re.search(r"#define\s+" + re.escape(macro_name) + r"\s+(0[xX][0-9a-fA-F]+|\d+)[uUlL]*\b", text)
+    if not m:
+        return None
+    return int(m.group(1), 0)
 
 
 def discover_effects():
@@ -108,7 +139,9 @@ def discover_effects():
         m = re.search(r"#define\s+" + macro + r"\b((?:.*\\\n)*.*)", text)
         if m:
             knobs = re.findall(r"KNOB_BIT\((KNOB_\w+)\)", m.group(1))
-        effects[name] = Effect(name, header, cbs, macro if m else None, knobs)
+        ram_a = _parse_int_macro(text, name.upper() + "_RAM_A_BYTES")
+        ram_b = _parse_int_macro(text, name.upper() + "_RAM_B_BYTES")
+        effects[name] = Effect(name, header, cbs, macro if m else None, knobs, ram_a_bytes=ram_a, ram_b_bytes=ram_b)
     return effects
 
 
@@ -128,6 +161,118 @@ def save_manifest(data):
     MANIFEST.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+def _eff_ram_pair(eff):
+    ra = eff.ram_a_bytes if eff.ram_a_bytes is not None else (FX_RAM_A_SIZE // 2)
+    rb = eff.ram_b_bytes if eff.ram_b_bytes is not None else (FX_RAM_B_SIZE // 2)
+    return ra, rb
+
+
+def _parse_action(val):
+    if val is None:
+        return "none"
+    if isinstance(val, int) and not isinstance(val, bool):
+        if 0 <= val < len(ACT_NAMES):
+            return ACT_NAMES[val]
+        raise TgfxError("código de ação de botão inválido: %r" % (val,))
+    s = str(val).strip().lower()
+    if s in ACT_TO_CODE:
+        return s
+    raise TgfxError("ação de botão desconhecida: %r (válidas: %s)" % (val, ", ".join(ACT_NAMES)))
+
+
+def normalize_button_map(raw):
+    """Converte dict {'A': [tap, hold], ...} ou lista de 4 pares para dict normalizado (ou None)."""
+    if raw is None:
+        return None
+    out = {k: ["none", "none"] for k in BTN_KEYS}
+    if isinstance(raw, list):
+        if len(raw) != 4:
+            raise TgfxError("mapa de botões em lista deve ter 4 pares [tap, hold]")
+        for i, pair in enumerate(raw):
+            if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+                raise TgfxError("botão %s deve ser um par [tap, hold]" % BTN_KEYS[i])
+            out[BTN_KEYS[i]] = [_parse_action(pair[0]), _parse_action(pair[1])]
+        return out
+    if isinstance(raw, dict):
+        for k, pair in raw.items():
+            kk = str(k).strip().upper()
+            if kk not in BTN_KEYS:
+                raise TgfxError("botão desconhecido no mapa: %r (use A, B, C ou D)" % (k,))
+            if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+                raise TgfxError("botão %s deve ser um par [tap, hold]" % kk)
+            out[kk] = [_parse_action(pair[0]), _parse_action(pair[1])]
+        return out
+    raise TgfxError("mapa de botões inválido: %r" % (raw,))
+
+
+def default_button_map(eff_name, is_chained, slot_idx, available_actions=None):
+    """Retorna o mapa padrão {'A': [tap, hold], ...} para um efeito (único ou em cadeia)."""
+    out = {k: ["none", "none"] for k in BTN_KEYS}
+    if not eff_name:
+        return out
+    avail = set(available_actions) if available_actions is not None else None
+
+    if not is_chained and slot_idx == 0:
+        if eff_name == "posthaze":
+            return {
+                "A": ["bypass", "hold_a"],
+                "B": ["tap_b", "none"],
+                "C": ["tap_c", "hold_c"],
+                "D": ["tap_d", "none"],
+            }
+        if eff_name == "harmonist":
+            return {
+                "A": ["bypass", "none"],
+                "B": ["tap_b", "none"],
+                "C": ["tap_c", "none"],
+                "D": ["tap_d", "none"],
+            }
+        if avail is not None:
+            return {
+                "A": ["bypass", "hold_a" if "hold_a" in avail else "none"],
+                "B": ["tap_b" if "tap_b" in avail else "none", "hold_b" if "hold_b" in avail else "none"],
+                "C": ["tap_c" if "tap_c" in avail else "none", "hold_c" if "hold_c" in avail else "none"],
+                "D": ["tap_d" if "tap_d" in avail else "none", "hold_d" if "hold_d" in avail else "none"],
+            }
+        return {
+            "A": ["bypass", "none"],
+            "B": ["none", "none"],
+            "C": ["none", "none"],
+            "D": ["none", "none"],
+        }
+
+    # Em cadeia:
+    if slot_idx == 0:
+        out["A"] = ["bypass", "focus"]
+        if eff_name == "posthaze":
+            out["C"] = ["tap_c", "tap_b"]
+        elif eff_name == "harmonist":
+            out["C"] = ["tap_b", "tap_d"]
+        elif avail is not None:
+            extras_tap = [a for a in ("tap_c", "tap_b", "tap_d") if a in avail]
+            extras_hold = [a for a in ("hold_c", "hold_b", "hold_d", "hold_a") if a in avail]
+            first_t = extras_tap[0] if extras_tap else "none"
+            second_candidates = [a for a in (extras_hold + extras_tap) if a != first_t]
+            second_h = second_candidates[0] if second_candidates else "none"
+            out["C"] = [first_t, second_h]
+        return out
+
+    # slot_idx == 1 (Pedal 2)
+    out["B"] = ["bypass", "focus"]
+    if eff_name == "posthaze":
+        out["D"] = ["tap_c", "tap_b"]
+    elif eff_name == "harmonist":
+        out["D"] = ["tap_d", "tap_b"]
+    elif avail is not None:
+        extras_tap = [a for a in ("tap_d", "tap_b", "tap_c") if a in avail]
+        extras_hold = [a for a in ("hold_d", "hold_b", "hold_c", "hold_a") if a in avail]
+        first_t = extras_tap[0] if extras_tap else "none"
+        second_candidates = [a for a in (extras_hold + extras_tap) if a != first_t]
+        second_h = second_candidates[0] if second_candidates else "none"
+        out["D"] = [first_t, second_h]
+    return out
+
+
 def validate_manifest(data, effects):
     banks = data.get("banks")
     n = num_banks()
@@ -135,12 +280,37 @@ def validate_manifest(data, effects):
         raise TgfxError("banks.json precisa ter exatamente %d bancos (FX_NUM_BANKS em fx_api.h)" % n)
     for i, b in enumerate(banks, 1):
         eff = b.get("effect")
+        eff2 = b.get("effect2")
         if eff is not None and eff not in effects:
             raise TgfxError("banco %d: efeito %r não existe em firmware/slots (efeitos: %s)"
                             % (i, eff, ", ".join(sorted(effects)) or "nenhum"))
+        if eff2 is not None:
+            if not eff:
+                raise TgfxError("banco %d: defina 'effect' antes de encadear 'effect2' (%r)" % (i, eff2))
+            if eff2 not in effects:
+                raise TgfxError("banco %d: efeito 2 %r não existe em firmware/slots (efeitos: %s)"
+                                % (i, eff2, ", ".join(sorted(effects)) or "nenhum"))
+            ra1, rb1 = _eff_ram_pair(effects[eff])
+            ra2, rb2 = _eff_ram_pair(effects[eff2])
+            ra1_aligned = (ra1 + 15) & ~15
+            rb1_aligned = (rb1 + 15) & ~15
+            if ra1_aligned + ra2 > FX_RAM_A_SIZE:
+                raise TgfxError(
+                    "banco %d: cadeia %s + %s excede RAM_A (%d + %d > %d bytes)"
+                    % (i, eff, eff2, ra1_aligned, ra2, FX_RAM_A_SIZE)
+                )
+            if rb1_aligned + rb2 > FX_RAM_B_SIZE:
+                raise TgfxError(
+                    "banco %d: cadeia %s + %s excede RAM_B (%d + %d > %d bytes)"
+                    % (i, eff, eff2, rb1_aligned, rb2, FX_RAM_B_SIZE)
+                )
         rgb = b.get("rgb")
         if not (isinstance(rgb, list) and len(rgb) == 3 and all(isinstance(c, int) and 0 <= c <= 255 for c in rgb)):
             raise TgfxError("banco %d: rgb deve ser [R, G, B] com 0..255" % i)
+        if b.get("buttons1") is not None:
+            normalize_button_map(b.get("buttons1"))
+        if b.get("buttons2") is not None:
+            normalize_button_map(b.get("buttons2"))
         try:
             segfont.parse_seg(b.get("seg", ""))
         except ValueError as exc:
@@ -149,45 +319,153 @@ def validate_manifest(data, effects):
 
 # ---------------------------------------------------------------- geração do fx_slots.c
 
+def catalog_list(effects):
+    """Lista determinística dos nomes de efeitos para atribuir IDs estáveis (0..N-1)."""
+    return sorted(effects.keys())
+
+
+def _normalize_knob_array(raw):
+    """Converte lista de 15/16 ints ou dict {KNOB_NAME: val} para lista de 16 ints 0..1023 (ou None)."""
+    if raw is None:
+        return None
+    out = [512] * 16
+    if isinstance(raw, list):
+        for i, v in enumerate(raw[:16]):
+            try:
+                out[i] = max(0, min(1023, int(round(v))))
+            except (TypeError, ValueError):
+                pass
+        return out
+    if isinstance(raw, dict):
+        any_valid = False
+        for k, v in raw.items():
+            try:
+                if str(k).isdigit():
+                    idx = int(k)
+                else:
+                    ek = knob_enum_name(str(k))
+                    idx = KNOB_ENUM.index(ek)
+                if 0 <= idx < 16:
+                    out[idx] = max(0, min(1023, int(round(v))))
+                    any_valid = True
+            except (TgfxError, TypeError, ValueError):
+                continue
+        return out if any_valid else None
+    return None
+
+
 def _safe_comment(text):
     return str(text).replace("/*", "/ *").replace("*/", "* /")
 
 
 def render_fx_slots(data, effects):
     banks = data["banks"]
-    used = []
-    for b in banks:
-        if b.get("effect") and b["effect"] not in used:
-            used.append(b["effect"])
+    catalog = catalog_list(effects)
+    cat_id = {name: idx for idx, name in enumerate(catalog)}
 
     out = []
     out.append("/* SPDX-License-Identifier: GPL-3.0-only\n"
                " * Copyright (C) 2026 tankg-fx-base contributors\n"
-               " * fx_slots.c: tabela de bancos (A + B = sobe de banco, C + D = desce de banco).\n"
+               " * fx_slots.c: catálogo de efeitos e tabela de bancos/cadeias padrão.\n"
                " *\n"
                " * " + GENERATED_MARK + " a partir de firmware/banks.json.\n"
                " * Não edite à mão: use `python tgfx.py assign ...` / `new ...` ou edite banks.json\n"
                " * e rode `python tgfx.py gen`.\n"
                " */\n")
     out.append('#include "fx_api.h"')
-    for name in used:
+    for name in catalog:
         out.append('#include "slots/%s.h"' % name)
     out.append("")
+
+    out.append("const struct fx_desc FX_CATALOG[] = {")
+    for idx, name in enumerate(catalog):
+        eff = effects[name]
+        ra, rb = _eff_ram_pair(eff)
+        out.append("    /* ID %d: %s */" % (idx, _safe_comment(name)))
+        out.append("    {")
+        out.append("        .id          = %du," % idx)
+        out.append("        .knobs       = %s," % (eff.knob_macro if eff.knob_macro else "0u"))
+        out.append("        .ram_a_bytes = %du," % ra)
+        out.append("        .ram_b_bytes = %du," % rb)
+        for cb in CALLBACKS:
+            has = cb in eff.callbacks
+            out.append("        .%-11s = %s," % (cb, ("%s_%s" % (eff.name, cb)) if has else "0"))
+        out.append("    },")
+    out.append("};")
+    out.append("const u32 FX_CATALOG_COUNT = %du;" % len(catalog))
+    out.append("")
+
+    out.append("const struct chain_slot FX_DEFAULT_CHAINS[FX_NUM_BANKS] = {")
+    for i, b in enumerate(banks, 1):
+        seg = segfont.parse_seg(b["seg"])
+        eff_name = b.get("effect")
+        eff2_name = b.get("effect2") if eff_name else None
+        id1 = cat_id[eff_name] if eff_name in cat_id else None
+        id2 = cat_id[eff2_name] if eff2_name in cat_id else None
+        r, g, bl = b["rgb"]
+        k1 = _normalize_knob_array(b.get("knobs1"))
+        k2 = _normalize_knob_array(b.get("knobs2"))
+        bm1 = normalize_button_map(b.get("buttons1")) or default_button_map(eff_name, bool(eff2_name), 0)
+        bm2 = (normalize_button_map(b.get("buttons2")) or default_button_map(eff2_name, True, 1)) if eff2_name else {k: ["none", "none"] for k in BTN_KEYS}
+        flags = []
+        if b.get("use_master", True):
+            flags.append("CHAIN_FLAG_MASTER")
+        if k1 is not None:
+            flags.append("CHAIN_FLAG_HAS_K1")
+        if k2 is not None:
+            flags.append("CHAIN_FLAG_HAS_K2")
+        flags.append("CHAIN_FLAG_HAS_BTNS")
+        flags_expr = " | ".join(flags) if flags else "0u"
+        bm1_expr = ", ".join("FX_BTN_PACK(%s, %s)" % (ACT_TO_C_ENUM[bm1[k][0]], ACT_TO_C_ENUM[bm1[k][1]]) for k in BTN_KEYS)
+        bm2_expr = ", ".join("FX_BTN_PACK(%s, %s)" % (ACT_TO_C_ENUM[bm2[k][0]], ACT_TO_C_ENUM[bm2[k][1]]) for k in BTN_KEYS)
+        out.append("    /* Cadeia %d (display 0x%02X): %s%s */" % (
+            i, seg, _safe_comment(eff_name or "vazio"),
+            (" -> " + _safe_comment(eff2_name)) if eff2_name else "",
+        ))
+        out.append("    {")
+        out.append("        .fx1_id     = %s," % ("%du" % id1 if id1 is not None else "FX_ID_NONE"))
+        out.append("        .fx2_id     = %s," % ("%du" % id2 if id2 is not None else "FX_ID_NONE"))
+        out.append("        .seg        = %s," % segfont.c_expr(seg))
+        out.append("        .rgb        = { %du, %du, %du }," % (r, g, bl))
+        out.append("        .flags      = %s," % flags_expr)
+        out.append("        .knob_focus = 3u,")
+        out.append("        .btn_map    = { { %s }, { %s } }," % (bm1_expr, bm2_expr))
+        out.append("        .knobs1     = { %s }," % ", ".join("%du" % v for v in (k1 if k1 is not None else [0] * 16)))
+        out.append("        .knobs2     = { %s }," % ", ".join("%du" % v for v in (k2 if k2 is not None else [0] * 16)))
+        out.append("    },")
+    out.append("};")
+    out.append("")
+
     out.append("const struct fx_bank FX_BANKS[FX_NUM_BANKS] = {")
     for i, b in enumerate(banks, 1):
         seg = segfont.parse_seg(b["seg"])
         eff = effects[b["effect"]] if b.get("effect") else None
+        eff2 = effects[b["effect2"]] if (eff is not None and b.get("effect2")) else None
         r, g, bl = b["rgb"]
-        label = _safe_comment(b.get("effect") or "pass-through (vazio)")
+        if eff and eff2:
+            label = _safe_comment("%s -> %s (cadeia)" % (eff.name, eff2.name))
+            ra1, rb1 = _eff_ram_pair(eff)
+            ram_a_split = (ra1 + 15) & ~15
+            ram_b_split = (rb1 + 15) & ~15
+        else:
+            label = _safe_comment(b.get("effect") or "pass-through (vazio)")
+            ram_a_split = 0
+            ram_b_split = 0
         out.append("    /* Banco %d (display 0x%02X): %s */" % (i, seg, label))
         out.append("    {")
-        out.append("        .seg        = %s," % segfont.c_expr(seg))
-        out.append("        .rgb        = { %du, %du, %du }," % (r, g, bl))
-        out.append("        .knobs      = %s," % (eff.knob_macro if (eff and eff.knob_macro) else "0u"))
-        out.append("        .use_master = %du," % (1 if b.get("use_master", True) else 0))
+        out.append("        .seg         = %s," % segfont.c_expr(seg))
+        out.append("        .rgb         = { %du, %du, %du }," % (r, g, bl))
+        out.append("        .knobs       = %s," % (eff.knob_macro if (eff and eff.knob_macro) else "0u"))
+        out.append("        .knobs2      = %s," % (eff2.knob_macro if (eff2 and eff2.knob_macro) else "0u"))
+        out.append("        .use_master  = %du," % (1 if b.get("use_master", True) else 0))
+        out.append("        .ram_a_split = %du," % ram_a_split)
+        out.append("        .ram_b_split = %du," % ram_b_split)
         for cb in CALLBACKS:
             has = eff is not None and cb in eff.callbacks
-            out.append("        .%-10s = %s," % (cb, ("%s_%s" % (eff.name, cb)) if has else "0"))
+            out.append("        .%-11s = %s," % (cb, ("%s_%s" % (eff.name, cb)) if has else "0"))
+        for cb in CALLBACKS:
+            has2 = eff2 is not None and cb in eff2.callbacks
+            out.append("        .%-11s = %s," % (cb + "2", ("%s_%s" % (eff2.name, cb)) if has2 else "0"))
         out.append("    },")
     out.append("};")
     out.append("")

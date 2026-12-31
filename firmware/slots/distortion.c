@@ -11,6 +11,7 @@ struct distortion_state {
     s32 low_pass_q15;
     s32 lp;
     s32 frequency;
+    s32 octave_on;
     u32 _eq0_key;
     struct fx_biquad _eq0;
 };
@@ -24,6 +25,7 @@ void distortion_init(struct fx_ctx *ctx)
     st->low_pass_q15 = 4096;
     st->lp = 4096;
     st->frequency = 4096;
+    st->octave_on = 0;
 }
 
 void distortion_control(struct fx_ctx *ctx)
@@ -39,6 +41,7 @@ void distortion_process(struct fx_ctx *ctx, s32 *left_buf, s32 *right_buf, u32 n
     struct distortion_state *st = (struct distortion_state *)ctx->state;
     s32 d = 0;
     u32 i = 0;
+    s32 y = 0;
     for (i = 0; i < num_frames; i++) {
         st->drive_x256 = fx_glide8(st->drive_x256, st->drive_q12, (u32)(6));
         d = st->drive_x256;
@@ -58,14 +61,30 @@ void distortion_process(struct fx_ctx *ctx, s32 *left_buf, s32 *right_buf, u32 n
             left_buf[i] = _eq_l;
             right_buf[i] = _eq_r;
         }
-        left_buf[i] = mq15(clamp_s(mq12(st->lp, d), 28576), 16384);
-        right_buf[i] = mq15(clamp_s(mq12(st->lp, d), 28576), 16384);
+        y = mq15(clamp_s(mq12(st->lp, d), 28576), 16384);
+        if (st->octave_on) {
+            y = fx_abs(y);
+        }
+        left_buf[i] = y;
+        right_buf[i] = y;
     }
 }
 
 void distortion_on_tap(struct fx_ctx *ctx, u32 button)
 {
-    if (button == FX_BTN_A) ctx->bypassed ^= 1u;
+    struct distortion_state *st = (struct distortion_state *)ctx->state;
+    if (button == FX_BTN_B) {
+        st->octave_on ^= 1;
+        if (st->octave_on) {
+            ctx->rgb[1][0] = 64;
+            ctx->rgb[1][1] = 24;
+            ctx->rgb[1][2] = 0;
+        } else {
+            ctx->rgb[1][0] = 0;
+            ctx->rgb[1][1] = 0;
+            ctx->rgb[1][2] = 0;
+        }
+    }
 }
 
 void distortion_on_hold(struct fx_ctx *ctx, u32 button)

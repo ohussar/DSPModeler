@@ -53,7 +53,7 @@ TYPE_MAP = {
     "int": "s32",
 }
 
-META_GLOBALS = {"USE_MASTER", "KNOBS", "KNOB_LABELS", "KNOB_RANGES", "DEFAULT_KNOBS", "STATE", "STATE_TYPES", "RAM_A", "RAM_B"}
+META_GLOBALS = {"USE_MASTER", "KNOBS", "KNOB_LABELS", "KNOB_RANGES", "DEFAULT_KNOBS", "BUTTON_LABELS", "STATE", "STATE_TYPES", "RAM_A", "RAM_B"}
 
 
 class TranspileError(project.TgfxError):
@@ -430,7 +430,7 @@ class _SlotTranspiler(object):
                             self.err(k_node, "chave de KNOB_RANGES deve ser string")
                         enum_name = project.knob_enum_name(k_node.value)
                         self.knob_ranges[fixed.knob_index(enum_name)] = self._parse_knob_range_node(enum_name, v_node)
-                elif key == "USE_MASTER" or key == "DEFAULT_KNOBS" or key == "KNOB_CHOICES":
+                elif key == "USE_MASTER" or key == "DEFAULT_KNOBS" or key == "KNOB_CHOICES" or key == "BUTTON_LABELS":
                     continue
                 elif key == "STATE":
                     self.state_fields.update(_parse_schema_dict(val, self.consts, self.path, is_ram=False))
@@ -1130,6 +1130,8 @@ class _SlotTranspiler(object):
             "",
             '#include "../fx_api.h"',
             "",
+            "#define %s_RAM_A_BYTES %du" % (self.NAME, self.ram_a_bytes),
+            "#define %s_RAM_B_BYTES %du" % (self.NAME, self.ram_b_bytes),
             "#define %s_KNOBS ( %s )" % (self.NAME, knobs_expr),
             "",
             "void %s_init(struct fx_ctx *ctx);" % self.name,

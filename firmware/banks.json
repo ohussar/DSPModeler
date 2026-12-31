@@ -7,8 +7,81 @@
         36,
         64
       ],
-      "effect": "posthaze",
-      "use_master": true
+      "effect": "distortion",
+      "use_master": true,
+      "effect2": "doubler",
+      "knobs1": [
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512
+      ],
+      "knobs2": [
+        512,
+        512,
+        512,
+        79,
+        512,
+        512,
+        512,
+        0,
+        1023,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512
+      ],
+      "buttons1": {
+        "A": [
+          "bypass",
+          "focus"
+        ],
+        "B": [
+          "none",
+          "none"
+        ],
+        "C": [
+          "none",
+          "tap_b"
+        ],
+        "D": [
+          "none",
+          "none"
+        ]
+      },
+      "buttons2": {
+        "A": [
+          "none",
+          "none"
+        ],
+        "B": [
+          "bypass",
+          "focus"
+        ],
+        "C": [
+          "none",
+          "none"
+        ],
+        "D": [
+          "none",
+          "none"
+        ]
+      }
     },
     {
       "seg": "H",
@@ -17,8 +90,81 @@
         56,
         18
       ],
-      "effect": "harmonist",
-      "use_master": true
+      "effect": "distortion",
+      "use_master": true,
+      "effect2": "harmonist",
+      "knobs1": [
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        83,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512
+      ],
+      "knobs2": [
+        512,
+        640,
+        1023,
+        512,
+        512,
+        0,
+        512,
+        39,
+        512,
+        512,
+        512,
+        512,
+        512,
+        640,
+        512,
+        512
+      ],
+      "buttons1": {
+        "A": [
+          "bypass",
+          "focus"
+        ],
+        "B": [
+          "none",
+          "none"
+        ],
+        "C": [
+          "tap_b",
+          "none"
+        ],
+        "D": [
+          "none",
+          "none"
+        ]
+      },
+      "buttons2": {
+        "A": [
+          "none",
+          "none"
+        ],
+        "B": [
+          "bypass",
+          "focus"
+        ],
+        "C": [
+          "none",
+          "none"
+        ],
+        "D": [
+          "tap_d",
+          "tap_b"
+        ]
+      }
     },
     {
       "seg": "d",
@@ -28,7 +174,43 @@
         0
       ],
       "effect": "distortion",
-      "use_master": true
+      "use_master": true,
+      "knobs1": [
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512
+      ],
+      "buttons1": {
+        "A": [
+          "bypass",
+          "none"
+        ],
+        "B": [
+          "tap_b",
+          "none"
+        ],
+        "C": [
+          "none",
+          "none"
+        ],
+        "D": [
+          "none",
+          "none"
+        ]
+      }
     },
     {
       "seg": "A",
@@ -38,7 +220,172 @@
         32
       ],
       "effect": "rotary",
-      "use_master": true
+      "use_master": true,
+      "knobs1": [
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512
+      ],
+      "buttons1": {
+        "A": [
+          "bypass",
+          "none"
+        ],
+        "B": [
+          "none",
+          "none"
+        ],
+        "C": [
+          "none",
+          "none"
+        ],
+        "D": [
+          "none",
+          "none"
+        ]
+      }
+    },
+    {
+      "seg": "5",
+      "rgb": [
+        56,
+        28,
+        0
+      ],
+      "effect": "rotary",
+      "use_master": true,
+      "knobs1": [
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512
+      ],
+      "buttons1": {
+        "A": [
+          "bypass",
+          "none"
+        ],
+        "B": [
+          "none",
+          "none"
+        ],
+        "C": [
+          "none",
+          "none"
+        ],
+        "D": [
+          "none",
+          "none"
+        ]
+      }
+    },
+    {
+      "seg": "6",
+      "rgb": [
+        8,
+        48,
+        48
+      ],
+      "effect": "posthaze",
+      "use_master": true,
+      "effect2": "rotary",
+      "knobs1": [
+        1023,
+        1023,
+        169,
+        448,
+        512,
+        1023,
+        337,
+        1023,
+        512,
+        512,
+        1023,
+        332,
+        1023,
+        1023,
+        512,
+        512
+      ],
+      "knobs2": [
+        1023,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512,
+        512
+      ],
+      "buttons1": {
+        "A": [
+          "bypass",
+          "focus"
+        ],
+        "B": [
+          "none",
+          "none"
+        ],
+        "C": [
+          "tap_c",
+          "tap_b"
+        ],
+        "D": [
+          "tap_d",
+          "none"
+        ]
+      },
+      "buttons2": {
+        "A": [
+          "none",
+          "none"
+        ],
+        "B": [
+          "bypass",
+          "none"
+        ],
+        "C": [
+          "none",
+          "none"
+        ],
+        "D": [
+          "none",
+          "none"
+        ]
+      }
     }
   ]
 }

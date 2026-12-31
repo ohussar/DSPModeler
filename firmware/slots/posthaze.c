@@ -127,6 +127,7 @@ struct posthaze_state {
     u32 swell_duck_ticks;   /* contagem regressiva de duck durante os 46 ms de look-ahead */
     u32 swell_holdoff_ticks;/* tempo refratário que evita redisparo na mesma nota */
     u32 lookahead_write_idx;/* ponteiro circular do buffer look-ahead */
+    u8  swell_gate_open;    /* 0 = aguardando nota em silêncio (swell fechado em 0) */
 
     /* Gerador de cordas: filtro final e fases dos pitch-shifters +/-1 oitava */
     s32 strings_tone_lp;
@@ -181,7 +182,9 @@ struct posthaze_state {
 
 /* Verificações em tempo de compilação: garantem que nada excede a RAM reservada */
 typedef char posthaze_ram_a_fits[(sizeof(struct posthaze_ram_a) <= FX_RAM_A_SIZE) ? 1 : -1];
+typedef char posthaze_ram_a_decl_ok[(sizeof(struct posthaze_ram_a) <= POSTHAZE_RAM_A_BYTES) ? 1 : -1];
 typedef char posthaze_ram_b_fits[(DRONE_BUF_LEN * sizeof(s16) <= FX_RAM_B_SIZE) ? 1 : -1];
+typedef char posthaze_ram_b_decl_ok[(DRONE_BUF_LEN * sizeof(s16) <= POSTHAZE_RAM_B_BYTES) ? 1 : -1];
 typedef char posthaze_state_fits[(sizeof(struct posthaze_state) <= FX_STATE_SIZE) ? 1 : -1];
 
 /* ------------------------------------------------------------------ utilitários DSP inline */
@@ -268,7 +271,7 @@ static void posthaze_toggle_drone(struct fx_ctx *ctx, struct posthaze_state *st)
     u32 grain_idx, loop_len, max_offset;
     st->drone_enabled ^= 1u;
     if (st->drone_enabled) {
-        loop_len = (st->drone_recorded_samples > 46000u) ? 44100u
+        loop_len = (st->drone_recorded_samples > 24000u) ? 22050u
                  : (st->drone_recorded_samples > 4096u)  ? (st->drone_recorded_samples - 1024u)
                                                          : 3072u;
         st->drone_loop_len = loop_len;
@@ -299,7 +302,7 @@ void posthaze_init(struct fx_ctx *ctx)
 
     st->comp_gain_q20      = 9011 << 8;     /* ~2,2x abaixo do limiar */
     st->comp_target_q12    = 9011;
-    st->swell_gain_q24     = 4096u << 12;   /* swell totalmente aberto */
+    st->swell_gain_q24     = 0u;            /* abre em 100% se Crescendo estiver desligado */
     st->swell_makeup_q12   = 4096;
     st->echo_cur_len_q8    = 8000u << 8;    /* ~360 ms inicial */
     st->echo_target_len_q8 = 8000u << 8;
@@ -356,8 +359,12 @@ void posthaze_on_hold(struct fx_ctx *ctx, u32 button)
         posthaze_toggle_drone(ctx, st);
         return;
     case FX_BTN_C:
-        if (!st->echo_enabled) st->echo_enabled = 1u;
-        st->echo_infinite_enabled ^= 1u;
+        if (st->echo_enabled) {
+            st->echo_infinite_enabled ^= 1u;
+        } else {
+            st->echo_enabled = 1u;
+            st->echo_infinite_enabled = 1u;
+        }
         break;
     case FX_BTN_D:
         st->strings_enabled ^= 1u;
@@ -492,23 +499,40 @@ void posthaze_process(struct fx_ctx *ctx, s32 *left_buf, s32 *right_buf, u32 num
                 st->swell_gain_q24      = 4096u << 12;
                 st->swell_duck_ticks    = 0u;
                 st->swell_holdoff_ticks = 0u;
+                st->swell_gate_open     = 1u;
                 swelled_in              = compressed_in;
             } else {
-                if (st->swell_holdoff_ticks) {
-                    st->swell_holdoff_ticks--;
-                } else if (st->swell_fast_env > (st->swell_slow_env_q4 >> 3) + 250
-                           && st->swell_fast_env > 500) {
-                    st->swell_duck_ticks    = LOOKAHEAD_BUF_LEN;
-                    st->swell_holdoff_ticks = 1500u;
-                }
+                if (!st->swell_gate_open) {
+                    /* Em silêncio, mantém o swell fechado em 0 para nenhuma palhetada sutil passar direto */
+                    st->swell_gain_q24 -= st->swell_gain_q24 >> 7;
+                    if (st->swell_gain_q24 < 128u) st->swell_gain_q24 = 0u;
+                    if (st->swell_fast_env >= 110) {
+                        st->swell_gate_open     = 1u;
+                        st->swell_duck_ticks    = LOOKAHEAD_BUF_LEN;
+                        st->swell_holdoff_ticks = 1500u;
+                    }
+                } else if (st->swell_fast_env < 70) {
+                    /* Voltou ao silêncio: fecha suavemente e rearma para a próxima nota */
+                    st->swell_gate_open     = 0u;
+                    st->swell_duck_ticks    = 0u;
+                    st->swell_holdoff_ticks = 0u;
+                } else {
+                    if (st->swell_holdoff_ticks) {
+                        st->swell_holdoff_ticks--;
+                    } else if (st->swell_fast_env > (st->swell_slow_env_q4 >> 4) + (st->swell_slow_env_q4 >> 5) + 80
+                               && st->swell_fast_env > 150) {
+                        st->swell_duck_ticks    = LOOKAHEAD_BUF_LEN;
+                        st->swell_holdoff_ticks = 1500u;
+                    }
 
-                if (st->swell_duck_ticks) {
-                    st->swell_duck_ticks--;
-                    if (st->swell_gain_q24 > (256u << 12))
-                        st->swell_gain_q24 -= (st->swell_gain_q24 - (256u << 12)) >> 7;
-                } else if (st->swell_gain_q24 < (4096u << 12)) {
-                    u32 next_gain = st->swell_gain_q24 + st->swell_rate_q24;
-                    st->swell_gain_q24 = (next_gain > (4096u << 12)) ? (4096u << 12) : next_gain;
+                    if (st->swell_duck_ticks) {
+                        st->swell_duck_ticks--;
+                        st->swell_gain_q24 -= st->swell_gain_q24 >> 6;
+                        if (st->swell_gain_q24 < 64u) st->swell_gain_q24 = 0u;
+                    } else if (st->swell_gain_q24 < (4096u << 12)) {
+                        u32 next_gain = st->swell_gain_q24 + st->swell_rate_q24;
+                        st->swell_gain_q24 = (next_gain > (4096u << 12)) ? (4096u << 12) : next_gain;
+                    }
                 }
                 {
                     /* Curva entre linear e quadrática para sensação natural de pedal de volume */
@@ -554,9 +578,10 @@ void posthaze_process(struct fx_ctx *ctx, s32 *left_buf, s32 *right_buf, u32 num
             live_strings = st->strings_tone_lp;
         }
 
-        /* --- 5. Drone granular infinito (grava desligado, congela 4 grãos quando ligado) --- */
+        /* --- 5. Drone granular infinito (grava o sinal de cordas desligado, congela 4 grãos ligado) --- */
         if (!st->drone_enabled && (st->drone_fade_q20 >> 8) < 8) {
-            s32 rec_sample = clamp_s(swelled_in, 32767);
+            /* ~0,7x (2867/4096) + soft_clip evita saturar o buffer s16 com as oitavas somadas */
+            s32 rec_sample = soft_clip(mq12(live_strings, 2867));
             if (st->drone_rejoin_fade < 256u) {
                 rec_sample = (rec_sample * (s32)st->drone_rejoin_fade) >> 8;
                 st->drone_rejoin_fade++;

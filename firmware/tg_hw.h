@@ -21,6 +21,7 @@
 #define PA 0u
 #define PB 1u
 #define PC 2u
+#define PD 3u
 #define PH 7u
 
 #define P_OUT 0x00u   /* nível de saída */
@@ -52,6 +53,7 @@
 
 #define SW_COMBO_BANK_UP   (SW_A | SW_B)   /* sobe de banco */
 #define SW_COMBO_BANK_DOWN (SW_C | SW_D)   /* desce de banco */
+#define SW_COMBO_SAVE      (SW_A | SW_C)   /* salva snapshot das cadeias (segurar ~1,5 s) */
 #define SW_COMBO_LOADER    (SW_A | SW_D)   /* escape hatch: entra no loader USB após 2 s */
 #define SW_COMBO_HANG_TEST (SW_B | SW_C)   /* escape hatch: teste de travamento (watchdog) após 5 s */
 
@@ -72,12 +74,23 @@
 #define ALNK_RX_PND  0x20u
 
 /* Clocks, mapeamento de pinos e ADC dos 2 multiplexadores 4051. */
-#define CLK_CON2   R32(0x10014u)
-#define IOMAP_CON1 R32(0x51020u)
-#define IOMAP_CON5 R32(0x51030u)
-#define ADC_CON    R32(0x13100u)
-#define ADC_RES    R32(0x13104u)
-#define WLA_CON0   R32(0x11900u)
+#define CLK_CON2       R32(0x10014u)
+#define IOMAP_CON0     R32(0x5101Cu)
+#define IOMAP_CON1     R32(0x51020u)
+#define IOMAP_CON5     R32(0x51030u)
+#define ADC_CON        R32(0x13100u)
+#define ADC_RES        R32(0x13104u)
+#define WLA_CON0       R32(0x11900u)
+
+/* Diagnóstico e acesso à Flash NOR (SFC / SPI0). */
+#define SFC_CON_REG      R32(0x40200u)
+#define SFCENC_CON_REG   R32(0x40300u)
+#define SFCENC_KEY_REG   R32(0x40304u)
+#define SPI0_CON_REG     R32(0x11C00u)
+
+/* Setor reservado (4 KiB) na área VM para salvar o chain_store. */
+#define FLASH_STORE_ADDR 0x0BC000u
+#define FLASH_STORE_SIZE 0x1000u
 
 /* ------------------------------------------------------------------ SPI1 (12 LEDs RGB em ordem GRB) */
 #define SPI1   0x11D00u
@@ -110,7 +123,7 @@
  *   0x01C30000..0x01C307FF  TXB / RXB     buffers ping-pong de DMA I2S
  *   0x01C38000..0x01C38FFF  ZBUF          buffer de zeros para calibrar baud do SPI1
  *   0x01C3A000..0x01C3AFFF  RBUF          quadro SPI1 dos anéis RGB
- *   0x01C3B000..0x01C3BFFF  STATE         estado do motor + 2 KiB de state do slot ativo
+ *   0x01C3B000..0x01C3EFFF  STATE         estado do motor + 2x 2 KiB de state (FX1/FX2)
  *   0x01C3F000..0x01C3F3FF  STAT          bloco de telemetria lido por 4_READ_REPORT.bat
  *   0x01C40000..0x01C43FFF  .bss          variáveis globais zeradas (limite checado no build)
  *   0x01C44000..0x01C73FFF  FX_MEM_AUX    (192 KiB) arena exclusiva do slot ativo (ram_b)

@@ -8,6 +8,7 @@ from tankgfx.fixed import *
 
 USE_MASTER = True
 KNOBS = ["GAIN", "TREBLE", "MIDDLE"]
+BUTTON_LABELS = {"tap_b": "Octave (abs)"}
 DEFAULT_KNOBS = {"GAIN": 512, "MIDDLE": 512}
 
 def init(ctx):
@@ -17,6 +18,20 @@ def init(ctx):
     st.low_pass_q15 = 4096
     st.lp = 4096
     st.frequency = 4096
+    st.octave_on = 0
+
+def on_tap(ctx, button):
+    st = ctx.state
+    if button == FX_BTN_B:
+        st.octave_on ^= 1
+        if st.octave_on:
+            ctx.rgb[1][0] = 64
+            ctx.rgb[1][1] = 24
+            ctx.rgb[1][2] = 0
+        else:
+            ctx.rgb[1][0] = 0
+            ctx.rgb[1][1] = 0
+            ctx.rgb[1][2] = 0
 
 def control(ctx):
     ctx.state.drive_q12 = knob_q12(ctx, KNOB_GAIN) >> 1
@@ -30,8 +45,11 @@ def process(ctx, L, R, n):
         d = st.drive_x256
         st.lp = lp_next(st.lp, L[i], st.low_pass_q15)
         L[i], R[i] = eq_dip_lr(st, st.lp, st.lp, st.frequency, 3, q=2.0)
-        L[i] = mq15(clamp_s(mq12(st.lp, d), 28576), 16384)
-        R[i] = mq15(clamp_s(mq12(st.lp, d), 28576), 16384)
+        y = mq15(clamp_s(mq12(st.lp, d), 28576), 16384)
+        if st.octave_on:
+            y = abs(y)
+        L[i] = y
+        R[i] = y
 
 
 

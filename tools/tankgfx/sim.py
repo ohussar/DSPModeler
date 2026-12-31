@@ -233,7 +233,7 @@ def configure_ctx_knobs(ctx, mod, knobs_override=None):
         ctx.knob[idx] = max(0, min(1023, int(val)))
 
 
-def run_effect(mod, samples, knobs=None, sweeps=None, events=None, master=None, tail_s=1.0):
+def run_effect(mod, samples, knobs=None, sweeps=None, events=None, master=None, tail_s=1.0, in_r=None):
     """Processa 'samples' (lista Q15) com o efeito 'mod'. Devolve dict com out_l, out_r e estatísticas."""
     ctx = Ctx()
     configure_ctx_knobs(ctx, mod, knobs)
@@ -242,7 +242,11 @@ def run_effect(mod, samples, knobs=None, sweeps=None, events=None, master=None, 
     n_in = len(samples)
     total = n_in + int(tail_s * FS)
     total = (total + BLOCK - 1) // BLOCK * BLOCK
-    sig = list(samples) + [0] * (total - n_in)
+    sig_l = list(samples) + [0] * (total - n_in)
+    if in_r is not None:
+        sig_r = list(in_r[:n_in]) + [0] * (total - min(n_in, len(in_r)))
+    else:
+        sig_r = sig_l
     out_l = [0] * total
     out_r = [0] * total
     nblocks = total // BLOCK
@@ -284,12 +288,13 @@ def run_effect(mod, samples, knobs=None, sweeps=None, events=None, master=None, 
                     ctx.bypassed ^= 1
 
             i0 = b * BLOCK
-            dry = sig[i0:i0 + BLOCK]
-            left = list(dry)
-            right = list(dry)            # a entrada é mono: o motor entrega L = R
+            dry_l = sig_l[i0:i0 + BLOCK]
+            dry_r = sig_r[i0:i0 + BLOCK]
+            left = list(dry_l)
+            right = list(dry_r)
             if ctx.bypassed:
-                out_l[i0:i0 + BLOCK] = dry
-                out_r[i0:i0 + BLOCK] = dry
+                out_l[i0:i0 + BLOCK] = dry_l
+                out_r[i0:i0 + BLOCK] = dry_r
                 continue
 
             chg = 0

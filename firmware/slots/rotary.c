@@ -29,7 +29,7 @@ void rotary_init(struct fx_ctx *ctx)
     struct rotary_ram_a *ram_a = (struct rotary_ram_a *)ctx->ram_a;
     st->target_q12 = 4096;
     st->speed = 1;
-    st->delay = 221;
+    st->delay = 1;
     fx_zero(ram_a->bufL, sizeof(ram_a->bufL));
     fx_zero(ram_a->bufR, sizeof(ram_a->bufR));
     st->counter = 0;
@@ -41,7 +41,7 @@ void rotary_control(struct fx_ctx *ctx)
     struct rotary_state *st = (struct rotary_state *)ctx->state;
     st->target_q12 = ((s32)fx_knob_q12(ctx, (u32)(KNOB_VOLUME)) << 1);
     st->speed = fx_knob_map(ctx, KNOB_MOD_SPEED, 41, 98304);
-    st->delay = fx_knob_map(ctx, KNOB_MOD_FX, 1, 2047);
+    st->delay = fx_knob_map(ctx, KNOB_MOD_FX, 0, 2047);
 }
 
 void rotary_process(struct fx_ctx *ctx, s32 *left_buf, s32 *right_buf, u32 num_frames)
@@ -51,26 +51,28 @@ void rotary_process(struct fx_ctx *ctx, s32 *left_buf, s32 *right_buf, u32 num_f
     s32 Lbuff = 0;
     s32 Rbuff = 0;
     s32 c = 0;
-    s32 g = 0;
     u32 i = 0;
     s32 l = 0;
     s32 r = 0;
     s32 s = 0;
     for (i = 0; i < num_frames; i++) {
-        r = ((st->w - st->delay) & BUFF_MASK);
-        Lbuff = (ram_a->bufL[r] >> 1);
-        Rbuff = (ram_a->bufR[r] >> 1);
-        ram_a->bufL[st->w] = (s16)(clamp_s(left_buf[i], 32767));
-        ram_a->bufR[st->w] = (s16)(clamp_s(right_buf[i], 32767));
-        st->w = ((st->w + 1) & BUFF_MASK);
+        Lbuff = 0;
+        Rbuff = 0;
+        if (st->delay > 0) {
+            r = ((st->w - st->delay) & BUFF_MASK);
+            Lbuff = (ram_a->bufL[r] >> 1);
+            Rbuff = (ram_a->bufR[r] >> 1);
+            ram_a->bufL[st->w] = (s16)(clamp_s(left_buf[i], 32767));
+            ram_a->bufR[st->w] = (s16)(clamp_s(right_buf[i], 32767));
+            st->w = ((st->w + 1) & BUFF_MASK);
+        }
         st->counter = (u32)((st->counter + (mq15(65536, st->speed) << 2)));
-        g = st->target_q12;
         s = fx_sin_q12((u32)(st->counter));
         c = fx_sin_q12((u32)((st->counter + 1073741824)));
         l = mq12((c + 4096), 2048);
         r = mq12((s + 4096), 2048);
-        left_buf[i] = mq12(mq12((left_buf[i] + Lbuff), g), l);
-        right_buf[i] = mq12(mq12((right_buf[i] + Rbuff), g), r);
+        left_buf[i] = mq12(mq12((left_buf[i] + Lbuff), st->target_q12), l);
+        right_buf[i] = mq12(mq12((right_buf[i] + Rbuff), st->target_q12), r);
     }
 }
 

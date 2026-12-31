@@ -19,7 +19,9 @@
 
 #define FX_SAMPLE_RATE  44100u
 #define FX_BLOCK_FRAMES 64u
-#define FX_NUM_BANKS 4u
+#define FX_NUM_BANKS 6u
+#define FX_MAX_BANKS    16u
+#define FX_ID_NONE      0xFFu
 
 #define FX_STATE_SIZE   2048u      /* 2 KiB, zerada automaticamente antes de init() */
 #define FX_RAM_A_SIZE   0x28000u   /* 160 KiB, NÃO zerada automaticamente */
@@ -32,6 +34,26 @@ enum fx_btn {
     FX_BTN_C = 2,
     FX_BTN_D = 3
 };
+
+/* Ações configuráveis por gesto (Press/Hold) de cada footswitch em cada efeito. */
+enum fx_btn_act {
+    FX_ACT_NONE   = 0,
+    FX_ACT_BYPASS = 1,
+    FX_ACT_FOCUS  = 2,
+    FX_ACT_TAP_A  = 3,
+    FX_ACT_TAP_B  = 4,
+    FX_ACT_TAP_C  = 5,
+    FX_ACT_TAP_D  = 6,
+    FX_ACT_HOLD_A = 7,
+    FX_ACT_HOLD_B = 8,
+    FX_ACT_HOLD_C = 9,
+    FX_ACT_HOLD_D = 10,
+    FX_ACT_COUNT  = 11
+};
+
+#define FX_BTN_PACK(tap, hold) ((u8)(((u32)(tap) & 0x0Fu) | (((u32)(hold) & 0x0Fu) << 4)))
+#define FX_BTN_TAP(packed)     ((u8)((packed) & 0x0Fu))
+#define FX_BTN_HOLD(packed)    ((u8)(((packed) >> 4) & 0x0Fu))
 
 /* Índices dos knobs físicos (na ordem dos 2 multiplexadores ADC 4051). */
 enum fx_knob {
@@ -60,8 +82,10 @@ enum fx_knob {
 #define SEG_B    0x7Cu
 #define SEG_C    0x39u
 #define SEG_D    0x5Eu
+#define SEG_E    0x79u
 #define SEG_H    0x76u
 #define SEG_P    0x73u
+#define SEG_S    0x6Du
 #define SEG_DASH 0x40u
 #define SEG_DOT  0x80u
 
@@ -146,15 +170,70 @@ static inline void fx_zero(void *dst, u32 bytes)
 struct fx_bank {
     u8  seg;               /* caractere exibido no display de 7 segmentos para o banco */
     u8  rgb[3];            /* cor padrão {R, G, B} do anel A ao ativar o banco */
-    u16 knobs;             /* máscara dos knobs usados pelo efeito (KNOB_BIT(...)) */
+    u16 knobs;             /* máscara dos knobs usados pelo efeito 1 (KNOB_BIT(...)) */
+    u16 knobs2;            /* máscara dos knobs usados pelo efeito 2 (cadeia, KNOB_BIT(...)) */
     u8  use_master;        /* 1 = motor aplica MASTER (0..2x) + soft_clip; 0 = efeito controla nível */
+    u32 ram_a_split;       /* offset em ram_a para FX2 (alinhado 16 B) */
+    u32 ram_b_split;       /* offset em ram_b para FX2 (alinhado 16 B) */
     void (*init)(struct fx_ctx *ctx);                               /* chamado ao entrar no banco */
     void (*control)(struct fx_ctx *ctx);                            /* chamado 1x por bloco antes de process */
     void (*process)(struct fx_ctx *ctx, s32 *L, s32 *R, u32 n);     /* processa n amostras estéreo Q15 */
     void (*on_tap)(struct fx_ctx *ctx, u32 btn);                    /* toque curto A..D; NULL -> A alterna bypass */
     void (*on_hold)(struct fx_ctx *ctx, u32 btn);                   /* toque longo (~0,6 s) A..D; opcional */
+    void (*init2)(struct fx_ctx *ctx);                              /* FX2 (cadeia em série, opcional) */
+    void (*control2)(struct fx_ctx *ctx);
+    void (*process2)(struct fx_ctx *ctx, s32 *L, s32 *R, u32 n);
+    void (*on_tap2)(struct fx_ctx *ctx, u32 btn);
+    void (*on_hold2)(struct fx_ctx *ctx, u32 btn);
 };
 
+/* Descritor de um efeito disponível no catálogo compilado no firmware. */
+struct fx_desc {
+    u8  id;
+    u16 knobs;
+    u32 ram_a_bytes;
+    u32 ram_b_bytes;
+    void (*init)(struct fx_ctx *ctx);
+    void (*control)(struct fx_ctx *ctx);
+    void (*process)(struct fx_ctx *ctx, s32 *L, s32 *R, u32 n);
+    void (*on_tap)(struct fx_ctx *ctx, u32 btn);
+    void (*on_hold)(struct fx_ctx *ctx, u32 btn);
+};
+
+/* Bloco compacto de cadeias (pronto para persistência em 1 setor de 4 KiB da Flash). */
+#define CHAIN_STORE_MAGIC   0x54474348u  /* "TGCH" */
+#define CHAIN_STORE_VERSION 2u
+#define CHAIN_FLAG_MASTER   (1u << 0)
+#define CHAIN_FLAG_BYPASS1  (1u << 1)
+#define CHAIN_FLAG_BYPASS2  (1u << 2)
+#define CHAIN_FLAG_HAS_K1   (1u << 3)
+#define CHAIN_FLAG_HAS_K2   (1u << 4)
+#define CHAIN_FLAG_HAS_BTNS (1u << 5)
+
+struct chain_slot {
+    u8  fx1_id;
+    u8  fx2_id;
+    u8  seg;
+    u8  rgb[3];
+    u8  flags;
+    u8  knob_focus;
+    u8  btn_map[2][4];
+    u16 knobs1[16];
+    u16 knobs2[16];
+};
+
+struct chain_store {
+    u32 magic;
+    u16 version;
+    u8  count;
+    u8  active_bank;
+    struct chain_slot chains[FX_MAX_BANKS];
+    u32 crc32;
+};
+
+extern const struct fx_desc FX_CATALOG[];
+extern const u32 FX_CATALOG_COUNT;
+extern const struct chain_slot FX_DEFAULT_CHAINS[FX_NUM_BANKS];
 extern const struct fx_bank FX_BANKS[FX_NUM_BANKS];
 
 #endif /* FX_API_H */

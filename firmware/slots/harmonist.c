@@ -10,13 +10,14 @@
  *        tanto para cima quanto para baixo.
  *      - S-Bend (botão D) multiplica suavemente a razão das vozes ativas até 2,0x (+1 oct).
  *        Se ambas as vozes estiverem desligadas ou em '-', atua como pitch-glide standalone (+1 oct).
- *   2. Detector de altura monofônico YIN (L1-CMNDF) decimado 4x para 11,025 kHz:
- *      - Filtro passa-baixa de 2 polos (~850 Hz) isola a fundamental da guitarra.
- *      - A busca de lags (8..154 amostras ~= 71,6 Hz .. 1378 Hz) é fatiada em 4 blocos de
- *        áudio consecutivos (~5,8 ms por leitura completa), mantendo a CPU baixa e uniforme.
- *      - A comparação do limiar CMNDF usa multiplicação cruzada em 64 bits (sem divisão 64-bit).
- *      - Interpolação parabólica refina o período em Q4 (1/16 de amostra), convertido em nota
- *        MIDI (36..90) por busca binária e estabilizado por filtro mediana de 3 leituras.
+ *   2. Detector de altura monofônico YIN (L1-CMNDF) decimado 2x para 22,050 kHz:
+ *      - Filtro passa-baixa de 2 polos (~1,45 kHz) isola a fundamental sem matar notas agudas.
+ *      - A busca de lags (1..290 amostras; busca de nota 16..290 ~= 76 Hz .. 1378 Hz) é
+ *        fatiada em 6 blocos de áudio (~8,7 ms por leitura completa), mantendo a CPU uniforme.
+ *      - A CMNDF usa soma acumulada real desde lag=1 + mínimo parabólico seguro em 32 bits
+ *        e comparação cruzada em 64 bits (sem divisão 64-bit).
+ *      - Holdoff de transiente congela a detecção durante estalos (troca de captador / palhetada),
+ *        e um filtro mediana de 5 leituras descarta saltos isolados.
  *   3. Solucionador diatônico:
  *      - Encontra o grau mais próximo na escala selecionada (em relação à tonalidade), avança
  *        os graus do intervalo pedido, converte para semitons (-12..+12) e consulta a razão
@@ -43,10 +44,13 @@
 #define GRAIN_WINDOW_MASK   0x07FFFFFFu         /* fase de 27 bits ~= 2048 amostras (46,4 ms) */
 #define GRAIN_HALF_WINDOW   0x04000000u         /* defasagem de 180° entre as duas cabeças */
 
-#define TRACKER_BUF_LEN     512u                /* buffer de detecção @ 11,025 kHz (s16) */
+#define TRACKER_BUF_LEN     1024u               /* buffer de detecção @ 22,050 kHz (s16) */
 #define TRACKER_BUF_MASK    (TRACKER_BUF_LEN - 1u)
-#define TRACKER_MIN_LAG     8u                  /* ~1378 Hz (F6) */
-#define TRACKER_MAX_LAG     154u                /* ~71,6 Hz (abaixo do Mi grave = 82,4 Hz) */
+#define TRACKER_MIN_LAG     16u                 /* ~1378 Hz (F6) */
+#define TRACKER_MAX_LAG     290u                /* ~76,0 Hz (abaixo do Mi grave = 82,4 Hz) */
+#define TRACKER_WIN_K       48u                 /* amostras L1 por lag (step=3 -> ~6,5 ms) */
+#define TRACKER_WIN_STEP    3u
+#define TRACKER_SLICES      6u                  /* fatia 1..290 em 6 blocos (~8,7 ms/ciclo) */
 
 /* ------------------------------------------------------------------ estruturas de memória */
 
@@ -90,20 +94,23 @@ struct harmonist_state {
     s32 voice_ratio_target_q16[2];              /* razão alvo calculada pela escala (Q16) */
     s32 voice_tone_lp[2];                       /* filtro Tone passa-baixa individual por voz */
 
-    /* Estado do detector de nota YIN fatiado em 4 blocos (11,025 kHz) */
-    s32 tracker_lp_stage1;                      /* passa-baixa 2 polos (~850 Hz) para fundamental */
+    /* Estado do detector de nota YIN fatiado em 6 blocos (22,050 kHz) */
+    s32 tracker_lp_stage1;                      /* passa-baixa 2 polos (~1,45 kHz) */
     s32 tracker_lp_stage2;
-    s32 tracker_energy_env;                     /* envelope de entrada para silenciar ruído */
+    s32 tracker_energy_env;                     /* envelope lento de entrada (gate de ruído) */
+    s32 tracker_fast_env;                       /* envelope rápido (detecta estalo de captador) */
     u32 tracker_write_idx;
-    u32 tracker_anchor_idx;                     /* snapshot fixo durante as 4 fatias do mesmo quadro */
-    u8  decimate_counter;                       /* conta 0..3 para decimação 4x */
-    u8  tracker_slice_phase;                    /* fatia atual (0..3) */
-    u8  detected_midi_note;                     /* nota estável após mediana de 3 amostras */
-    u8  midi_median_buf[3];
+    u32 tracker_anchor_idx;                     /* snapshot fixo durante as 6 fatias */
+    u8  decimate_counter;                       /* conta 0..1 para decimação 2x */
+    u8  tracker_slice_phase;                    /* fatia atual (0..5) */
+    u8  transient_hold;                         /* congela detecção após transiente forte */
+    u8  detected_midi_note;                     /* nota estável após mediana de 5 amostras */
+    u8  midi_median_buf[5];
     u8  midi_median_idx;
 };
 
 typedef char harmonist_ram_a_fits[(sizeof(struct harmonist_ram_a) <= FX_RAM_A_SIZE) ? 1 : -1];
+typedef char harmonist_ram_a_decl_ok[(sizeof(struct harmonist_ram_a) <= HARMONIST_RAM_A_BYTES) ? 1 : -1];
 typedef char harmonist_state_fits[(sizeof(struct harmonist_state) <= FX_STATE_SIZE) ? 1 : -1];
 
 /* ------------------------------------------------------------------ tabelas constantes (.rodata) */
@@ -152,13 +159,13 @@ static const u32 SEMITONE_RATIO_Q16[37] = {
     138866u, 147123u, 155872u, 165140u, 174960u, 185364u, 196386u, 208064u, 220436u, 233544u, 247431u, 262144u
 };
 
-/* Fronteiras entre semitons (em período Q4 @ 11,025 kHz) para mapear MIDI 36..90 (C2..F#6) sem log2. */
+/* Fronteiras entre semitons (em período Q4 @ 22,050 kHz) para mapear MIDI 36..90 (C2..F#6) sem log2. */
 static const u16 MIDI_MIDPOINT_PERIOD_Q4[54] = {
-    2619u, 2472u, 2333u, 2202u, 2079u, 1962u, 1852u, 1748u, 1650u, 1557u, 1470u, 1387u,
-    1309u, 1236u, 1167u, 1101u, 1039u,  981u,  926u,  874u,  825u,  779u,  735u,  694u,
-     655u,  618u,  583u,  551u,  520u,  490u,  463u,  437u,  412u,  389u,  367u,  347u,
-     327u,  309u,  292u,  275u,  260u,  245u,  231u,  218u,  206u,  195u,  184u,  173u,
-     164u,  154u,  146u,  138u,  130u,  123u
+    5240u, 4946u, 4669u, 4407u, 4159u, 3926u, 3706u, 3498u, 3301u, 3116u, 2941u, 2776u,
+    2620u, 2473u, 2334u, 2203u, 2080u, 1963u, 1853u, 1749u, 1651u, 1558u, 1471u, 1388u,
+    1310u, 1237u, 1167u, 1102u, 1040u,  981u,  926u,  874u,  825u,  779u,  735u,  694u,
+     655u,  618u,  584u,  551u,  520u,  491u,  463u,  437u,  413u,  389u,  368u,  347u,
+     328u,  309u,  292u,  275u,  260u,  245u
 };
 
 /* ------------------------------------------------------------------ utilitários DSP e teoria musical */
@@ -212,13 +219,22 @@ static u8 period_q4_to_midi_note(u32 period_q4)
     return (u8)(37u + lo);
 }
 
-/* Filtro mediana de 3 leituras: descarta saltos isolados de oitava do detector YIN. */
-static u8 median_of_three_u8(u8 a, u8 b, u8 c)
+/* Filtro mediana de 5 leituras: descarta saltos isolados de oitava ou estalos rápidos. */
+static u8 median_of_five_u8(const u8 *vals)
 {
-    if (a > b) { u8 tmp = a; a = b; b = tmp; }
-    if (b > c) { u8 tmp = b; b = c; c = tmp; }
-    if (a > b) b = a;
-    return b;
+    u8 tmp[5];
+    u32 i, j;
+    for (i = 0u; i < 5u; i++) tmp[i] = vals[i];
+    for (i = 1u; i < 5u; i++) {
+        u8 v = tmp[i];
+        j = i;
+        while (j > 0u && tmp[j - 1u] > v) {
+            tmp[j] = tmp[j - 1u];
+            j--;
+        }
+        tmp[j] = v;
+    }
+    return tmp[2];
 }
 
 /* Calcula a razão de pitch em Q16 (65536 = uníssono) para a voz solicitada. */
@@ -270,82 +286,119 @@ static u32 compute_harmony_ratio_q16(u8 interval_idx, u8 midi_note, u8 key_idx, 
     }
 }
 
-/* Executa 1/4 do cálculo YIN L1-CMNDF por bloco de áudio para distribuir o custo de CPU. */
+/* Executa 1/6 do cálculo YIN L1-CMNDF por bloco de áudio (22,050 kHz). */
 static void pitch_tracker_run_slice(struct harmonist_state *st, struct harmonist_ram_a *mem)
 {
     u32 lag_start, lag_end, lag, sample_k, anchor;
 
-    /* Na fatia 0 trava o ponteiro atual para que as 4 fatias analisem a mesma janela de sinal */
+    /* Na fatia 0 trava o ponteiro atual para que as 6 fatias analisem a mesma janela de sinal */
     if (st->tracker_slice_phase == 0u)
         st->tracker_anchor_idx = (st->tracker_write_idx - 1u) & TRACKER_BUF_MASK;
     anchor = st->tracker_anchor_idx;
 
     switch (st->tracker_slice_phase) {
-    case 0u: lag_start = TRACKER_MIN_LAG; lag_end = 44u;             break;
-    case 1u: lag_start = 45u;             lag_end = 81u;             break;
-    case 2u: lag_start = 82u;             lag_end = 118u;            break;
-    default: lag_start = 119u;            lag_end = TRACKER_MAX_LAG; break;
+    case 0u: lag_start = 1u;   lag_end = 49u;             break;
+    case 1u: lag_start = 50u;  lag_end = 97u;             break;
+    case 2u: lag_start = 98u;  lag_end = 145u;            break;
+    case 3u: lag_start = 146u; lag_end = 193u;            break;
+    case 4u: lag_start = 194u; lag_end = 241u;            break;
+    default: lag_start = 242u; lag_end = TRACKER_MAX_LAG; break;
     }
 
     for (lag = lag_start; lag <= lag_end; lag++) {
         u32 abs_diff_sum = 0u;
-        for (sample_k = 0u; sample_k < 64u; sample_k++) {
-            s32 sample_a = mem->tracker_buf[(anchor - 2u * sample_k) & TRACKER_BUF_MASK];
-            s32 sample_b = mem->tracker_buf[(anchor - 2u * sample_k - lag) & TRACKER_BUF_MASK];
+        for (sample_k = 0u; sample_k < TRACKER_WIN_K; sample_k++) {
+            s32 sample_a = mem->tracker_buf[(anchor - TRACKER_WIN_STEP * sample_k) & TRACKER_BUF_MASK];
+            s32 sample_b = mem->tracker_buf[(anchor - TRACKER_WIN_STEP * sample_k - lag) & TRACKER_BUF_MASK];
             s32 diff = sample_a - sample_b;
             abs_diff_sum += (u32)(diff < 0 ? -diff : diff);
         }
         mem->lag_diff[lag] = abs_diff_sum;
     }
 
-    /* Ao concluir a fatia 3, se houver nível suficiente, escolhe o melhor período e refina */
-    if (st->tracker_slice_phase == 3u && st->tracker_energy_env > 180) {
-        u32 running_sum = 0u, selected_lag = 0u;
-        u32 best_global_lag = 0u, best_global_num = 0xFFFFFFFFu, best_global_den = 1u;
+    /* Ao concluir a fatia 5, atualiza apenas se houver sinal estável (sem estalo de transiente). */
+    if (st->tracker_slice_phase == (TRACKER_SLICES - 1u)) {
+        if (st->transient_hold > 0u) {
+            st->transient_hold--;
+        } else if (st->tracker_energy_env > 240) {
+            u32 running_sum = 0u, selected_lag = 0u;
+            u32 best_global_lag = 0u, best_global_num = 0xFFFFFFFFu, best_global_den = 1u;
 
-        for (lag = TRACKER_MIN_LAG; lag < TRACKER_MAX_LAG; lag++) {
-            u32 diff_val = mem->lag_diff[lag];
-            running_sum += diff_val;
-            if (lag > TRACKER_MIN_LAG && running_sum > 0u) {
-                /* Comparação cruzada em 64 bits: evita divisão 64-bit inexistente no bare-metal.
-                 * 56/256 ~= 0,22 (limiar estrito); 90/256 ~= 0,35 (fallback mínimo global). */
-                unsigned long long scaled_diff = (unsigned long long)diff_val * (u32)(lag << 8);
-                unsigned long long strict_limit = (unsigned long long)running_sum * 56u;
+            /* Soma acumulada real a partir de lag=1 para CMNDF correta nas notas agudas. */
+            for (lag = 1u; lag < TRACKER_MAX_LAG; lag++) {
+                u32 diff_val = mem->lag_diff[lag];
+                running_sum += diff_val;
+                if (lag < TRACKER_MIN_LAG || running_sum == 0u) continue;
+
                 if (diff_val <= mem->lag_diff[lag - 1u] && diff_val < mem->lag_diff[lag + 1u]) {
-                    if (scaled_diff < strict_limit) { selected_lag = lag; break; }
-                    if (scaled_diff < (unsigned long long)running_sum * 90u) {
-                        if ((unsigned long long)diff_val * lag * best_global_den
-                            < (unsigned long long)best_global_num * running_sum) {
-                            best_global_lag = lag;
-                            best_global_num = diff_val * lag;
-                            best_global_den = running_sum;
+                    u32 d_eff = diff_val;
+                    s32 prev_d = (s32)mem->lag_diff[lag - 1u];
+                    s32 cur_d  = (s32)diff_val;
+                    s32 next_d = (s32)mem->lag_diff[lag + 1u];
+                    s32 curv   = prev_d - 2 * cur_d + next_d;
+
+                    /* Refina o mínimo pela parábola (elimina erro de meio-amostra em cordas agudas). */
+                    if (curv > 0) {
+                        s32 delta = prev_d - next_d;
+                        u32 adelta = (u32)(delta < 0 ? -delta : delta);
+                        u32 sh = 0u;
+                        u32 den;
+                        while (adelta > 60000u) {
+                            adelta >>= 1;
+                            sh++;
+                        }
+                        den = (sh * 2u < 20u) ? ((u32)curv >> (sh * 2u)) : 1u;
+                        if (den > 0u) {
+                            u32 corr = (adelta * adelta) / (8u * den);
+                            d_eff = ((u32)cur_d > corr) ? ((u32)cur_d - corr) : 0u;
+                        }
+                    }
+
+                    /* Comparação cruzada em 64 bits (sem divisão 64-bit).
+                     * 42/256 ~= 0,164 (limiar estrito); 95/256 ~= 0,371 (fallback mínimo global). */
+                    {
+                        unsigned long long scaled_diff = (unsigned long long)d_eff * (u32)(lag << 8);
+                        if (scaled_diff < (unsigned long long)running_sum * 42u) {
+                            selected_lag = lag;
+                            break;
+                        }
+                        if (scaled_diff < (unsigned long long)running_sum * 95u) {
+                            u32 sc_num = (d_eff >> 4) * lag;
+                            u32 sc_den = running_sum >> 4;
+                            if (sc_den == 0u) sc_den = 1u;
+                            if ((unsigned long long)sc_num * best_global_den
+                                < (unsigned long long)best_global_num * sc_den) {
+                                best_global_lag = lag;
+                                best_global_num = sc_num;
+                                best_global_den = sc_den;
+                            }
                         }
                     }
                 }
             }
-        }
-        if (selected_lag == 0u) selected_lag = best_global_lag;
+            if (selected_lag == 0u) selected_lag = best_global_lag;
 
-        /* Interpolação parabólica de 3 pontos -> precisão de 1/16 de amostra (Q4) */
-        if (selected_lag > TRACKER_MIN_LAG && selected_lag < TRACKER_MAX_LAG) {
-            s32 prev_diff = (s32)mem->lag_diff[selected_lag - 1u];
-            s32 cur_diff  = (s32)mem->lag_diff[selected_lag];
-            s32 next_diff = (s32)mem->lag_diff[selected_lag + 1u];
-            s32 curvature = prev_diff - 2 * cur_diff + next_diff;
-            s32 offset_q4 = 0;
-            if (curvature > 0)
-                offset_q4 = clamp_s(((prev_diff - next_diff) * 8) / curvature, 8);
-            {
-                u32 refined_period_q4 = (u32)((s32)(selected_lag << 4) + offset_q4);
-                u8 raw_midi = period_q4_to_midi_note(refined_period_q4);
-                st->midi_median_buf[st->midi_median_idx] = raw_midi;
-                st->midi_median_idx = (u8)((st->midi_median_idx + 1u) % 3u);
-                st->detected_midi_note = median_of_three_u8(
-                    st->midi_median_buf[0], st->midi_median_buf[1], st->midi_median_buf[2]);
+            /* Interpolação parabólica de 3 pontos -> precisão de 1/16 de amostra (Q4) */
+            if (selected_lag > TRACKER_MIN_LAG && selected_lag < TRACKER_MAX_LAG) {
+                s32 prev_diff = (s32)mem->lag_diff[selected_lag - 1u];
+                s32 cur_diff  = (s32)mem->lag_diff[selected_lag];
+                s32 next_diff = (s32)mem->lag_diff[selected_lag + 1u];
+                s32 curvature = prev_diff - 2 * cur_diff + next_diff;
+                s32 offset_q4 = 0;
+                if (curvature > 0)
+                    offset_q4 = clamp_s(((prev_diff - next_diff) * 8) / curvature, 8);
+                {
+                    u32 refined_period_q4 = (u32)((s32)(selected_lag << 4) + offset_q4);
+                    u8 raw_midi = period_q4_to_midi_note(refined_period_q4);
+                    st->midi_median_buf[st->midi_median_idx] = raw_midi;
+                    st->midi_median_idx = (u8)((st->midi_median_idx + 1u) % 5u);
+                    st->detected_midi_note = median_of_five_u8(st->midi_median_buf);
+                }
             }
         }
     }
-    st->tracker_slice_phase = (u8)((st->tracker_slice_phase + 1u) & 3u);
+    st->tracker_slice_phase++;
+    if (st->tracker_slice_phase >= TRACKER_SLICES) st->tracker_slice_phase = 0u;
 }
 
 /* Atualiza as cores dos 4 anéis RGB conforme bypass/vozes/S-Bend. */
@@ -392,6 +445,8 @@ void harmonist_init(struct fx_ctx *ctx)
     st->midi_median_buf[0]       = 60u;
     st->midi_median_buf[1]       = 60u;
     st->midi_median_buf[2]       = 60u;
+    st->midi_median_buf[3]       = 60u;
+    st->midi_median_buf[4]       = 60u;
     st->voice1_enabled           = 1u;
     st->voice2_enabled           = 1u;
 
@@ -524,7 +579,7 @@ void harmonist_process(struct fx_ctx *ctx, s32 *left_buf, s32 *right_buf, u32 nu
     s32 level_norm_q12 = 4096 - (((4096 - st->stereo_spread_q12) * 1024) >> 12);
 
     for (frame_idx = 0u; frame_idx < num_frames; frame_idx++) {
-        s32 input_sample = left_buf[frame_idx];
+        s32 input_sample = (left_buf[frame_idx] + right_buf[frame_idx]) >> 1;
         s32 abs_input = input_sample < 0 ? -input_sample : input_sample;
         s32 voice_out[2] = { 0, 0 };
 
@@ -538,11 +593,15 @@ void harmonist_process(struct fx_ctx *ctx, s32 *left_buf, s32 *right_buf, u32 nu
                                 ? (st->sbend_ratio_q16 - step) : 65536u;
         }
 
-        /* --- 2. Filtra fundamental (~850 Hz) e decima 4x para o detector YIN (11,025 kHz) --- */
-        st->tracker_lp_stage1 += mq15(input_sample - st->tracker_lp_stage1, 3800);
-        st->tracker_lp_stage2 += mq15(st->tracker_lp_stage1 - st->tracker_lp_stage2, 3800);
-        st->tracker_energy_env += (abs_input - st->tracker_energy_env) >> 9;
-        if ((++st->decimate_counter & 3u) == 0u) {
+        /* --- 2. Filtra fundamental (~1,45 kHz) e decima 2x para o detector YIN (22,050 kHz) --- */
+        st->tracker_lp_stage1 += mq15(input_sample - st->tracker_lp_stage1, 6800);
+        st->tracker_lp_stage2 += mq15(st->tracker_lp_stage1 - st->tracker_lp_stage2, 6800);
+        st->tracker_fast_env  += (abs_input - st->tracker_fast_env) >> 6;
+        st->tracker_energy_env += (abs_input - st->tracker_energy_env) >> 10;
+        if (st->tracker_fast_env > (st->tracker_energy_env << 1) + 500) {
+            st->transient_hold = 3u;
+        }
+        if ((++st->decimate_counter & 1u) == 0u) {
             mem->tracker_buf[st->tracker_write_idx] = (s16)clamp_s(st->tracker_lp_stage2, 32767);
             st->tracker_write_idx = (st->tracker_write_idx + 1u) & TRACKER_BUF_MASK;
         }

@@ -7,6 +7,8 @@
 
 #include "../fx_api.h"
 
+#define ROTARY_RAM_A_BYTES 8192u
+#define ROTARY_RAM_B_BYTES 0u
 #define ROTARY_KNOBS ( KNOB_BIT(KNOB_VOLUME) | KNOB_BIT(KNOB_MOD_SPEED) | KNOB_BIT(KNOB_MOD_FX) )
 
 void rotary_init(struct fx_ctx *ctx);
