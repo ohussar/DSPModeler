@@ -1,69 +1,57 @@
-# TANK-G FX BASE (M-VAVE Tank-G v2)
+# DSP Modeler for M-VAVE Tank-G v2
 
-Observação: este projeto foi desenvolvido com auxílio de modelos de IA generativos, como um hobby. Pull requests são bem-vindos, mas não há garantia que serão aceitos. Os pedais que não foram gerados por IA foram programados por mim e estão sujeitos a mudanças a qualquer momento, sem aviso prévio.
+**English** | [Português (BR)](README.pt-BR.md)
 
-Base bare-metal modular com **cadeias/bancos de efeitos** e **workflow em Python** para desenvolver e testar efeitos na **M-VAVE Tank-G v2** (SoC JieLi AC791N / WL82, `pi32v2`). A licença é `GPL-3.0-only`, derivada do [**GHR AMBIENT 0.11**](https://github.com/daneguitarist/ghr-ambient-tank-g), e o firmware foi testado em hardware real `TANK-Gv2_098`.
+*Note:* this project is developed with the help of generative AI models as a hobby for study. Pull requests are welcome, but there is no guarantee they will be merged. The pedals that were not developed with AI were built by me and are subject to change at any time.
 
-> O PID USB foi alterado de `0x000A` para `0x000B` para que o Windows reconheça as novas interfaces de áudio e MIDI automaticamente ao conectar a pedaleira.
+A **modular bare-metal** firmware with **effect chains / banks** and a simple **Python workflow** to develop and test effects. Derived from [**GHR AMBIENT 0.11**](https://github.com/daneguitarist/ghr-ambient-tank-g) and tested on real hardware (`TANK-Gv2_098`).
 
-## Interface Visual Local (HTML)
+> The USB PID was changed from `0x000A` to `0x000B` so Windows recognizes the new audio and MIDI interfaces automatically when connecting the pedal.
 
-A interface local permite montar cadeias de efeitos, editar e criar slots em Python e testar o áudio no PC antes de gravar qualquer coisa na pedaleira. Para abrir:
-- Use o atalho **Tank-G FX Studio** na Área de Trabalho (recrie com `python tgfx.py shortcut`);
-- Dê dois cliques em [`abrir_interface.bat`](abrir_interface.bat);
-- Ou rode `python tgfx.py ui`.
+## Local HTML interface
 
-Ela sobe em `http://127.0.0.1:8765/` e oferece:
-- Montagem visual da cadeia (com um ou dois efeitos em série, mini-pedais coloridos, LED de bypass e dropdown de seleção logo abaixo de cada pedal).
-- Controles com knobs rotativos reais (arraste vertical, teclado e valor editável dentro do range), além de suporte a `snap` e listas de opções (`KNOB_CHOICES`).
-- Controle remoto dos knobs e telemetria de CPU/RAM via Web MIDI, além de configuração das ações de `tap` e `hold` dos footswitches `A..D`.
-- Editor de código para slots Python com escolha da cor do pedal (`PEDAL_COLOR`), salvamento e transpilação imediata (efeitos em C ficam em modo somente leitura).
-- Teste em tempo real para efeitos em Python e em C (`firmware/slots/*.c`). Os slots em C são compilados localmente com TinyCC (baixado automaticamente na primeira execução, ~1,5 MB) e rodam em um subprocesso isolado.
-- Botões para **Compilar**, **Backup**, **Instalar na Pedaleira** e **Ler Relatório**.
+The interface lets you build signal chains, edit or create new slots, and test **Python pedal** code directly on your PC before flashing to the Tank-G's memory.
 
-## Programando em Python (`tgfx.py`)
+- Run `python tgfx.py shortcut` in the root folder to create a Desktop shortcut, double-click [`abrir_interface.bat`](abrir_interface.bat), or run `python tgfx.py ui` to open the interface directly.
 
-Na pedaleira, o código roda em bare-metal (sem VM Python no chip, para manter a latência baixa e previsível). Ainda assim, todo o ciclo de desenvolvimento — criar o efeito, testar o áudio, transpilar para C, compilar e gravar — pode ser feito via `tgfx.py`:
+It runs at `http://127.0.0.1:8765/` and allows you to customize a range of features, including **pedal knobs**, **footswitch actions**, a simple **Python editor**, and **preview sound** with a set of `.wav` DI inputs, plus **real-time telemetry** from the pedal, compiling Python code, **backing up** the pedal's native firmware, **installing** the firmware, and generating a simple **report**.
 
-- **Referência de funções e constantes:** [`docs/REFERENCIA_FUNCOES.md`](docs/REFERENCIA_FUNCOES.md)
-- **Guia de áudio e DSP em fixed-point:** [`docs/TUTORIAL_AUDIO_DSP.md`](docs/TUTORIAL_AUDIO_DSP.md)
-- **Exemplo pronto em Python:** [`slots_py/overdrive_exemplo.py`](slots_py/overdrive_exemplo.py)
+## Python and C coding
 
-```powershell
-# Mostra bancos/cadeias, efeitos disponíveis e uso da Flash
-python tgfx.py status
+Python coding only translates the code into C, so it is not a wrapper. It is still simpler than C, though not that much simpler. **Don't use any external libraries**, as they are not supported.
 
-# Cria um novo slot em Python (blank, gain, lowpass, tremolo ou echo) no banco 3
-python tgfx.py new meu_eco --template echo --bank 3 --seg E --rgb 20,60,60
+Documentation is included, along with a simple tutorial:
+- **Function and constant reference:** [`docs/REFERENCIA_FUNCOES.en.md`](docs/REFERENCIA_FUNCOES.en.md)
+- **Fixed-point audio and DSP guide:** [`docs/TUTORIAL_AUDIO_DSP.en.md`](docs/TUTORIAL_AUDIO_DSP.en.md)
 
-# Simula um slot .py ou .c no computador e gera um WAV, sem encostar na pedaleira
-python tgfx.py proto slots_py/overdrive_exemplo.py --tone 220 --out od.wav
+*Always be careful when editing the bare-metal code, as it can damage your pedal permanently.* The main goal is programming effects.
 
-# Transpila slots_py/*.py para C, gera fx_slots.c, roda lint, compila e simula a Flash (fsim2)
-python tgfx.py build --fsim
+## Banks and Signal Chains
 
-# Grava na pedaleira e lê o relatório (CPU, níveis, overruns, USB)
-python tgfx.py install
-python tgfx.py report
-```
+`A + B` jumps to the next bank and `C + D` goes back to the previous bank. Inside the active bank, the four footswitches let you control actions and knob focus when knobs are shared between effects. Currently *only two pedals* are allowed in the same chain.
 
-Outros comandos úteis: `python tgfx.py assign <banco> <efeito|none>`, `python tgfx.py set-banks <N>`, `python tgfx.py transpile`, `python tgfx.py lint`, `python tgfx.py hostcc`, `python tgfx.py backup` e `python tgfx.py restore`.
+Each bank has access to **352 KiB** of RAM (160 KiB of `ram_a` and 192 KiB of `ram_b`) and a state buffer (**2 KiB**) for storing useful variables that carry over between blocks, like buffer indices and more.
 
-## Arquitetura: Bancos e Cadeias
+Banks are saved to [`firmware/banks.json`](firmware/banks.json), which generates [`firmware/fx_slots.c`](firmware/fx_slots.c) when compiled.
 
-- **`A + B`**: avança para o próximo banco (cíclico).
-- **`C + D`**: volta para o banco anterior (cíclico).
-- Dentro do banco ativo, os 4 footswitches (`A, B, C, D`, com `tap` e `hold`) e os 4 anéis RGB ficam disponíveis para o efeito ou para o mapeamento configurado na interface.
-- Cada banco tem acesso à arena de **352 KiB** (`ram_a` de 160 KiB + `ram_b` de 192 KiB) e a um `state` de **2 KiB** zerado automaticamente antes de `init()`.
-- A configuração de bancos/cadeias fica em [`firmware/banks.json`](firmware/banks.json), que gera [`firmware/fx_slots.c`](firmware/fx_slots.c) automaticamente.
-- Quando `USE_MASTER = True`, o motor habilita `KNOB_MASTER` e aplica ganho de `0..2×` (unidade ao meio-dia) seguido de `soft_clip()` na saída.
+## Emergency shortcuts and recovery
 
-## Aviso de risco e requisitos
+If an effect freezes or you need to enter flashing mode (USB loader) quickly:
 
-- **Use por sua conta e risco:** sempre faça backup primeiro com [`installer/1_BACKUP.bat`](installer/1_BACKUP.bat) (ou `python tgfx.py backup`) e guarde o arquivo original em um lugar seguro antes de gravar qualquer firmware.
-- **Requisitos no Windows:** Python 3.11+ e a toolchain JieLi `pi32v2` instalada em `C:\JL\pi32\bin\` (com headers em `C:\JL\pi32\pi32v2-include`).
-- **Atenção ao volume e à aritmética:** mesmo escrevendo em Python, revise bem as contas e escalas. Um único valor errado pode distorcer o sinal ou gerar um pico de volume muito alto — fique atento a `overflow`, conversões de sinal e limites de buffer antes de ligar a pedaleira no amplificador ou fones.
+- **Hold `A` while powering on**: boots straight into the USB loader before loading any effect, useful if a new firmware freezes during startup.
+- **Hold `A + D` for 2 seconds (while running)**: safely exits to the USB loader so you can reflash the firmware or read the status report.
+- **Hold `B + C` for 5 seconds**: triggers an intentional hang to test the watchdog (after the watchdog resets the chip, the pedal automatically enters the USB loader).
+- **Automatic recovery**: if the watchdog triggers due to a real freeze or an I2S timeout occurs, the firmware also reboots directly into the USB loader.
+- **USB-MIDI command**: the web interface and CLI scripts (`python tgfx.py install` / `report`) can also send a SysEx message to put the pedal into the USB loader without pressing any footswitches.
 
-## Licença e créditos
+## Risk warnings and Dependencies
 
-`GPL-3.0-only` — consulte [`LICENSING.md`](LICENSING.md) e [`LICENSE`](LICENSE). Créditos: **GerbilHamster Records** ([GHR AMBIENT 0.11](https://github.com/daneguitarist/ghr-ambient-tank-g)), **Leo Kuroshita / Hügelton Instruments** (Felucca USB-MIDI) e **kagaimiq** (`jielie` / `jl-uboot-tool`). Os áudios DI de teste em `proto/audio_teste/` têm licenças próprias (CC-BY-4.0, CC0 e Domínio Público — veja [`proto/audio_teste/CREDITS.txt`](proto/audio_teste/CREDITS.txt)).
+- **Use at your own risk**: always back up the original memory before trying the firmware and store it in a safe place.
+- **Windows requirements**: Python 3.11+ and JieLi `pi32v2` installed in `C:\JL\pi32\bin\` + `C:\JL\pi32\pi32v2-include` headers.
+- **Attention to volume and operations**: always double-check all operations in your code. A single wrong value can produce an extremely loud sound. Pay attention to *integer overflow*, *buffer limits*, and scaling before installing your effects on the pedal.
+
+## License and credits
+
+`GPL-3.0-only` - consult [`LICENSING.md`](LICENSING.md) and [`LICENSE`](LICENSE). Credits: **GerbilHamster Records** ([GHR AMBIENT 0.11](https://github.com/daneguitarist/ghr-ambient-tank-g)), **Leo Kuroshita / Hügelton Instruments** (Felucca USB-MIDI), and **kagaimiq** (`jielie` / `jl-uboot-tool`).
+
+DI guitar sample audios in `proto/audio_teste/` have their own licenses (CC-BY-4.0, CC0, and Public Domain - see [`proto/audio_teste/CREDITS.txt`](proto/audio_teste/CREDITS.txt)).

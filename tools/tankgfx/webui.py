@@ -1885,7 +1885,9 @@ class _Handler(BaseHTTPRequestHandler):
         return json.loads(self.rfile.read(length).decode("utf-8"))
 
     def do_GET(self):
-        path = urllib.parse.urlparse(self.path).path
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        qs = urllib.parse.parse_qs(parsed.query)
         try:
             if path in ("/", "/index.html"):
                 return self._send_bytes(INDEX_HTML.read_bytes(), "text/html; charset=utf-8")
@@ -1896,19 +1898,30 @@ class _Handler(BaseHTTPRequestHandler):
             if path == "/api/state":
                 return self._send_json(build_state())
             if path == "/api/tutorial":
-                tut = project.DOCS / "TUTORIAL_AUDIO_DSP.md"
+                lang = (qs.get("lang", ["pt"])[0] or "pt").lower()
+                fname = "TUTORIAL_AUDIO_DSP.en.md" if lang == "en" else "TUTORIAL_AUDIO_DSP.md"
+                tut = project.DOCS / fname
                 if not tut.exists():
                     return self._send_json({"ok": False, "error": "tutorial não encontrado"}, 404)
                 return self._send_json({
                     "ok": True,
-                    "path": "docs/TUTORIAL_AUDIO_DSP.md",
+                    "lang": "en" if lang == "en" else "pt",
+                    "path": "docs/" + fname,
                     "markdown": tut.read_text(encoding="utf-8"),
                 })
             if path == "/api/docs":
-                defs = [
-                    ("referencia", "Referência de Funções", "REFERENCIA_FUNCOES.md"),
-                    ("tutorial", "Tutorial: Como Criar um Efeito", "TUTORIAL_AUDIO_DSP.md"),
-                ]
+                lang = (qs.get("lang", ["pt"])[0] or "pt").lower()
+                if lang == "en":
+                    defs = [
+                        ("referencia", "Function Reference", "REFERENCIA_FUNCOES.en.md"),
+                        ("tutorial", "Tutorial: Creating an Effect", "TUTORIAL_AUDIO_DSP.en.md"),
+                    ]
+                else:
+                    lang = "pt"
+                    defs = [
+                        ("referencia", "Referência de Funções", "REFERENCIA_FUNCOES.md"),
+                        ("tutorial", "Tutorial: Como Criar um Efeito", "TUTORIAL_AUDIO_DSP.md"),
+                    ]
                 sections = []
                 for sid, title, fname in defs:
                     p = project.DOCS / fname
@@ -1919,7 +1932,7 @@ class _Handler(BaseHTTPRequestHandler):
                             "path": "docs/" + fname,
                             "markdown": p.read_text(encoding="utf-8"),
                         })
-                return self._send_json({"ok": True, "sections": sections})
+                return self._send_json({"ok": True, "lang": lang, "sections": sections})
             if path == "/api/report":
                 return self._send_json(read_report())
             if path == "/api/audio/last":

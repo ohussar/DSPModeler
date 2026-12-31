@@ -8,6 +8,7 @@
  */
 
 #include "fx_api.h"
+#include "slots/bingus.h"
 #include "slots/distortion.h"
 #include "slots/doubler.h"
 #include "slots/harmonist.h"
@@ -16,9 +17,21 @@
 #include "slots/rotary.h"
 
 const struct fx_desc FX_CATALOG[] = {
-    /* ID 0: distortion */
+    /* ID 0: bingus */
     {
         .id          = 0u,
+        .knobs       = BINGUS_KNOBS,
+        .ram_a_bytes = 4u,
+        .ram_b_bytes = 0u,
+        .init        = bingus_init,
+        .control     = bingus_control,
+        .process     = bingus_process,
+        .on_tap      = bingus_on_tap,
+        .on_hold     = bingus_on_hold,
+    },
+    /* ID 1: distortion */
+    {
+        .id          = 1u,
         .knobs       = DISTORTION_KNOBS,
         .ram_a_bytes = 0u,
         .ram_b_bytes = 0u,
@@ -28,9 +41,9 @@ const struct fx_desc FX_CATALOG[] = {
         .on_tap      = distortion_on_tap,
         .on_hold     = distortion_on_hold,
     },
-    /* ID 1: doubler */
+    /* ID 2: doubler */
     {
-        .id          = 1u,
+        .id          = 2u,
         .knobs       = DOUBLER_KNOBS,
         .ram_a_bytes = 8192u,
         .ram_b_bytes = 0u,
@@ -40,9 +53,9 @@ const struct fx_desc FX_CATALOG[] = {
         .on_tap      = doubler_on_tap,
         .on_hold     = doubler_on_hold,
     },
-    /* ID 2: harmonist */
+    /* ID 3: harmonist */
     {
-        .id          = 2u,
+        .id          = 3u,
         .knobs       = HARMONIST_KNOBS,
         .ram_a_bytes = 12288u,
         .ram_b_bytes = 0u,
@@ -52,9 +65,9 @@ const struct fx_desc FX_CATALOG[] = {
         .on_tap      = harmonist_on_tap,
         .on_hold     = harmonist_on_hold,
     },
-    /* ID 3: overdrive_exemplo */
+    /* ID 4: overdrive_exemplo */
     {
-        .id          = 3u,
+        .id          = 4u,
         .knobs       = OVERDRIVE_EXEMPLO_KNOBS,
         .ram_a_bytes = 0u,
         .ram_b_bytes = 0u,
@@ -64,9 +77,9 @@ const struct fx_desc FX_CATALOG[] = {
         .on_tap      = overdrive_exemplo_on_tap,
         .on_hold     = overdrive_exemplo_on_hold,
     },
-    /* ID 4: posthaze */
+    /* ID 5: posthaze */
     {
-        .id          = 4u,
+        .id          = 5u,
         .knobs       = POSTHAZE_KNOBS,
         .ram_a_bytes = 112640u,
         .ram_b_bytes = 131072u,
@@ -76,9 +89,9 @@ const struct fx_desc FX_CATALOG[] = {
         .on_tap      = posthaze_on_tap,
         .on_hold     = posthaze_on_hold,
     },
-    /* ID 5: rotary */
+    /* ID 6: rotary */
     {
-        .id          = 5u,
+        .id          = 6u,
         .knobs       = ROTARY_KNOBS,
         .ram_a_bytes = 8192u,
         .ram_b_bytes = 0u,
@@ -89,12 +102,12 @@ const struct fx_desc FX_CATALOG[] = {
         .on_hold     = rotary_on_hold,
     },
 };
-const u32 FX_CATALOG_COUNT = 6u;
+const u32 FX_CATALOG_COUNT = 7u;
 
 const struct chain_slot FX_DEFAULT_CHAINS[FX_NUM_BANKS] = {
     /* Cadeia 1 (display 0x6D): rotary */
     {
-        .fx1_id     = 5u,
+        .fx1_id     = 6u,
         .fx2_id     = FX_ID_NONE,
         .seg        = 0x6Du,
         .rgb        = { 56u, 28u, 0u },
@@ -106,8 +119,8 @@ const struct chain_slot FX_DEFAULT_CHAINS[FX_NUM_BANKS] = {
     },
     /* Cadeia 2 (display 0x7D): posthaze -> rotary */
     {
-        .fx1_id     = 4u,
-        .fx2_id     = 5u,
+        .fx1_id     = 5u,
+        .fx2_id     = 6u,
         .seg        = 0x7Du,
         .rgb        = { 8u, 48u, 48u },
         .flags      = CHAIN_FLAG_MASTER | CHAIN_FLAG_HAS_K1 | CHAIN_FLAG_HAS_K2 | CHAIN_FLAG_HAS_BTNS,
@@ -118,7 +131,7 @@ const struct chain_slot FX_DEFAULT_CHAINS[FX_NUM_BANKS] = {
     },
     /* Cadeia 3 (display 0x4F): doubler */
     {
-        .fx1_id     = 1u,
+        .fx1_id     = 2u,
         .fx2_id     = FX_ID_NONE,
         .seg        = 0x4Fu,
         .rgb        = { 64u, 0u, 0u },
@@ -126,6 +139,18 @@ const struct chain_slot FX_DEFAULT_CHAINS[FX_NUM_BANKS] = {
         .knob_focus = 3u,
         .btn_map    = { { FX_BTN_PACK(FX_ACT_BYPASS, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE) }, { FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE) } },
         .knobs1     = { 512u, 512u, 512u, 79u, 512u, 512u, 512u, 0u, 1023u, 512u, 512u, 512u, 512u, 512u, 512u, 512u },
+        .knobs2     = { 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u },
+    },
+    /* Cadeia 4 (display 0x66): bingus */
+    {
+        .fx1_id     = 0u,
+        .fx2_id     = FX_ID_NONE,
+        .seg        = 0x66u,
+        .rgb        = { 56u, 28u, 0u },
+        .flags      = CHAIN_FLAG_MASTER | CHAIN_FLAG_HAS_K1 | CHAIN_FLAG_HAS_BTNS,
+        .knob_focus = 3u,
+        .btn_map    = { { FX_BTN_PACK(FX_ACT_BYPASS, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE) }, { FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE), FX_BTN_PACK(FX_ACT_NONE, FX_ACT_NONE) } },
+        .knobs1     = { 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u, 512u },
         .knobs2     = { 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u },
     },
 };
@@ -185,6 +210,26 @@ const struct fx_bank FX_BANKS[FX_NUM_BANKS] = {
         .process     = doubler_process,
         .on_tap      = doubler_on_tap,
         .on_hold     = doubler_on_hold,
+        .init2       = 0,
+        .control2    = 0,
+        .process2    = 0,
+        .on_tap2     = 0,
+        .on_hold2    = 0,
+    },
+    /* Banco 4 (display 0x66): bingus */
+    {
+        .seg         = 0x66u,
+        .rgb         = { 56u, 28u, 0u },
+        .knobs       = BINGUS_KNOBS,
+        .knobs2      = 0u,
+        .use_master  = 1u,
+        .ram_a_split = 0u,
+        .ram_b_split = 0u,
+        .init        = bingus_init,
+        .control     = bingus_control,
+        .process     = bingus_process,
+        .on_tap      = bingus_on_tap,
+        .on_hold     = bingus_on_hold,
         .init2       = 0,
         .control2    = 0,
         .process2    = 0,

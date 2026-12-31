@@ -19,7 +19,7 @@
 
 #define FX_SAMPLE_RATE  44100u
 #define FX_BLOCK_FRAMES 64u
-#define FX_NUM_BANKS 3u
+#define FX_NUM_BANKS 4u
 #define FX_MAX_BANKS    16u
 #define FX_ID_NONE      0xFFu
 

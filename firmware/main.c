@@ -988,6 +988,10 @@ static void bank_activate_ex(struct engine_state *eng, u32 new_bank, u32 engage,
             byp1 = 0u;
             byp2 = bk->process2 ? 0u : 1u;
         }
+        if (engage == 2u && byp1 && (!bk->process2 || byp2)) {
+            byp1 = 0u;
+            if (bk->process2) byp2 = 0u;
+        }
     } else {
         byp1 = 1u;
         byp2 = 1u;
@@ -2326,7 +2330,7 @@ void tg_main(void)
 
     hw_init();
     flash_store_load(eng);
-    bank_activate_ex(eng, eng->store.active_bank, 0u, 0u);   /* boot silencioso na cadeia salva, em bypass */
+    bank_activate_ex(eng, eng->store.active_bank, 2u, 0u);   /* inicia na cadeia salva já ativada */
     usb_start();
     snap_regs(160u);
     STAT[190] = tg_usb.up;
@@ -2398,6 +2402,7 @@ void tg_main(void)
             }
             eng->master_g = ((s32)eng->knob_fx[0][KNOB_MASTER] * 8) << 8;
             eng->ctx.knob_changed = eng->cur_bank.knobs;
+            eng->ctx2.knob_changed = eng->cur_bank.knobs2;
             eng->idle_cal_avg = eng->idle_cal_sum / (CAL_HALVES - 9u);
             STAT[15] = eng->idle_cal_avg;
         } else {

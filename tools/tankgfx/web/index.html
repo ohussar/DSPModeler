@@ -883,7 +883,8 @@
   }
   .doc-subtab:hover { color: var(--text); border-color: #3f4f6e; }
   .doc-subtab.active { background: #1d7a47; border-color: #2ecc71; color: #fff; }
-  .doc-path { margin-left: auto; }
+  .doc-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .doc-lang-sel { padding: 4px 8px; font-size: 12px; }
   .tut-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; align-items: start; }
   @media (max-width: 900px) { .tut-layout { grid-template-columns: 1fr; } .tut-toc { position: static !important; } }
   .tut-toc {
@@ -1157,7 +1158,7 @@
     <div class="doc-subtabs" id="docSubtabs"><span class="hint">Carregando seções...</span></div>
     <div class="tut-layout">
       <aside class="tut-toc">
-        <h3>Índice</h3>
+        <h3 id="tutTocTitle">Índice</h3>
         <div id="tutToc"><span class="hint">Carregando...</span></div>
       </aside>
       <article class="tut-body" id="tutBody"><p class="hint">Carregando documentação...</p></article>
@@ -3032,6 +3033,11 @@ async function saveCurrentCode() {
 
 // ------------------------------------------------------------------ Docs Tab
 
+let docsLang = (() => {
+  try { return localStorage.getItem("tgfx_docs_lang") === "en" ? "en" : "pt"; }
+  catch (_) { return "pt"; }
+})();
+const docsCache = {};
 let docsSections = [];
 let activeDocId = null;
 function escHtml(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
@@ -3052,7 +3058,7 @@ function renderMarkdown(md) {
       const cl = []; i++;
       while (i < lines.length && !lines[i].trim().startsWith("```")) { cl.push(lines[i]); i++; }
       i++;
-      html.push('<div class="tut-code-wrap"><button class="tut-copy-btn" type="button">Copiar</button><pre><code>' + escHtml(cl.join("\n")) + "</code></pre></div>");
+      html.push('<div class="tut-code-wrap"><button class="tut-copy-btn" type="button">' + (docsLang === "en" ? "Copy" : "Copiar") + '</button><pre><code>' + escHtml(cl.join("\n")) + "</code></pre></div>");
       continue;
     }
     if (!line.trim()) { i++; continue; }
@@ -3086,12 +3092,26 @@ function renderMarkdown(md) {
   }
   return { html: html.join("\n"), toc };
 }
-async function loadDocs() {
-  if (docsSections.length) return;
+async function loadDocs(forceLang) {
+  const lang = forceLang || docsLang;
+  if (lang === "en" || lang === "pt") {
+    docsLang = lang;
+    try { localStorage.setItem("tgfx_docs_lang", docsLang); } catch (_) {}
+  }
+  const tocTitle = $("tutTocTitle");
+  if (tocTitle) tocTitle.textContent = docsLang === "en" ? "Contents" : "Índice";
+  if (docsCache[docsLang]) {
+    docsSections = docsCache[docsLang];
+    const targetId = docsSections.some(s => s.id === activeDocId) ? activeDocId : (docsSections[0] && docsSections[0].id);
+    if (targetId) showDocSection(targetId);
+    return;
+  }
   try {
-    const res = await api("/api/docs");
+    const res = await api("/api/docs?lang=" + encodeURIComponent(docsLang));
     docsSections = res.sections || [];
-    if (docsSections.length) showDocSection(docsSections[0].id);
+    docsCache[docsLang] = docsSections;
+    const targetId = docsSections.some(s => s.id === activeDocId) ? activeDocId : (docsSections[0] && docsSections[0].id);
+    if (targetId) showDocSection(targetId);
   } catch (err) { $("tutBody").innerHTML = `<div class="banner show err">${escHtml(err.message)}</div>`; }
 }
 function showDocSection(id) {
@@ -3108,10 +3128,31 @@ function showDocSection(id) {
     b.addEventListener("click", () => showDocSection(s.id));
     bar.appendChild(b);
   });
+  const right = document.createElement("div");
+  right.className = "doc-right";
+  const langSel = document.createElement("select");
+  langSel.id = "docLangSelect";
+  langSel.className = "doc-lang-sel";
+  langSel.title = docsLang === "en" ? "Documentation language" : "Idioma da documentação";
+  [
+    ["pt", "Português"],
+    ["en", "English"],
+  ].forEach(([val, lbl]) => {
+    const opt = document.createElement("option");
+    opt.value = val;
+    opt.textContent = lbl;
+    langSel.appendChild(opt);
+  });
+  langSel.value = docsLang;
+  langSel.addEventListener("change", () => loadDocs(langSel.value));
+  right.appendChild(langSel);
   const pill = document.createElement("span");
-  pill.className = "pill doc-path";
+  pill.className = "pill";
   pill.textContent = sec.path;
-  bar.appendChild(pill);
+  right.appendChild(pill);
+  bar.appendChild(right);
+  const tocTitle = $("tutTocTitle");
+  if (tocTitle) tocTitle.textContent = docsLang === "en" ? "Contents" : "Índice";
   const rendered = renderMarkdown(sec.markdown);
   $("tutBody").innerHTML = rendered.html;
   const tocEl = $("tutToc");
@@ -3122,9 +3163,11 @@ function showDocSection(id) {
     if (it.lvl === 3) a.className = "lvl3";
     tocEl.appendChild(a);
   });
+  const copyLbl = docsLang === "en" ? "Copy" : "Copiar";
+  const copiedLbl = docsLang === "en" ? "Copied!" : "Copiado!";
   $("tutBody").querySelectorAll(".tut-copy-btn").forEach(btn => {
     btn.addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText(btn.parentElement.querySelector("code").textContent); btn.textContent = "Copiado!"; setTimeout(() => { btn.textContent = "Copiar"; }, 1200); }
+      try { await navigator.clipboard.writeText(btn.parentElement.querySelector("code").textContent); btn.textContent = copiedLbl; setTimeout(() => { btn.textContent = copyLbl; }, 1200); }
       catch (_) {}
     });
   });
