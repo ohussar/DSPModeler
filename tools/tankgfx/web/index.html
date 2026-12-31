@@ -885,6 +885,7 @@
   .doc-subtab.active { background: #1d7a47; border-color: #2ecc71; color: #fff; }
   .doc-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
   .doc-lang-sel { padding: 4px 8px; font-size: 12px; }
+  .site-lang-sel { padding: 4px 8px; font-size: 12px; }
   .tut-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; align-items: start; }
   @media (max-width: 900px) { .tut-layout { grid-template-columns: 1fr; } .tut-toc { position: static !important; } }
   .tut-toc {
@@ -948,16 +949,20 @@
     <span class="pill" id="fwPill">flash: —</span>
   </div>
   <nav class="nav-tabs" role="tablist">
-    <button class="nav-tab active" id="tabChains" type="button">Cadeias</button>
-    <button class="nav-tab" id="tabCode" type="button">Código</button>
-    <button class="nav-tab" id="tabDocs" type="button">Documentação</button>
+    <button class="nav-tab active" id="tabChains" type="button" data-i18n="tab_chains">Cadeias</button>
+    <button class="nav-tab" id="tabCode" type="button" data-i18n="tab_code">Código</button>
+    <button class="nav-tab" id="tabDocs" type="button" data-i18n="tab_docs">Documentação</button>
   </nav>
   <div class="header-actions">
-    <button class="primary small" id="btnBuild">Compilar</button>
-    <button class="small" id="btnInstall">Instalar</button>
-    <button class="small" id="btnBackup">Backup</button>
-    <button class="small" id="btnReport">Relatório</button>
-    <button class="danger small" id="btnShutdown" title="Encerrar servidor local">Encerrar</button>
+    <select class="site-lang-sel" id="siteLangSelect" title="Idioma / Language" aria-label="Language">
+      <option value="pt">PT-BR</option>
+      <option value="en">EN</option>
+    </select>
+    <button class="primary small" id="btnBuild" data-i18n="btn_build">Compilar</button>
+    <button class="small" id="btnInstall" data-i18n="btn_install">Instalar</button>
+    <button class="small" id="btnBackup" data-i18n="btn_backup">Backup</button>
+    <button class="small" id="btnReport" data-i18n="btn_report">Relatório</button>
+    <button class="danger small" id="btnShutdown" title="Encerrar servidor local" data-i18n="btn_shutdown" data-i18n-title="btn_shutdown_title">Encerrar</button>
   </div>
 </header>
 
@@ -969,13 +974,13 @@
       <div class="telemetry-head">
         <div class="telemetry-title">
           <span class="live-dot" id="telDot"></span>
-          <h2>CPU &amp; Memória</h2>
+          <h2 data-i18n="tel_title">CPU &amp; Memória</h2>
           <span class="pill" id="telSourcePill">offline</span>
           <span class="pill" id="telSyncPill">Pedaleira: — · Site: —</span>
         </div>
         <div class="row">
           <span class="hint" id="telMetaTxt"></span>
-          <button type="button" class="small" id="btnMidiDefaults" style="display:none;">Padrão</button>
+          <button type="button" class="small" id="btnMidiDefaults" style="display:none;" data-i18n="btn_default">Padrão</button>
         </div>
       </div>
       <div class="meters-grid">
@@ -1011,12 +1016,12 @@
     <section class="card">
       <div class="chain-strip-head">
         <h2>
-          Cadeias da Pedaleira
-          <span class="pill warn" id="dirtyPill" style="display:none;">não salvo</span>
+          <span data-i18n="chains_title">Cadeias da Pedaleira</span>
+          <span class="pill warn" id="dirtyPill" style="display:none;" data-i18n="unsaved">não salvo</span>
         </h2>
         <div class="row">
-          <span class="hint">A + B sobe · C + D desce</span>
-          <button class="success small" id="btnSaveChains">Salvar Cadeias</button>
+          <span class="hint" data-i18n="bank_nav_hint">A + B sobe · C + D desce</span>
+          <button class="success small" id="btnSaveChains" data-i18n="btn_save_chains">Salvar Cadeias</button>
         </div>
       </div>
       <div class="chain-strip" id="chainStrip"></div>
@@ -1027,18 +1032,18 @@
       <div class="active-chain-head">
         <div class="active-chain-title">
           <h2 id="activeChainTitle">Cadeia 1</h2>
-          <input class="seg-input" id="activeSegInput" maxlength="4" title="Caractere no display de 7 segmentos">
-          <input type="color" class="color-input" id="activeColorInput" title="Cor do anel RGB">
+          <input class="seg-input" id="activeSegInput" maxlength="4" title="Caractere no display de 7 segmentos" data-i18n-title="seg_input_title">
+          <input type="color" class="color-input" id="activeColorInput" title="Cor do anel RGB" data-i18n-title="color_input_title">
           <label class="row" style="gap:4px;font-size:12px;color:var(--muted);cursor:pointer;">
             <input type="checkbox" id="activeMasterChk"> MASTER
           </label>
         </div>
         <div class="row">
-          <button class="small" id="btnMoveLeft" title="Mover cadeia para a esquerda">←</button>
-          <button class="small" id="btnMoveRight" title="Mover cadeia para a direita">→</button>
-          <button class="small primary" id="btnMidiActivate" style="display:none;" title="Ativar esta cadeia na pedaleira (MIDI CC 102)">Ativar na Pedaleira</button>
-          <button class="small" id="btnMidiSync" style="display:none;" title="Sincronizar todas as cadeias e knobs na RAM da pedaleira via USB-MIDI SysEx">Sincronizar MIDI</button>
-          <button class="small danger" id="btnRemoveChain" title="Remover esta cadeia">Remover</button>
+          <button class="small" id="btnMoveLeft" title="Mover cadeia para a esquerda" data-i18n-title="move_left_title">←</button>
+          <button class="small" id="btnMoveRight" title="Mover cadeia para a direita" data-i18n-title="move_right_title">→</button>
+          <button class="small primary" id="btnMidiActivate" style="display:none;" title="Ativar esta cadeia na pedaleira (MIDI CC 102)" data-i18n="btn_midi_activate" data-i18n-title="btn_midi_activate_title">Ativar na Pedaleira</button>
+          <button class="small" id="btnMidiSync" style="display:none;" title="Sincronizar todas as cadeias e knobs na RAM da pedaleira via USB-MIDI SysEx" data-i18n="btn_midi_sync" data-i18n-title="btn_midi_sync_title">Sincronizar MIDI</button>
+          <button class="small danger" id="btnRemoveChain" title="Remover esta cadeia" data-i18n="btn_remove" data-i18n-title="btn_remove_title">Remover</button>
         </div>
       </div>
 
@@ -1051,12 +1056,12 @@
           <div class="chain-select-row">
             <select id="fx1Select" aria-label="Pedal 1"></select>
           </div>
-          <span class="chain-slot-caption">Pedal 1</span>
+          <span class="chain-slot-caption" data-i18n="pedal_1">Pedal 1</span>
         </div>
 
         <div class="chain-wire-mid">
           <span class="chain-wire-line"></span>
-          <button type="button" class="small chain-swap-btn" id="btnSwapFx" title="Inverter ordem Pedal 1 ↔ Pedal 2">⇄</button>
+          <button type="button" class="small chain-swap-btn" id="btnSwapFx" title="Inverter ordem Pedal 1 ↔ Pedal 2" data-i18n-title="swap_fx_title">⇄</button>
           <span class="chain-wire-line"></span>
         </div>
 
@@ -1064,9 +1069,9 @@
           <div id="miniPedal2"></div>
           <div class="chain-select-row">
             <select id="fx2Select" aria-label="Pedal 2"></select>
-            <button type="button" class="small" id="btnClearFx2" title="Remover Pedal 2 (efeito único)">×</button>
+            <button type="button" class="small" id="btnClearFx2" title="Remover Pedal 2 (efeito único)" data-i18n-title="clear_fx2_title">×</button>
           </div>
-          <span class="chain-slot-caption">Pedal 2</span>
+          <span class="chain-slot-caption" data-i18n="pedal_2">Pedal 2</span>
         </div>
 
         <div class="chain-wire"><span class="chain-wire-line"></span></div>
@@ -1075,20 +1080,20 @@
 
       <!-- Barra compacta: Áudio + Teste Real + Volume + MIDI -->
       <div class="audio-bar" id="audioBar">
-        <select id="clipSelect" title="Áudio de teste em loop"></select>
+        <select id="clipSelect" title="Áudio de teste em loop" data-i18n-title="clip_select_title"></select>
         <input type="file" id="wavUpload" accept=".wav,audio/wav" style="display:none;">
         <button type="button" class="small" id="btnUploadWav">+ WAV</button>
         <button type="button" class="success small" id="btnLiveToggle">&#9654; Ao Vivo</button>
         <div class="vol-inline" id="masterVolWrap">
-          <span class="hint">Vol</span>
+          <span class="hint" data-i18n="vol_label">Vol</span>
           <input type="range" id="masterVolSlider" min="0" max="1023" value="512">
           <span class="vol-val" id="masterVolVal">1.00×</span>
         </div>
         <span class="live-meta" id="liveMeta">parado</span>
         <span class="bar-sep"></span>
-        <button type="button" class="small" id="btnMidiConnect" title="Conectar pedaleira via USB-MIDI (Chrome/Edge)">MIDI</button>
+        <button type="button" class="small" id="btnMidiConnect" title="Conectar pedaleira via USB-MIDI (Chrome/Edge)" data-i18n-title="midi_connect_title">MIDI</button>
         <select id="midiOutSelect" style="max-width:170px;min-width:110px;display:none;"></select>
-        <button type="button" class="small" id="btnMidiRelease" style="display:none;" title="Devolver knobs ao físico (CC 106)">Soltar Físico</button>
+        <button type="button" class="small" id="btnMidiRelease" style="display:none;" title="Devolver knobs ao físico (CC 106)" data-i18n="btn_midi_release" data-i18n-title="btn_midi_release_title">Soltar Físico</button>
         <span class="pill" id="midiPill" style="display:none;">—</span>
       </div>
 
@@ -1104,16 +1109,16 @@
   <div id="viewCode" class="view-panel" style="display:none;">
     <section class="card">
       <div class="chain-strip-head">
-        <h2>Efeitos</h2>
+        <h2 data-i18n="effects_title">Efeitos</h2>
         <div class="row">
           <span class="pedal-color-bar" id="editorColorWrap" style="display:none;">
-            <span>Cor</span>
+            <span data-i18n="color_label">Cor</span>
             <input type="color" id="editorPedalColor" value="#3b82f6">
-            <button type="button" class="small" id="btnRandomPedalColor" title="Cor aleatória">Aleatória</button>
+            <button type="button" class="small" id="btnRandomPedalColor" title="Cor aleatória" data-i18n="btn_random_color" data-i18n-title="btn_random_color_title">Aleatória</button>
           </span>
-          <button class="small primary" id="btnToggleNew">+ Novo</button>
-          <button class="small success" id="btnSaveCode">Salvar</button>
-          <button class="small danger" id="btnDeleteEff">Excluir</button>
+          <button class="small primary" id="btnToggleNew" data-i18n="btn_new">+ Novo</button>
+          <button class="small success" id="btnSaveCode" data-i18n="btn_save">Salvar</button>
+          <button class="small danger" id="btnDeleteEff" data-i18n="btn_delete">Excluir</button>
         </div>
       </div>
 
@@ -1121,47 +1126,47 @@
 
       <div class="new-form" id="newForm">
         <div class="field">
-          <label for="newName">Nome</label>
-          <input id="newName" type="text" placeholder="meu_eco" style="width:140px;">
+          <label for="newName" data-i18n="new_name">Nome</label>
+          <input id="newName" type="text" placeholder="meu_eco" data-i18n-placeholder="new_name_ph" style="width:140px;">
         </div>
         <div class="field">
-          <label for="newTemplate">Modelo</label>
+          <label for="newTemplate" data-i18n="new_template">Modelo</label>
           <select id="newTemplate"></select>
         </div>
         <div class="field">
-          <label for="newBank">Cadeia</label>
+          <label for="newBank" data-i18n="new_chain">Cadeia</label>
           <select id="newBank"></select>
         </div>
-        <button class="small primary" id="btnCreateEff">Criar</button>
-        <button class="small" id="btnCancelNew">Cancelar</button>
+        <button class="small primary" id="btnCreateEff" data-i18n="btn_create">Criar</button>
+        <button class="small" id="btnCancelNew" data-i18n="btn_cancel">Cancelar</button>
       </div>
 
       <div class="row" style="justify-content:space-between;margin-bottom:6px;">
-        <span class="hint" id="editorLabel">Selecione um efeito</span>
-        <span class="hint">Ctrl+S salvar</span>
+        <span class="hint" id="editorLabel" data-i18n="select_effect">Selecione um efeito</span>
+        <span class="hint" data-i18n="ctrl_s_save">Ctrl+S salvar</span>
       </div>
-      <textarea class="code-editor" id="codeEditor" spellcheck="false" placeholder="Selecione um efeito..."></textarea>
+      <textarea class="code-editor" id="codeEditor" spellcheck="false" placeholder="Selecione um efeito..." data-i18n-placeholder="select_effect_ph"></textarea>
       <div class="banner" id="editorBanner" style="margin-top:8px;"></div>
     </section>
 
     <section class="card">
       <div class="chain-strip-head">
         <h2>Console</h2>
-        <button class="small" id="btnClearLog">Limpar</button>
+        <button class="small" id="btnClearLog" data-i18n="btn_clear">Limpar</button>
       </div>
-      <pre class="console" id="consoleLog">Pronto.</pre>
+      <pre class="console" id="consoleLog" data-i18n="console_ready">Pronto.</pre>
     </section>
   </div>
 
   <!-- ABA 3: DOCUMENTAÇÃO -->
   <div id="viewDocs" class="view-panel" style="display:none;">
-    <div class="doc-subtabs" id="docSubtabs"><span class="hint">Carregando seções...</span></div>
+    <div class="doc-subtabs" id="docSubtabs"><span class="hint" data-i18n="docs_loading_sections">Carregando seções...</span></div>
     <div class="tut-layout">
       <aside class="tut-toc">
-        <h3 id="tutTocTitle">Índice</h3>
-        <div id="tutToc"><span class="hint">Carregando...</span></div>
+        <h3 id="tutTocTitle" data-i18n="toc_title">Índice</h3>
+        <div id="tutToc"><span class="hint" data-i18n="loading">Carregando...</span></div>
       </aside>
-      <article class="tut-body" id="tutBody"><p class="hint">Carregando documentação...</p></article>
+      <article class="tut-body" id="tutBody"><p class="hint" data-i18n="docs_loading">Carregando documentação...</p></article>
     </div>
   </div>
 </main>
@@ -1216,6 +1221,455 @@ let midiPendingVals = {};
 let telTimer = null;
 let liveTelemetry = null;
 let saveAckWaiter = null;
+
+// ------------------------------------------------------------------ i18n (PT-BR / EN)
+
+const I18N = {
+  pt: {
+    html_lang: "pt-BR",
+    tab_chains: "Cadeias",
+    tab_code: "Código",
+    tab_docs: "Documentação",
+    btn_build: "Compilar",
+    btn_building: "Compilando...",
+    btn_install: "Instalar",
+    btn_backup: "Backup",
+    btn_report: "Relatório",
+    btn_shutdown: "Encerrar",
+    btn_shutdown_title: "Encerrar servidor local",
+    tel_title: "CPU & Memória",
+    btn_default: "Padrão",
+    chains_title: "Cadeias da Pedaleira",
+    unsaved: "não salvo",
+    bank_nav_hint: "A + B sobe · C + D desce",
+    btn_save_chains: "Salvar Cadeias",
+    seg_input_title: "Caractere no display de 7 segmentos",
+    color_input_title: "Cor do anel RGB",
+    move_left_title: "Mover cadeia para a esquerda",
+    move_right_title: "Mover cadeia para a direita",
+    btn_midi_activate: "Ativar na Pedaleira",
+    btn_midi_activate_title: "Ativar esta cadeia na pedaleira (MIDI CC 102)",
+    btn_midi_sync: "Sincronizar MIDI",
+    btn_midi_sync_title: "Sincronizar todas as cadeias e knobs na RAM da pedaleira via USB-MIDI SysEx",
+    btn_remove: "Remover",
+    btn_remove_title: "Remover esta cadeia",
+    pedal_1: "Pedal 1",
+    pedal_2: "Pedal 2",
+    swap_fx_title: "Inverter ordem Pedal 1 ↔ Pedal 2",
+    clear_fx2_title: "Remover Pedal 2 (efeito único)",
+    clip_select_title: "Áudio de teste em loop",
+    live_start: "&#9654; Ao Vivo",
+    live_stop: "&#9632; Parar",
+    vol_label: "Vol",
+    stopped: "parado",
+    midi_connect_title: "Conectar pedaleira via USB-MIDI (Chrome/Edge)",
+    btn_midi_release: "Soltar Físico",
+    btn_midi_release_title: "Devolver knobs ao físico (CC 106)",
+    effects_title: "Efeitos",
+    color_label: "Cor",
+    btn_random_color: "Aleatória",
+    btn_random_color_title: "Cor aleatória",
+    btn_new: "+ Novo",
+    btn_save: "Salvar",
+    btn_delete: "Excluir",
+    new_name: "Nome",
+    new_name_ph: "meu_eco",
+    new_template: "Modelo",
+    new_chain: "Cadeia",
+    btn_create: "Criar",
+    btn_cancel: "Cancelar",
+    select_effect: "Selecione um efeito",
+    select_effect_ph: "Selecione um efeito...",
+    ctrl_s_save: "Ctrl+S salvar",
+    btn_clear: "Limpar",
+    console_ready: "Pronto.",
+    docs_loading_sections: "Carregando seções...",
+    toc_title: "Índice",
+    loading: "Carregando...",
+    docs_loading: "Carregando documentação...",
+    flash_not_compiled: "flash: não compilado",
+    live_usb_midi: "AO VIVO (USB-MIDI)",
+    cpu_sub_live: "méd {avg}% · pico {peak}% · ovr {ovr}",
+    chain_on_pedal: "cadeia {n} na pedaleira",
+    chain_predicted: "cadeia {n} (previsto)",
+    sync_live: "Pedaleira: {store} cadeias · Site: {site}{dirty}",
+    sync_dirty: " (não salvo)",
+    sync_site_only: "Site: {site} cadeias",
+    compile_to_measure: "compile para medir",
+    last_report: "último relatório",
+    cpu_sub_report: "pico {peak}% · ovr {ovr}",
+    offline_connect_midi: "offline (conecte MIDI)",
+    connect_midi_live: "conecte MIDI para ao vivo",
+    pct_used: "{pct}% usado",
+    not_compiled: "não compilado",
+    empty: "vazia",
+    empty_cap: "Vazio",
+    none: "Nenhum",
+    none_fem: "Nenhuma",
+    chain_n: "Cadeia {n}",
+    new_chain_btn: "+ Nova Cadeia",
+    out_label: "SAÍDA",
+    chain_changed_live: "Cadeia alterada — clique em Ao Vivo",
+    chain_changed: "cadeia alterada",
+    order_changed: "ordem alterada",
+    chain_removed: "cadeia removida",
+    exceeds: " (EXCEDE!)",
+    shared_knobs_title: "No teste do PC os knobs são independentes. Na pedaleira real, use Hold A / Hold B para focar em um pedal.",
+    shared_knobs: "Knobs em comum: {list}",
+    knob_drag_title: "Arraste ↑/↓ • Shift = fino • Duplo clique = meio",
+    led_bypass: "Bypass ativado (vermelho)",
+    led_active: "Efeito ativo (verde)",
+    fsw_enable: "Ativar {name}",
+    fsw_bypass: "Colocar {name} em bypass",
+    fsw_toggle_aria: "Alternar bypass de {name}",
+    focused_ok: "Focado ✓",
+    focus_midi: "Focar MIDI",
+    focus_midi_title: "Definir foco absoluto dos knobs neste pedal na pedaleira (MIDI CC 107)",
+    bypass_lbl: "Bypass",
+    active_lbl: "Ativo",
+    always_on_lbl: "Sempre Ativo",
+    toggle_bypass_title: "Alternar bypass",
+    manual_bypass_title: "Bypass manual",
+    no_knobs: "Sem knobs",
+    footswitches_title: "Footswitches",
+    shared_fsw: "Compartilhado: {list}",
+    shared_fsw_title: "Os dois pedais têm ação no mesmo botão/gesto (pode ser proposital, ex.: bypass duplo).",
+    restore_default_title: "Restaurar padrão",
+    sim_fsw_title: "Simular {lbl} no footswitch físico {btn}",
+    sim_fsw_toast: "Clique em 'Ao Vivo' ou conecte o MIDI.",
+    select_fx1_hint: 'Selecione um efeito em <strong>Pedal 1</strong> acima para ver e controlar os knobs.',
+    stream_error: "Erro no streaming",
+    error: "erro",
+    starting: "iniciando...",
+    start_failed: "Falha ao iniciar",
+    midi_error: "Erro MIDI: {msg}",
+    sysex_error: "Erro SysEx: {msg}",
+    no_midi_port: "Sem porta MIDI",
+    midi_connected: "MIDI conectado: {name}{sysex}",
+    midi_unsupported: "Web MIDI não suportado (use Chrome ou Edge).",
+    midi_released: "Knobs devolvidos aos potenciômetros físicos!",
+    chain_activated_toast: "Cadeia {n} ativada na pedaleira",
+    sync_ok_toast: "Pedaleira confirmou: {n} cadeias salvas na Flash!",
+    sync_flash_err: "Erro ao gravar na Flash da pedaleira (rc={rc}).",
+    sync_no_ack: "Pedaleira não confirmou o SysEx (instale o firmware mais novo e verifique MIDI In/Out).",
+    sync_need_midi: "Conecte MIDI com permissão SysEx para sincronizar.",
+    defaults_ok: "Padrão compilado restaurado na pedaleira ({n} cadeias)!",
+    defaults_err: "Erro ao restaurar padrão (rc={rc}).",
+    defaults_no_ack: "Sem resposta da pedaleira (instale o firmware mais novo).",
+    save_chains_err: "Erro ao salvar cadeias",
+    save_chains_synced: "Cadeias ({n}) confirmadas e salvas na Flash da pedaleira!",
+    save_chains_flash_err: "Salvo no PC, mas erro na Flash da pedaleira (rc={rc}).",
+    save_chains_no_ack: "Salvo no PC, mas a pedaleira não respondeu ao SysEx (instale o firmware novo e clique em Sincronizar MIDI).",
+    save_chains_local: "Cadeias salvas no PC! Conecte MIDI (SysEx) para enviar ao vivo ou Compile + Instale.",
+    wav_upload_err: "Falha ao enviar WAV",
+    wav_loaded: "WAV carregado ({s} s)!",
+    save_color_err: "Erro ao salvar cor",
+    saved_transpile_err: "Salvo em .py, erro ao transpilar:\n",
+    transpile_err_toast: "Erro de transpilação",
+    saved_transpiled_banner: "Salvo e transpilado! RAM_A={a} B · RAM_B={b} B",
+    saved_transpiled_toast: "Salvo e transpilado!",
+    create_err: "Erro ao criar",
+    created_toast: "Efeito '{name}' criado!",
+    delete_confirm: "Excluir '{name}'?",
+    delete_err: "Erro ao excluir",
+    deleted_toast: "Efeito excluído.",
+    build_log: "Compilando + fsim2...",
+    build_ok: "Compilado + fsim2 OK!",
+    build_err: "Erro no build — veja aba Código",
+    no_report: "Sem relatório",
+    report_loaded: "Relatório carregado.",
+    shutdown_confirm: "Encerrar servidor local?",
+    shutdown_done: "Servidor encerrado.",
+    shutdown_status: "encerrado",
+    load_fail: "Falha ao carregar: {msg}",
+    doc_lang_title: "Idioma da documentação",
+    copy: "Copiar",
+    copied: "Copiado!",
+    error_prefix: "ERRO: ",
+  },
+  en: {
+    html_lang: "en",
+    tab_chains: "Chains",
+    tab_code: "Code",
+    tab_docs: "Docs",
+    btn_build: "Build",
+    btn_building: "Building...",
+    btn_install: "Install",
+    btn_backup: "Backup",
+    btn_report: "Report",
+    btn_shutdown: "Quit",
+    btn_shutdown_title: "Stop local server",
+    tel_title: "CPU & Memory",
+    btn_default: "Default",
+    chains_title: "Pedal Chains",
+    unsaved: "unsaved",
+    bank_nav_hint: "A + B next · C + D prev",
+    btn_save_chains: "Save Chains",
+    seg_input_title: "7-segment display character",
+    color_input_title: "RGB ring color",
+    move_left_title: "Move chain left",
+    move_right_title: "Move chain right",
+    btn_midi_activate: "Activate on Pedal",
+    btn_midi_activate_title: "Activate this chain on the pedal (MIDI CC 102)",
+    btn_midi_sync: "Sync MIDI",
+    btn_midi_sync_title: "Sync all chains and knobs to pedal RAM via USB-MIDI SysEx",
+    btn_remove: "Remove",
+    btn_remove_title: "Remove this chain",
+    pedal_1: "Pedal 1",
+    pedal_2: "Pedal 2",
+    swap_fx_title: "Swap order Pedal 1 ↔ Pedal 2",
+    clear_fx2_title: "Remove Pedal 2 (single effect)",
+    clip_select_title: "Looped test audio",
+    live_start: "&#9654; Live",
+    live_stop: "&#9632; Stop",
+    vol_label: "Vol",
+    stopped: "stopped",
+    midi_connect_title: "Connect pedal via USB-MIDI (Chrome/Edge)",
+    btn_midi_release: "Release Physical",
+    btn_midi_release_title: "Return knobs to physical pots (CC 106)",
+    effects_title: "Effects",
+    color_label: "Color",
+    btn_random_color: "Random",
+    btn_random_color_title: "Random color",
+    btn_new: "+ New",
+    btn_save: "Save",
+    btn_delete: "Delete",
+    new_name: "Name",
+    new_name_ph: "my_echo",
+    new_template: "Template",
+    new_chain: "Chain",
+    btn_create: "Create",
+    btn_cancel: "Cancel",
+    select_effect: "Select an effect",
+    select_effect_ph: "Select an effect...",
+    ctrl_s_save: "Ctrl+S save",
+    btn_clear: "Clear",
+    console_ready: "Ready.",
+    docs_loading_sections: "Loading sections...",
+    toc_title: "Contents",
+    loading: "Loading...",
+    docs_loading: "Loading documentation...",
+    flash_not_compiled: "flash: not built",
+    live_usb_midi: "LIVE (USB-MIDI)",
+    cpu_sub_live: "avg {avg}% · peak {peak}% · ovr {ovr}",
+    chain_on_pedal: "chain {n} on pedal",
+    chain_predicted: "chain {n} (estimated)",
+    sync_live: "Pedal: {store} chains · Site: {site}{dirty}",
+    sync_dirty: " (unsaved)",
+    sync_site_only: "Site: {site} chains",
+    compile_to_measure: "build to measure",
+    last_report: "last report",
+    cpu_sub_report: "peak {peak}% · ovr {ovr}",
+    offline_connect_midi: "offline (connect MIDI)",
+    connect_midi_live: "connect MIDI for live",
+    pct_used: "{pct}% used",
+    not_compiled: "not built",
+    empty: "empty",
+    empty_cap: "Empty",
+    none: "None",
+    none_fem: "None",
+    chain_n: "Chain {n}",
+    new_chain_btn: "+ New Chain",
+    out_label: "OUT",
+    chain_changed_live: "Chain changed - click Live",
+    chain_changed: "chain changed",
+    order_changed: "order changed",
+    chain_removed: "chain removed",
+    exceeds: " (EXCEEDS!)",
+    shared_knobs_title: "In PC testing knobs are independent. On the real pedal, use Hold A / Hold B to focus a pedal.",
+    shared_knobs: "Shared knobs: {list}",
+    knob_drag_title: "Drag ↑/↓ • Shift = fine • Double-click = center",
+    led_bypass: "Bypass active (red)",
+    led_active: "Effect active (green)",
+    fsw_enable: "Enable {name}",
+    fsw_bypass: "Bypass {name}",
+    fsw_toggle_aria: "Toggle bypass for {name}",
+    focused_ok: "Focused ✓",
+    focus_midi: "Focus MIDI",
+    focus_midi_title: "Set absolute knob focus to this pedal on the hardware (MIDI CC 107)",
+    bypass_lbl: "Bypass",
+    active_lbl: "Active",
+    always_on_lbl: "Always On",
+    toggle_bypass_title: "Toggle bypass",
+    manual_bypass_title: "Manual bypass",
+    no_knobs: "No knobs",
+    footswitches_title: "Footswitches",
+    shared_fsw: "Shared: {list}",
+    shared_fsw_title: "Both pedals share an action on the same button/gesture (may be intentional, e.g. dual bypass).",
+    restore_default_title: "Restore default",
+    sim_fsw_title: "Simulate {lbl} on physical footswitch {btn}",
+    sim_fsw_toast: "Click 'Live' or connect MIDI.",
+    select_fx1_hint: 'Select an effect in <strong>Pedal 1</strong> above to view and control its knobs.',
+    stream_error: "Streaming error",
+    error: "error",
+    starting: "starting...",
+    start_failed: "Failed to start",
+    midi_error: "MIDI error: {msg}",
+    sysex_error: "SysEx error: {msg}",
+    no_midi_port: "No MIDI port",
+    midi_connected: "MIDI connected: {name}{sysex}",
+    midi_unsupported: "Web MIDI not supported (use Chrome or Edge).",
+    midi_released: "Knobs returned to physical pots!",
+    chain_activated_toast: "Chain {n} activated on pedal",
+    sync_ok_toast: "Pedal confirmed: {n} chains saved to Flash!",
+    sync_flash_err: "Error writing to pedal Flash (rc={rc}).",
+    sync_no_ack: "Pedal did not confirm SysEx (install newer firmware and check MIDI In/Out).",
+    sync_need_midi: "Connect MIDI with SysEx permission to sync.",
+    defaults_ok: "Compiled defaults restored on pedal ({n} chains)!",
+    defaults_err: "Error restoring defaults (rc={rc}).",
+    defaults_no_ack: "No response from pedal (install newer firmware).",
+    save_chains_err: "Error saving chains",
+    save_chains_synced: "Chains ({n}) confirmed and saved to pedal Flash!",
+    save_chains_flash_err: "Saved on PC, but error on pedal Flash (rc={rc}).",
+    save_chains_no_ack: "Saved on PC, but pedal did not reply to SysEx (install newer firmware and click Sync MIDI).",
+    save_chains_local: "Chains saved on PC! Connect MIDI (SysEx) to send live or Build + Install.",
+    wav_upload_err: "Failed to upload WAV",
+    wav_loaded: "WAV loaded ({s} s)!",
+    save_color_err: "Error saving color",
+    saved_transpile_err: "Saved to .py, transpile error:\n",
+    transpile_err_toast: "Transpile error",
+    saved_transpiled_banner: "Saved and transpiled! RAM_A={a} B · RAM_B={b} B",
+    saved_transpiled_toast: "Saved and transpiled!",
+    create_err: "Error creating effect",
+    created_toast: "Effect '{name}' created!",
+    delete_confirm: "Delete '{name}'?",
+    delete_err: "Error deleting effect",
+    deleted_toast: "Effect deleted.",
+    build_log: "Building + fsim2...",
+    build_ok: "Build + fsim2 OK!",
+    build_err: "Build error - see Code tab",
+    no_report: "No report",
+    report_loaded: "Report loaded.",
+    shutdown_confirm: "Stop local server?",
+    shutdown_done: "Server stopped.",
+    shutdown_status: "stopped",
+    load_fail: "Failed to load: {msg}",
+    doc_lang_title: "Documentation language",
+    copy: "Copy",
+    copied: "Copied!",
+    error_prefix: "ERROR: ",
+  },
+};
+
+const CLIP_LABELS_EN = {
+  di_guitarra_1: "Real DI Guitar #1 - Clean (44.1 kHz)",
+  di_guitarra_2: "Real DI Guitar #2 - Clean (44.1 kHz)",
+  di_guitarra_3: "Real DI Guitar #3 - Clean (44.1 kHz)",
+  di_acordes_clean: "Real DI Guitar - Clean Chords",
+  di_riff_clean: "Real DI Guitar - Clean Riff",
+  arpejo_guitarra: "Synth - Arpeggio (~4.5 s)",
+  nota_unica_a3: "Synth - Single Note A3 (~3.5 s)",
+  grave_e2: "Synth - Low Riff E2 (~3.5 s)",
+  personalizado: "My uploaded WAV audio",
+};
+
+const TEMPLATE_TITLES_EN = {
+  blank: "blank effect (passes audio unchanged)",
+  gain: "gain (volume) with smoothing",
+  lowpass: "1-pole low-pass filter",
+  tremolo: "tremolo (LFO on volume)",
+  echo: "echo (delay) with filtered feedback",
+};
+
+const BTN_ACTION_LABELS_EN = {
+  "Nenhum": "None",
+  "Foco": "Focus",
+  "Eco": "Echo",
+  "Eco ∞": "Echo ∞",
+  "Cordas": "Strings",
+  "Voz 1": "Voice 1",
+  "Voz 2": "Voice 2",
+  "S-Bend (+8ª)": "S-Bend (+8th)",
+};
+
+const KNOB_LABELS_EN = {
+  "Volume Master": "Master Volume",
+};
+
+let siteLang = (() => {
+  try {
+    const saved = localStorage.getItem("tgfx_lang") || localStorage.getItem("tgfx_docs_lang");
+    return saved === "en" ? "en" : "pt";
+  } catch (_) {
+    return "pt";
+  }
+})();
+
+function t(key, vars) {
+  const dict = I18N[siteLang] || I18N.pt;
+  let s = dict[key] !== undefined ? dict[key] : (I18N.pt[key] !== undefined ? I18N.pt[key] : key);
+  if (vars) {
+    Object.keys(vars).forEach(k => {
+      s = s.replace(new RegExp("\\{" + k + "\\}", "g"), String(vars[k]));
+    });
+  }
+  return s;
+}
+
+function tClipLabel(clip) {
+  if (siteLang === "en" && CLIP_LABELS_EN[clip.id]) return CLIP_LABELS_EN[clip.id];
+  return clip.label;
+}
+
+function tTemplateTitle(tpl) {
+  if (siteLang === "en" && TEMPLATE_TITLES_EN[tpl.id]) return TEMPLATE_TITLES_EN[tpl.id];
+  return tpl.title;
+}
+
+function tBtnActionLabel(lbl) {
+  if (siteLang === "en" && BTN_ACTION_LABELS_EN[lbl]) return BTN_ACTION_LABELS_EN[lbl];
+  return lbl;
+}
+
+function tKnobLabel(lbl) {
+  if (siteLang === "en" && KNOB_LABELS_EN[lbl]) return KNOB_LABELS_EN[lbl];
+  return lbl;
+}
+
+function applyStaticI18n() {
+  document.documentElement.lang = t("html_lang");
+  const sel = $("siteLangSelect");
+  if (sel) sel.value = siteLang;
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    const k = el.getAttribute("data-i18n");
+    if (k === "select_effect" && selectedEffect && selectedEffectDetail) return;
+    if (k === "console_ready" && el.textContent && el.textContent !== I18N.pt.console_ready && el.textContent !== I18N.en.console_ready) return;
+    el.textContent = t(k);
+  });
+  document.querySelectorAll("[data-i18n-title]").forEach(el => {
+    el.title = t(el.getAttribute("data-i18n-title"));
+  });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach(el => {
+    el.placeholder = t(el.getAttribute("data-i18n-placeholder"));
+  });
+  const liveBtn = $("btnLiveToggle");
+  if (liveBtn) liveBtn.innerHTML = livePlaying ? t("live_stop") : t("live_start");
+  if (!livePlaying) {
+    const lm = $("liveMeta");
+    if (lm) lm.textContent = t("stopped");
+  }
+}
+
+function setSiteLang(lang) {
+  siteLang = (lang === "en") ? "en" : "pt";
+  docsLang = siteLang;
+  try {
+    localStorage.setItem("tgfx_lang", siteLang);
+    localStorage.setItem("tgfx_docs_lang", siteLang);
+  } catch (_) {}
+  applyStaticI18n();
+  if (appState) {
+    renderHeader();
+    renderAllChains();
+    renderEffectsBar();
+    renderClipsAndTemplates();
+  }
+  if ($("viewDocs") && $("viewDocs").style.display !== "none") {
+    loadDocs(siteLang);
+  } else if (docsCache[siteLang]) {
+    docsSections = docsCache[siteLang];
+  }
+}
 
 function $(id) { return document.getElementById(id); }
 
@@ -1429,7 +1883,7 @@ function renderHeader() {
   const fw = appState.firmware;
   $("fwPill").textContent = fw.exists
     ? `flash: ${(fw.size / 1024).toFixed(1)} KB (${fw.pct}%)`
-    : "flash: não compilado";
+    : t("flash_not_compiled");
   renderTelemetry();
 }
 
@@ -1462,8 +1916,8 @@ function renderTelemetry() {
   if (!appState) return;
   const fw = appState.firmware || {};
   const rep = appState.last_report || null;
-  const t = liveTelemetry;
-  const isLive = !!(t && midiOutput && midiSysexOk && (Date.now() - t.ts) < 3500);
+  const tel = liveTelemetry;
+  const isLive = !!(tel && midiOutput && midiSysexOk && (Date.now() - tel.ts) < 3500);
   const siteCount = draftChains.length;
 
   const dot = $("telDot");
@@ -1474,69 +1928,69 @@ function renderTelemetry() {
   if (isLive) {
     dot.className = "live-dot on";
     srcPill.className = "pill ok";
-    srcPill.textContent = "AO VIVO (USB-MIDI)";
+    srcPill.textContent = t("live_usb_midi");
     setMeter(
       "mCpuVal", "mCpuBar", "mCpuSub",
-      t.cpuCur,
-      `${t.cpuCur}%`,
-      `méd ${t.cpuAvg}% · pico ${t.cpuPeak}% · ovr ${t.overruns}`
+      tel.cpuCur,
+      `${tel.cpuCur}%`,
+      t("cpu_sub_live", { avg: tel.cpuAvg, peak: tel.cpuPeak, ovr: tel.overruns })
     );
-    const raPct = (t.ramAKb / 160) * 100;
-    const rbPct = (t.ramBKb / 192) * 100;
+    const raPct = (tel.ramAKb / 160) * 100;
+    const rbPct = (tel.ramBKb / 192) * 100;
     const sramMax = fw.sram_max || 16384;
-    const sramPct = (t.sramBytes / sramMax) * 100;
-    setMeter("mRamAVal", "mRamABar", "mRamASub", raPct, `${t.ramAKb}/160 KB`, `cadeia ${t.activeBank + 1} na pedaleira`);
-    setMeter("mRamBVal", "mRamBBar", "mRamBSub", rbPct, `${t.ramBKb}/192 KB`, `clips ${t.clips} · IN ${t.peakIn}% OUT ${t.peakOut}%`);
-    setMeter("mSramVal", "mSramBar", "mSramSub", sramPct, `${(t.sramBytes / 1024).toFixed(1)}/${(sramMax / 1024).toFixed(0)} KB`, `.ramtext + .bss (${t.sramBytes} B)`);
+    const sramPct = (tel.sramBytes / sramMax) * 100;
+    setMeter("mRamAVal", "mRamABar", "mRamASub", raPct, `${tel.ramAKb}/160 KB`, t("chain_on_pedal", { n: tel.activeBank + 1 }));
+    setMeter("mRamBVal", "mRamBBar", "mRamBSub", rbPct, `${tel.ramBKb}/192 KB`, `clips ${tel.clips} · IN ${tel.peakIn}% OUT ${tel.peakOut}%`);
+    setMeter("mSramVal", "mSramBar", "mSramSub", sramPct, `${(tel.sramBytes / 1024).toFixed(1)}/${(sramMax / 1024).toFixed(0)} KB`, `.ramtext + .bss (${tel.sramBytes} B)`);
 
-    const synced = t.storeCount === siteCount && !t.dirty;
+    const synced = tel.storeCount === siteCount && !tel.dirty;
     syncPill.className = "pill " + (synced ? "ok" : "warn");
-    syncPill.textContent = `Pedaleira: ${t.storeCount} cadeias · Site: ${siteCount}${t.dirty ? " (não salvo)" : ""}`;
-    metaTxt.textContent = `Flash saves=${t.flashSaveCnt} (rc=${t.flashSaveRc})`;
+    syncPill.textContent = t("sync_live", { store: tel.storeCount, site: siteCount, dirty: tel.dirty ? t("sync_dirty") : "" });
+    metaTxt.textContent = `Flash saves=${tel.flashSaveCnt} (rc=${tel.flashSaveRc})`;
   } else {
     dot.className = "live-dot";
     const [raB, rbB] = activeChainRamBytes();
     const raKb = raB / 1024, rbKb = rbB / 1024;
-    setMeter("mRamAVal", "mRamABar", "mRamASub", (raKb / 160) * 100, `${raKb.toFixed(0)}/160 KB`, `cadeia ${activeChainIdx + 1} (previsto)`);
-    setMeter("mRamBVal", "mRamBBar", "mRamBSub", (rbKb / 192) * 100, `${rbKb.toFixed(0)}/192 KB`, `cadeia ${activeChainIdx + 1} (previsto)`);
+    setMeter("mRamAVal", "mRamABar", "mRamASub", (raKb / 160) * 100, `${raKb.toFixed(0)}/160 KB`, t("chain_predicted", { n: activeChainIdx + 1 }));
+    setMeter("mRamBVal", "mRamBBar", "mRamBSub", (rbKb / 192) * 100, `${rbKb.toFixed(0)}/192 KB`, t("chain_predicted", { n: activeChainIdx + 1 }));
 
     const sramUsed = fw.sram_used || 0;
     const sramMax = fw.sram_max || 16384;
-    setMeter("mSramVal", "mSramBar", "mSramSub", (sramUsed / sramMax) * 100, sramUsed ? `${(sramUsed / 1024).toFixed(1)}/${(sramMax / 1024).toFixed(0)} KB` : "—", sramUsed ? `.ramtext + .bss (${sramUsed} B)` : "compile para medir");
+    setMeter("mSramVal", "mSramBar", "mSramSub", (sramUsed / sramMax) * 100, sramUsed ? `${(sramUsed / 1024).toFixed(1)}/${(sramMax / 1024).toFixed(0)} KB` : "—", sramUsed ? `.ramtext + .bss (${sramUsed} B)` : t("compile_to_measure"));
 
     if (rep && rep.cpu_avg != null) {
       srcPill.className = "pill";
-      srcPill.textContent = "último relatório";
+      srcPill.textContent = t("last_report");
       setMeter(
         "mCpuVal", "mCpuBar", "mCpuSub",
         rep.cpu_avg,
         `${rep.cpu_avg.toFixed(0)}%`,
-        `pico ${rep.cpu_peak != null ? rep.cpu_peak.toFixed(0) : "—"}% · ovr ${rep.overruns}`
+        t("cpu_sub_report", { peak: rep.cpu_peak != null ? rep.cpu_peak.toFixed(0) : "—", ovr: rep.overruns })
       );
       if (rep.store_count != null) {
         const match = rep.store_count === siteCount;
         syncPill.className = "pill " + (match ? "ok" : "warn");
-        syncPill.textContent = `Pedaleira: ${rep.store_count} cadeias · Site: ${siteCount}`;
+        syncPill.textContent = t("sync_live", { store: rep.store_count, site: siteCount, dirty: "" });
         metaTxt.textContent = `saves=${rep.flash_saves} (rc=${rep.flash_save_rc})`;
       } else {
         syncPill.className = "pill";
-        syncPill.textContent = `Site: ${siteCount} cadeias`;
+        syncPill.textContent = t("sync_site_only", { site: siteCount });
         metaTxt.textContent = "";
       }
     } else {
       srcPill.className = "pill";
-      srcPill.textContent = "offline (conecte MIDI)";
-      setMeter("mCpuVal", "mCpuBar", "mCpuSub", 0, "—", "conecte MIDI para ao vivo");
+      srcPill.textContent = t("offline_connect_midi");
+      setMeter("mCpuVal", "mCpuBar", "mCpuSub", 0, "—", t("connect_midi_live"));
       syncPill.className = "pill";
-      syncPill.textContent = `Site: ${siteCount} cadeias`;
+      syncPill.textContent = t("sync_site_only", { site: siteCount });
       metaTxt.textContent = "";
     }
   }
 
   if (fw.exists) {
-    setMeter("mFlashVal", "mFlashBar", "mFlashSub", fw.pct, `${(fw.size / 1024).toFixed(1)}/${(fw.max_size / 1024).toFixed(0)} KB`, `${fw.pct}% usado`);
+    setMeter("mFlashVal", "mFlashBar", "mFlashSub", fw.pct, `${(fw.size / 1024).toFixed(1)}/${(fw.max_size / 1024).toFixed(0)} KB`, t("pct_used", { pct: fw.pct }));
   } else {
-    setMeter("mFlashVal", "mFlashBar", "mFlashSub", 0, "—", "não compilado");
+    setMeter("mFlashVal", "mFlashBar", "mFlashSub", 0, "—", t("not_compiled"));
   }
 }
 
@@ -1608,13 +2062,13 @@ function renderChainStrip() {
     name.className = "chain-tab-name";
     name.textContent = ch.effect
       ? (ch.effect2 ? `${ch.effect} → ${ch.effect2}` : ch.effect)
-      : "vazia";
+      : t("empty");
     btn.appendChild(name);
 
     btn.addEventListener("click", () => {
       if (activeChainIdx === idx) return;
       activeChainIdx = idx;
-      if (livePlaying) stopLive("Cadeia alterada — clique em Testar ao Vivo");
+      if (livePlaying) stopLive(t("chain_changed_live"));
       midiFocus = 3;
       renderAllChains();
     });
@@ -1625,7 +2079,7 @@ function renderChainStrip() {
     const add = document.createElement("button");
     add.type = "button";
     add.className = "chain-add-btn";
-    add.textContent = "+ Nova Cadeia";
+    add.textContent = t("new_chain_btn");
     add.addEventListener("click", () => {
       const n = draftChains.length + 1;
       const palette = [[16,36,64],[8,56,18],[64,0,0],[32,0,32],[56,28,0],[8,48,48],[64,48,8],[48,8,48]];
@@ -1650,7 +2104,7 @@ function renderActiveChain() {
   const ch = draftChains[activeChainIdx];
   const store = ensureChainKnobs(activeChainIdx);
 
-  $("activeChainTitle").textContent = `Cadeia ${activeChainIdx + 1}`;
+  $("activeChainTitle").textContent = t("chain_n", { n: activeChainIdx + 1 });
   $("activeSegInput").value = ch.seg;
   $("activeColorInput").value = rgbToHex(ch.rgb);
   $("activeMasterChk").checked = !!ch.use_master;
@@ -1658,15 +2112,15 @@ function renderActiveChain() {
   $("btnMoveRight").disabled = activeChainIdx >= draftChains.length - 1;
   $("btnRemoveChain").disabled = draftChains.length <= 1;
   $("btnMidiActivate").style.display = midiOutput ? "inline-flex" : "none";
-  $("outEpLabel").textContent = ch.use_master ? "MASTER" : "SAÍDA";
+  $("outEpLabel").textContent = ch.use_master ? "MASTER" : t("out_label");
   $("masterVolWrap").style.display = ch.use_master ? "inline-flex" : "none";
   $("masterVolSlider").value = String(store.master);
   $("masterVolVal").textContent = ((store.master / 512)).toFixed(2) + "×";
 
   const fx1Sel = $("fx1Select");
   const fx2Sel = $("fx2Select");
-  fx1Sel.innerHTML = '<option value="">Vazio</option>';
-  fx2Sel.innerHTML = '<option value="">Nenhum</option>';
+  fx1Sel.innerHTML = `<option value="">${escHtml(t("empty_cap"))}</option>`;
+  fx2Sel.innerHTML = `<option value="">${escHtml(t("none"))}</option>`;
   (appState.effects || []).forEach(e => {
     const label = `${e.name} [${e.origin === "python" ? "PY" : "C"}]`;
     const o1 = document.createElement("option");
@@ -1701,7 +2155,7 @@ function renderActiveChain() {
     const ramOver = raUsed > FX_RAM_A_MAX || rbUsed > FX_RAM_B_MAX;
     const rp = document.createElement("span");
     rp.className = "ram-pill" + (ramOver ? " err" : "");
-    rp.textContent = `RAM_A ${(raUsed / 1024).toFixed(0)}/160 KB · RAM_B ${(rbUsed / 1024).toFixed(0)}/192 KB` + (ramOver ? " (EXCEDE!)" : "");
+    rp.textContent = `RAM_A ${(raUsed / 1024).toFixed(0)}/160 KB · RAM_B ${(rbUsed / 1024).toFixed(0)}/192 KB` + (ramOver ? t("exceeds") : "");
     notices.appendChild(rp);
 
     if (e2) {
@@ -1709,8 +2163,8 @@ function renderActiveChain() {
       if (shared.length) {
         const sp = document.createElement("span");
         sp.className = "ram-pill warn";
-        sp.title = "No teste do PC os knobs são independentes. Na pedaleira real, use Hold A / Hold B para focar em um pedal.";
-        sp.textContent = `Knobs em comum: ${shared.join(", ")}`;
+        sp.title = t("shared_knobs_title");
+        sp.textContent = t("shared_knobs", { list: shared.join(", ") });
         notices.appendChild(sp);
       }
     }
@@ -1741,7 +2195,7 @@ function buildKnobCard(knobName, meta, rawVal, onChange) {
 
   const lbl = document.createElement("span");
   lbl.className = "knob-label";
-  lbl.textContent = hasLabel ? meta.label : knobName;
+  lbl.textContent = hasLabel ? tKnobLabel(meta.label) : knobName;
   lbl.title = meta.hint || knobName;
   unit.appendChild(lbl);
 
@@ -1759,10 +2213,10 @@ function buildKnobCard(knobName, meta, rawVal, onChange) {
   dial.className = "knob-dial";
   dial.tabIndex = 0;
   dial.setAttribute("role", "slider");
-  dial.setAttribute("aria-label", hasLabel ? meta.label : knobName);
+  dial.setAttribute("aria-label", hasLabel ? tKnobLabel(meta.label) : knobName);
   dial.setAttribute("aria-valuemin", String(lo));
   dial.setAttribute("aria-valuemax", String(hi));
-  dial.title = "Arraste ↑/↓ • Shift = fino • Duplo clique = meio";
+  dial.title = t("knob_drag_title");
 
   const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("viewBox", "0 0 28 28");
@@ -2048,7 +2502,7 @@ function renderMiniPedal(containerId, slotIdx, effName, isChained) {
   if (!effName) {
     const empty = document.createElement("div");
     empty.className = "mini-pedal empty";
-    empty.textContent = slotIdx === 0 ? "Vazio" : "Pedal 2";
+    empty.textContent = slotIdx === 0 ? t("empty_cap") : t("pedal_2");
     host.appendChild(empty);
     return;
   }
@@ -2103,7 +2557,7 @@ function renderMiniPedal(containerId, slotIdx, effName, isChained) {
   const led = document.createElement("span");
   led.className = "mini-led" + (byp ? "" : " on");
   led.id = slotIdx === 0 ? "miniLed1" : "miniLed2";
-  led.title = byp ? "Bypass ativado (vermelho)" : "Efeito ativo (verde)";
+  led.title = byp ? t("led_bypass") : t("led_active");
   mid.appendChild(led);
 
   const lbl = document.createElement("span");
@@ -2117,8 +2571,8 @@ function renderMiniPedal(containerId, slotIdx, effName, isChained) {
   const fsw = document.createElement("button");
   fsw.type = "button";
   fsw.className = "mini-fsw";
-  fsw.title = byp ? `Ativar ${effName}` : `Colocar ${effName} em bypass`;
-  fsw.setAttribute("aria-label", `Alternar bypass de ${effName}`);
+  fsw.title = byp ? t("fsw_enable", { name: effName }) : t("fsw_bypass", { name: effName });
+  fsw.setAttribute("aria-label", t("fsw_toggle_aria", { name: effName }));
   const fSvg = document.createElementNS(SVG_NS, "svg");
   fSvg.setAttribute("viewBox", "0 0 28 28");
   const outer = document.createElementNS(SVG_NS, "circle");
@@ -2149,7 +2603,7 @@ function updateFocusBadges() {
     const focBtn = $(slotIdx === 0 ? "btnFocusMidi1" : "btnFocusMidi2");
     if (focBtn) {
       focBtn.classList.toggle("active-toggle", isFocused);
-      focBtn.textContent = isFocused ? "Focado ✓" : "Focar MIDI";
+      focBtn.textContent = isFocused ? t("focused_ok") : t("focus_midi");
     }
   });
 }
@@ -2179,7 +2633,7 @@ function buildPedalBox(slotIdx, effObj, isChained, ringRgb) {
   const led = document.createElement("span");
   led.className = "pedal-led" + (byp ? "" : " on");
   led.id = slotIdx === 0 ? "pedalLed1" : "pedalLed2";
-  led.title = byp ? "Bypass ativado (vermelho)" : "Efeito ativo (verde)";
+  led.title = byp ? t("led_bypass") : t("led_active");
   title.appendChild(led);
 
   const h3 = document.createElement("h3");
@@ -2200,8 +2654,8 @@ function buildPedalBox(slotIdx, effObj, isChained, ringRgb) {
     focBtn.type = "button";
     focBtn.id = slotIdx === 0 ? "btnFocusMidi1" : "btnFocusMidi2";
     focBtn.className = "small" + (isFocused ? " active-toggle" : "");
-    focBtn.textContent = isFocused ? "Focado ✓" : `Focar MIDI`;
-    focBtn.title = `Definir foco absoluto dos knobs neste pedal na pedaleira (MIDI CC 107)`;
+    focBtn.textContent = isFocused ? t("focused_ok") : t("focus_midi");
+    focBtn.title = t("focus_midi_title");
     focBtn.addEventListener("click", () => {
       const nextFocus = (midiFocus === focusBit) ? 3 : focusBit;
       sendMidiCC(107, nextFocus);
@@ -2215,16 +2669,16 @@ function buildPedalBox(slotIdx, effObj, isChained, ringRgb) {
   bypBtn.type = "button";
   bypBtn.className = "small" + (byp ? "" : " active-toggle");
   bypBtn.textContent = hasBypassBtn
-    ? `${byp ? "Bypass" : "Ativo"} (${bypBtns.join(", ")})`
-    : (byp ? "Bypass" : "Sempre Ativo");
-  bypBtn.title = hasBypassBtn ? "Alternar bypass" : "Bypass manual";
+    ? `${byp ? t("bypass_lbl") : t("active_lbl")} (${bypBtns.join(", ")})`
+    : (byp ? t("bypass_lbl") : t("always_on_lbl"));
+  bypBtn.title = hasBypassBtn ? t("toggle_bypass_title") : t("manual_bypass_title");
   bypBtn.addEventListener("click", () => togglePedalBypass(slotIdx));
   actions.appendChild(bypBtn);
 
   const editBtn = document.createElement("button");
   editBtn.type = "button";
   editBtn.className = "small";
-  editBtn.textContent = "Código";
+  editBtn.textContent = t("tab_code");
   editBtn.addEventListener("click", async () => {
     await selectEffect(effObj.name);
     showTab("code");
@@ -2239,7 +2693,7 @@ function buildPedalBox(slotIdx, effObj, isChained, ringRgb) {
   if (!knobs.length) {
     const empty = document.createElement("span");
     empty.className = "hint";
-    empty.textContent = "Sem knobs";
+    empty.textContent = t("no_knobs");
     box.appendChild(empty);
   } else {
     const grid = document.createElement("div");
@@ -2273,14 +2727,14 @@ function buildPedalBox(slotIdx, effObj, isChained, ringRgb) {
   fsHeadLeft.className = "fs-head-left";
   const fsTitle = document.createElement("span");
   fsTitle.className = "fs-title";
-  fsTitle.textContent = "Footswitches";
+  fsTitle.textContent = t("footswitches_title");
   fsHeadLeft.appendChild(fsTitle);
 
   if (conflicts.labels.length) {
     const cf = document.createElement("span");
     cf.className = "pill warn";
-    cf.textContent = `Compartilhado: ${conflicts.labels.join(", ")}`;
-    cf.title = "Os dois pedais têm ação no mesmo botão/gesto (pode ser proposital, ex.: bypass duplo).";
+    cf.textContent = t("shared_fsw", { list: conflicts.labels.join(", ") });
+    cf.title = t("shared_fsw_title");
     fsHeadLeft.appendChild(cf);
   }
   fsHead.appendChild(fsHeadLeft);
@@ -2288,8 +2742,8 @@ function buildPedalBox(slotIdx, effObj, isChained, ringRgb) {
   const resetBtn = document.createElement("button");
   resetBtn.type = "button";
   resetBtn.className = "small";
-  resetBtn.textContent = "Padrão";
-  resetBtn.title = "Restaurar padrão";
+  resetBtn.textContent = t("btn_default");
+  resetBtn.title = t("restore_default_title");
   resetBtn.addEventListener("click", () => {
     const def = defaultButtonsFor(effObj.name, isChained, slotIdx);
     if (slotIdx === 0) ch.buttons1 = def;
@@ -2345,11 +2799,11 @@ function buildPedalBox(slotIdx, effObj, isChained, ringRgb) {
       mb.type = "button";
       mb.className = "fs-mini-btn";
       mb.textContent = lbl;
-      mb.title = `Simular ${lbl} no footswitch físico ${bKey}`;
+      mb.title = t("sim_fsw_title", { lbl, btn: bKey });
       mb.addEventListener("click", () => {
         if (midiOutput) sendMidiCC(cc, bIdx);
         if (livePlaying) livePendingEvents.push(`${kind}:${bKey}`);
-        else if (!midiOutput) toast("Clique em 'Testar ao Vivo' ou conecte o MIDI.");
+        else if (!midiOutput) toast(t("sim_fsw_toast"));
       });
       mini.appendChild(mb);
     });
@@ -2370,7 +2824,7 @@ function buildPedalBox(slotIdx, effObj, isChained, ringRgb) {
         if (a.id === "focus" && !isChained && curVal !== "focus") return;
         const opt = document.createElement("option");
         opt.value = a.id;
-        opt.textContent = a.label;
+        opt.textContent = tBtnActionLabel(a.label);
         sel.appendChild(opt);
       });
       if (!btnActions.some(a => a.id === curVal)) {
@@ -2410,7 +2864,7 @@ function renderPedals() {
     grid.className = "pedals-grid single";
     const empty = document.createElement("section");
     empty.className = "card";
-    empty.innerHTML = '<span class="hint">Selecione um efeito em <strong>Pedal 1</strong> acima para ver e controlar os knobs.</span>';
+    empty.innerHTML = t("select_fx1_hint");
     grid.appendChild(empty);
     return;
   }
@@ -2434,26 +2888,27 @@ function renderClipsAndTemplates() {
   clipSel.innerHTML = "";
   (appState.audio_clips || []).forEach(c => {
     const o = document.createElement("option");
-    o.value = c.id; o.textContent = c.label;
+    o.value = c.id; o.textContent = tClipLabel(c);
     clipSel.appendChild(o);
   });
   if (cur && appState.audio_clips.some(c => c.id === cur)) clipSel.value = cur;
 
   const tpl = $("newTemplate");
-  if (!tpl.options.length) {
-    (appState.templates || []).forEach(t => {
-      const o = document.createElement("option");
-      o.value = t.id; o.textContent = `${t.id} — ${t.title}`;
-      tpl.appendChild(o);
-    });
-  }
+  const prevTpl = tpl.value;
+  tpl.innerHTML = "";
+  (appState.templates || []).forEach(tp => {
+    const o = document.createElement("option");
+    o.value = tp.id; o.textContent = `${tp.id} - ${tTemplateTitle(tp)}`;
+    tpl.appendChild(o);
+  });
+  if (prevTpl && (appState.templates || []).some(tp => tp.id === prevTpl)) tpl.value = prevTpl;
   const nb = $("newBank");
   const pnb = nb.value;
-  nb.innerHTML = '<option value="">Nenhuma</option>';
+  nb.innerHTML = `<option value="">${escHtml(t("none_fem"))}</option>`;
   draftChains.forEach((c, idx) => {
     const o = document.createElement("option");
     o.value = String(idx + 1);
-    o.textContent = `Cadeia ${idx + 1} (${c.seg})`;
+    o.textContent = `${t("chain_n", { n: idx + 1 })} (${c.seg})`;
     nb.appendChild(o);
   });
   if (pnb) nb.value = pnb;
@@ -2475,10 +2930,10 @@ function stopLive(statusTxt) {
   liveSources.clear();
   livePendingEvents = [];
   $("audioBar").className = "audio-bar";
-  $("liveMeta").textContent = statusTxt || "parado";
+  $("liveMeta").textContent = statusTxt || t("stopped");
   const btn = $("btnLiveToggle");
   btn.className = "success small";
-  btn.innerHTML = "&#9654; Ao Vivo";
+  btn.innerHTML = t("live_start");
 }
 
 function updatePedalLedsOnly() {
@@ -2491,11 +2946,11 @@ function updatePedalLedsOnly() {
       led.classList.toggle("on", on);
       led.style.background = "";
       led.style.boxShadow = "";
-      led.title = on ? "Efeito ativo (verde)" : "Bypass ativado (vermelho)";
+      led.title = on ? t("led_active") : t("led_bypass");
     }
     if (mLed) {
       mLed.classList.toggle("on", on);
-      mLed.title = on ? "Efeito ativo (verde)" : "Bypass ativado (vermelho)";
+      mLed.title = on ? t("led_active") : t("led_bypass");
     }
     if (box) box.classList.toggle("bypassed", !on);
   });
@@ -2527,9 +2982,9 @@ async function pumpLive() {
     });
     if (!livePlaying || gen !== liveSessionGen) return;
     if (!res.ok) {
-      let msg = "Erro no streaming";
+      let msg = t("stream_error");
       try { const j = await res.json(); if (j.error) msg = j.error; } catch (_) {}
-      stopLive("erro");
+      stopLive(t("error"));
       setBanner("liveBanner", "err", msg);
       return;
     }
@@ -2564,7 +3019,7 @@ async function pumpLive() {
       else updatePedalLedsOnly();
     }
   } catch (err) {
-    if (livePlaying && gen === liveSessionGen) { stopLive("erro"); setBanner("liveBanner", "err", err.message); }
+    if (livePlaying && gen === liveSessionGen) { stopLive(t("error")); setBanner("liveBanner", "err", err.message); }
   } finally {
     if (gen === liveSessionGen) {
       liveInFlight = false;
@@ -2584,7 +3039,7 @@ async function startLive() {
   if (audioCtx.state === "suspended") await audioCtx.resume();
   const store = ensureChainKnobs(activeChainIdx);
   ensureChainButtons(ch);
-  $("liveMeta").textContent = "iniciando...";
+  $("liveMeta").textContent = t("starting");
   const res = await api("/api/live/start", {
     method: "POST",
     body: JSON.stringify({
@@ -2601,8 +3056,8 @@ async function startLive() {
     }),
   });
   if (!res.ok) {
-    $("liveMeta").textContent = "erro";
-    setBanner("liveBanner", "err", res.error || "Falha ao iniciar");
+    $("liveMeta").textContent = t("error");
+    setBanner("liveBanner", "err", res.error || t("start_failed"));
     return;
   }
   liveBypass = [res.bypassed || 0, res.bypassed2 || 0];
@@ -2615,7 +3070,7 @@ async function startLive() {
   $("audioBar").className = "audio-bar playing";
   const btn = $("btnLiveToggle");
   btn.className = "danger small";
-  btn.innerHTML = "&#9632; Parar";
+  btn.innerHTML = t("live_stop");
   renderPedals();
   pumpLive();
   liveTimer = setInterval(pumpLive, 20);
@@ -2626,13 +3081,13 @@ async function startLive() {
 function sendMidiCC(cc, val) {
   if (!midiOutput) return;
   try { midiOutput.send([0xB0, cc & 0x7F, Math.max(0, Math.min(127, val | 0))]); }
-  catch (err) { toast("Erro MIDI: " + err.message, true); }
+  catch (err) { toast(t("midi_error", { msg: err.message }), true); }
 }
 
 function sendMidiSysEx(bytes) {
   if (!midiOutput || !midiSysexOk) return false;
   try { midiOutput.send(bytes); return true; }
-  catch (err) { toast("Erro SysEx: " + err.message, true); return false; }
+  catch (err) { toast(t("sysex_error", { msg: err.message }), true); return false; }
 }
 
 function catalogIdFor(name) {
@@ -2897,7 +3352,7 @@ function refreshMidiPorts() {
     updateMidiButtons();
     pill.style.display = "inline-flex";
     pill.className = "pill warn";
-    pill.textContent = "Sem porta MIDI";
+    pill.textContent = t("no_midi_port");
     renderActiveChain();
     renderPedals();
     renderTelemetry();
@@ -2978,7 +3433,7 @@ async function applySelectedEffectColor(hex) {
       method: "POST",
       body: JSON.stringify({ color: hex }),
     });
-    if (!res.ok) throw new Error(res.error || "Erro ao salvar cor");
+    if (!res.ok) throw new Error(res.error || t("save_color_err"));
     appState = res.state;
     if (res.code !== undefined) $("codeEditor").value = res.code;
     $("editorPedalColor").value = res.pedal_color;
@@ -3019,13 +3474,13 @@ async function saveCurrentCode() {
       body: JSON.stringify({ code: $("codeEditor").value }),
     });
     if (!res.ok) {
-      setBanner("editorBanner", "err", "Salvo em .py, erro ao transpilar:\n" + res.error);
-      toast("Erro de transpilação", true);
+      setBanner("editorBanner", "err", t("saved_transpile_err") + res.error);
+      toast(t("transpile_err_toast"), true);
       return;
     }
-    setBanner("editorBanner", "ok", `Salvo e transpilado! RAM_A=${res.ram_a_bytes} B · RAM_B=${res.ram_b_bytes} B`);
+    setBanner("editorBanner", "ok", t("saved_transpiled_banner", { a: res.ram_a_bytes, b: res.ram_b_bytes }));
     await refreshState(true);
-    toast("Salvo e transpilado!");
+    toast(t("saved_transpiled_toast"));
   } catch (err) {
     setBanner("editorBanner", "err", err.message);
   }
@@ -3033,10 +3488,7 @@ async function saveCurrentCode() {
 
 // ------------------------------------------------------------------ Docs Tab
 
-let docsLang = (() => {
-  try { return localStorage.getItem("tgfx_docs_lang") === "en" ? "en" : "pt"; }
-  catch (_) { return "pt"; }
-})();
+let docsLang = siteLang;
 const docsCache = {};
 let docsSections = [];
 let activeDocId = null;
@@ -3058,7 +3510,7 @@ function renderMarkdown(md) {
       const cl = []; i++;
       while (i < lines.length && !lines[i].trim().startsWith("```")) { cl.push(lines[i]); i++; }
       i++;
-      html.push('<div class="tut-code-wrap"><button class="tut-copy-btn" type="button">' + (docsLang === "en" ? "Copy" : "Copiar") + '</button><pre><code>' + escHtml(cl.join("\n")) + "</code></pre></div>");
+      html.push('<div class="tut-code-wrap"><button class="tut-copy-btn" type="button">' + t("copy") + '</button><pre><code>' + escHtml(cl.join("\n")) + "</code></pre></div>");
       continue;
     }
     if (!line.trim()) { i++; continue; }
@@ -3096,10 +3548,14 @@ async function loadDocs(forceLang) {
   const lang = forceLang || docsLang;
   if (lang === "en" || lang === "pt") {
     docsLang = lang;
-    try { localStorage.setItem("tgfx_docs_lang", docsLang); } catch (_) {}
+    siteLang = lang;
+    try {
+      localStorage.setItem("tgfx_lang", siteLang);
+      localStorage.setItem("tgfx_docs_lang", docsLang);
+    } catch (_) {}
   }
   const tocTitle = $("tutTocTitle");
-  if (tocTitle) tocTitle.textContent = docsLang === "en" ? "Contents" : "Índice";
+  if (tocTitle) tocTitle.textContent = t("toc_title");
   if (docsCache[docsLang]) {
     docsSections = docsCache[docsLang];
     const targetId = docsSections.some(s => s.id === activeDocId) ? activeDocId : (docsSections[0] && docsSections[0].id);
@@ -3133,7 +3589,7 @@ function showDocSection(id) {
   const langSel = document.createElement("select");
   langSel.id = "docLangSelect";
   langSel.className = "doc-lang-sel";
-  langSel.title = docsLang === "en" ? "Documentation language" : "Idioma da documentação";
+  langSel.title = t("doc_lang_title");
   [
     ["pt", "Português"],
     ["en", "English"],
@@ -3144,7 +3600,7 @@ function showDocSection(id) {
     langSel.appendChild(opt);
   });
   langSel.value = docsLang;
-  langSel.addEventListener("change", () => loadDocs(langSel.value));
+  langSel.addEventListener("change", () => setSiteLang(langSel.value));
   right.appendChild(langSel);
   const pill = document.createElement("span");
   pill.className = "pill";
@@ -3152,7 +3608,7 @@ function showDocSection(id) {
   right.appendChild(pill);
   bar.appendChild(right);
   const tocTitle = $("tutTocTitle");
-  if (tocTitle) tocTitle.textContent = docsLang === "en" ? "Contents" : "Índice";
+  if (tocTitle) tocTitle.textContent = t("toc_title");
   const rendered = renderMarkdown(sec.markdown);
   $("tutBody").innerHTML = rendered.html;
   const tocEl = $("tutToc");
@@ -3163,8 +3619,8 @@ function showDocSection(id) {
     if (it.lvl === 3) a.className = "lvl3";
     tocEl.appendChild(a);
   });
-  const copyLbl = docsLang === "en" ? "Copy" : "Copiar";
-  const copiedLbl = docsLang === "en" ? "Copied!" : "Copiado!";
+  const copyLbl = t("copy");
+  const copiedLbl = t("copied");
   $("tutBody").querySelectorAll(".tut-copy-btn").forEach(btn => {
     btn.addEventListener("click", async () => {
       try { await navigator.clipboard.writeText(btn.parentElement.querySelector("code").textContent); btn.textContent = copiedLbl; setTimeout(() => { btn.textContent = copyLbl; }, 1200); }
@@ -3213,6 +3669,7 @@ async function refreshState(keepDraft) {
 $("tabChains").addEventListener("click", () => showTab("chains"));
 $("tabCode").addEventListener("click", () => showTab("code"));
 $("tabDocs").addEventListener("click", () => showTab("docs"));
+$("siteLangSelect").addEventListener("change", () => setSiteLang($("siteLangSelect").value));
 
 $("activeSegInput").addEventListener("input", () => {
   draftChains[activeChainIdx].seg = $("activeSegInput").value;
@@ -3236,7 +3693,7 @@ $("fx1Select").addEventListener("change", () => {
   if (!ch.effect) ch.effect2 = null;
   ch.buttons1 = defaultButtonsFor(ch.effect, !!ch.effect2, 0);
   if (!ch.effect2) ch.buttons2 = defaultButtonsFor(null, false, 1);
-  if (livePlaying) stopLive("cadeia alterada");
+  if (livePlaying) stopLive(t("chain_changed"));
   markDirty(true);
   renderAllChains();
 });
@@ -3249,18 +3706,18 @@ $("fx2Select").addEventListener("change", () => {
     ch.buttons1 = defaultButtonsFor(ch.effect, hasFx2, 0);
   }
   ch.buttons2 = hasFx2 ? defaultButtonsFor(ch.effect2, true, 1) : defaultButtonsFor(null, false, 1);
-  if (livePlaying) stopLive("cadeia alterada");
+  if (livePlaying) stopLive(t("chain_changed"));
   markDirty(true);
   renderAllChains();
 });
 $("btnSwapFx").addEventListener("click", () => {
   const ch = draftChains[activeChainIdx];
   if (!ch.effect || !ch.effect2) return;
-  const t = ch.effect; ch.effect = ch.effect2; ch.effect2 = t;
+  const t_ = ch.effect; ch.effect = ch.effect2; ch.effect2 = t_;
   const tb = ch.buttons1; ch.buttons1 = ch.buttons2; ch.buttons2 = tb;
   const st = ensureChainKnobs(activeChainIdx);
   const tk = st.fx1; st.fx1 = st.fx2; st.fx2 = tk;
-  if (livePlaying) stopLive("ordem alterada");
+  if (livePlaying) stopLive(t("order_changed"));
   markDirty(true);
   renderAllChains();
 });
@@ -3269,7 +3726,7 @@ $("btnClearFx2").addEventListener("click", () => {
   ch.effect2 = null;
   ch.buttons1 = defaultButtonsFor(ch.effect, false, 0);
   ch.buttons2 = defaultButtonsFor(null, false, 1);
-  if (livePlaying) stopLive("cadeia alterada");
+  if (livePlaying) stopLive(t("chain_changed"));
   markDirty(true);
   renderAllChains();
 });
@@ -3301,23 +3758,23 @@ $("btnRemoveChain").addEventListener("click", () => {
   if (draftChains.length <= 1) return;
   draftChains.splice(activeChainIdx, 1);
   if (activeChainIdx >= draftChains.length) activeChainIdx = draftChains.length - 1;
-  if (livePlaying) stopLive("cadeia removida");
+  if (livePlaying) stopLive(t("chain_removed"));
   markDirty(true);
   renderAllChains();
 });
 $("btnMidiActivate").addEventListener("click", () => {
-  if (midiOutput) { sendMidiCC(102, activeChainIdx); toast(`Cadeia ${activeChainIdx + 1} ativada na pedaleira`); }
+  if (midiOutput) { sendMidiCC(102, activeChainIdx); toast(t("chain_activated_toast", { n: activeChainIdx + 1 })); }
 });
 $("btnMidiSync").addEventListener("click", async () => {
   const r = await syncChainsToPedal();
   if (r.ok) {
-    toast(`Pedaleira confirmou: ${r.ack.count} cadeias salvas na Flash!`);
+    toast(t("sync_ok_toast", { n: r.ack.count }));
   } else if (r.reason === "flash_err") {
-    toast(`Erro ao gravar na Flash da pedaleira (rc=${r.rc}).`, true);
+    toast(t("sync_flash_err", { rc: r.rc }), true);
   } else if (r.reason === "no_ack") {
-    toast("Pedaleira não confirmou o SysEx (instale o firmware mais novo e verifique MIDI In/Out).", true);
+    toast(t("sync_no_ack"), true);
   } else {
-    toast("Conecte MIDI com permissão SysEx para sincronizar.", true);
+    toast(t("sync_need_midi"), true);
   }
 });
 
@@ -3326,9 +3783,9 @@ $("btnMidiDefaults").addEventListener("click", async () => {
   const ackPromise = waitForSaveAck(2400);
   sendMidiSysEx([0xF0, 0x7D, 0x54, 0x47, 0x04, 0xF7]);
   const ack = await ackPromise;
-  if (ack && ack.rc === 0) toast(`Padrão compilado restaurado na pedaleira (${ack.count} cadeias)!`);
-  else if (ack) toast(`Erro ao restaurar padrão (rc=${ack.rc}).`, true);
-  else toast("Sem resposta da pedaleira (instale o firmware mais novo).", true);
+  if (ack && ack.rc === 0) toast(t("defaults_ok", { n: ack.count }));
+  else if (ack) toast(t("defaults_err", { rc: ack.rc }), true);
+  else toast(t("defaults_no_ack"), true);
 });
 
 $("btnSaveChains").addEventListener("click", async () => {
@@ -3337,19 +3794,19 @@ $("btnSaveChains").addEventListener("click", async () => {
       method: "POST",
       body: JSON.stringify(buildChainsPayload()),
     });
-    if (!res.ok) throw new Error(res.error || "Erro ao salvar cadeias");
+    if (!res.ok) throw new Error(res.error || t("save_chains_err"));
     await refreshState(false);
     if (midiOutput && midiSysexOk) {
       const r = await syncChainsToPedal();
       if (r.ok) {
-        toast(`Cadeias (${r.ack.count}) confirmadas e salvas na Flash da pedaleira!`);
+        toast(t("save_chains_synced", { n: r.ack.count }));
       } else if (r.reason === "flash_err") {
-        toast(`Salvo no PC, mas erro na Flash da pedaleira (rc=${r.rc}).`, true);
+        toast(t("save_chains_flash_err", { rc: r.rc }), true);
       } else {
-        toast("Salvo no PC, mas a pedaleira não respondeu ao SysEx (instale o firmware novo e clique em Sincronizar MIDI).", true);
+        toast(t("save_chains_no_ack"), true);
       }
     } else {
-      toast("Cadeias salvas no PC! Conecte MIDI (SysEx) para enviar ao vivo ou Compile + Instale.");
+      toast(t("save_chains_local"));
     }
   } catch (err) {
     toast(err.message, true);
@@ -3381,10 +3838,10 @@ $("wavUpload").addEventListener("change", e => {
   reader.onload = async () => {
     try {
       const res = await api("/api/audio/upload", { method: "POST", body: JSON.stringify({ data_b64: reader.result }) });
-      if (!res.ok) throw new Error(res.error || "Falha ao enviar WAV");
+      if (!res.ok) throw new Error(res.error || t("wav_upload_err"));
       await refreshState(true);
       $("clipSelect").value = "personalizado";
-      toast(`WAV carregado (${res.duration_s} s)!`);
+      toast(t("wav_loaded", { s: res.duration_s }));
     } catch (err) { toast(err.message, true); }
     finally { e.target.value = ""; }
   };
@@ -3392,12 +3849,12 @@ $("wavUpload").addEventListener("change", e => {
 });
 
 $("btnLiveToggle").addEventListener("click", () => {
-  if (livePlaying) stopLive("parado");
+  if (livePlaying) stopLive(t("stopped"));
   else startLive().catch(err => setBanner("liveBanner", "err", err.message));
 });
 
 $("btnMidiConnect").addEventListener("click", async () => {
-  if (!navigator.requestMIDIAccess) { toast("Web MIDI não suportado (use Chrome ou Edge).", true); return; }
+  if (!navigator.requestMIDIAccess) { toast(t("midi_unsupported"), true); return; }
   try {
     try {
       midiAccess = await navigator.requestMIDIAccess({ sysex: true });
@@ -3408,8 +3865,8 @@ $("btnMidiConnect").addEventListener("click", async () => {
     }
     midiAccess.onstatechange = refreshMidiPorts;
     refreshMidiPorts();
-    if (midiOutput) toast(`MIDI conectado: ${midiOutput.name}${midiSysexOk ? " (SysEx OK)" : ""}`);
-  } catch (err) { toast("Erro MIDI: " + err.message, true); }
+    if (midiOutput) toast(t("midi_connected", { name: midiOutput.name, sysex: midiSysexOk ? " (SysEx OK)" : "" }));
+  } catch (err) { toast(t("midi_error", { msg: err.message }), true); }
 });
 $("midiOutSelect").addEventListener("change", () => {
   if (!midiAccess) return;
@@ -3433,7 +3890,7 @@ $("btnMidiRelease").addEventListener("click", () => {
   sendMidiCC(106, 127);
   midiFocus = 3;
   renderPedals();
-  toast("Knobs devolvidos aos potenciômetros físicos!");
+  toast(t("midi_released"));
 });
 
 // Code tab events
@@ -3445,11 +3902,11 @@ $("btnCreateEff").addEventListener("click", async () => {
   const bankVal = $("newBank").value;
   try {
     const res = await api("/api/effect/new", { method: "POST", body: JSON.stringify({ name, template, bank: bankVal ? parseInt(bankVal, 10) : null }) });
-    if (!res.ok) throw new Error(res.error || "Erro ao criar");
+    if (!res.ok) throw new Error(res.error || t("create_err"));
     $("newName").value = ""; $("newForm").classList.remove("open");
     await refreshState(false);
     await selectEffect(res.name);
-    toast(`Efeito '${res.name}' criado!`);
+    toast(t("created_toast", { name: res.name }));
   } catch (err) { toast(err.message, true); }
 });
 $("btnSaveCode").addEventListener("click", saveCurrentCode);
@@ -3461,14 +3918,14 @@ $("btnRandomPedalColor").addEventListener("click", () => {
 });
 $("btnDeleteEff").addEventListener("click", async () => {
   if (!selectedEffect || !selectedEffectDetail || !selectedEffectDetail.editable) return;
-  if (!confirm(`Excluir '${selectedEffect}'?`)) return;
+  if (!confirm(t("delete_confirm", { name: selectedEffect }))) return;
   try {
     const res = await api(`/api/effect/${encodeURIComponent(selectedEffect)}`, { method: "DELETE" });
-    if (!res.ok) throw new Error(res.error || "Erro ao excluir");
+    if (!res.ok) throw new Error(res.error || t("delete_err"));
     selectedEffect = null; selectedEffectDetail = null; $("codeEditor").value = "";
     $("editorColorWrap").style.display = "none";
     await refreshState(false);
-    toast("Efeito excluído.");
+    toast(t("deleted_toast"));
   } catch (err) { toast(err.message, true); }
 });
 $("codeEditor").addEventListener("keydown", e => {
@@ -3485,16 +3942,16 @@ $("codeEditor").addEventListener("keydown", e => {
 // Header build / flash actions
 $("btnBuild").addEventListener("click", async () => {
   const btn = $("btnBuild");
-  btn.disabled = true; btn.textContent = "Compilando...";
-  logConsole("Compilando + fsim2...");
+  btn.disabled = true; btn.textContent = t("btn_building");
+  logConsole(t("build_log"));
   try {
     const res = await api("/api/build", { method: "POST", body: JSON.stringify({ run_fsim: true }) });
     logConsole((res.log || "") + (res.fsim_log ? "\n\n=== fsim2 ===\n" + res.fsim_log : ""));
     await refreshState(true);
-    toast(res.ok ? "Compilado + fsim2 OK!" : "Erro no build — veja aba Código", !res.ok);
+    toast(res.ok ? t("build_ok") : t("build_err"), !res.ok);
     if (!res.ok) showTab("code");
-  } catch (err) { logConsole("ERRO: " + err.message); toast(err.message, true); }
-  finally { btn.disabled = false; btn.textContent = "Compilar"; }
+  } catch (err) { logConsole(t("error_prefix") + err.message); toast(err.message, true); }
+  finally { btn.disabled = false; btn.textContent = t("btn_build"); }
 });
 async function runFlash(mode) {
   try { const r = await api("/api/flash", { method: "POST", body: JSON.stringify({ mode }) }); toast(r.message); logConsole(r.message, true); }
@@ -3505,28 +3962,29 @@ $("btnBackup").addEventListener("click", () => runFlash("backup"));
 $("btnReport").addEventListener("click", async () => {
   try {
     const r = await api("/api/report");
-    if (!r.ok) { toast(r.error || "Sem relatório", true); return; }
+    if (!r.ok) { toast(r.error || t("no_report"), true); return; }
     logConsole(`=== ${r.file} ===\n` + r.lines.join("\n"));
     showTab("code");
-    toast("Relatório carregado.");
+    toast(t("report_loaded"));
   } catch (err) { toast(err.message, true); }
 });
 $("btnClearLog").addEventListener("click", () => { $("consoleLog").textContent = ""; });
 $("btnShutdown").addEventListener("click", async () => {
-  if (!confirm("Encerrar servidor local?")) return;
-  stopLive("encerrado");
-  try { await api("/api/shutdown", { method: "POST", body: "{}" }); toast("Servidor encerrado."); }
+  if (!confirm(t("shutdown_confirm"))) return;
+  stopLive(t("shutdown_status"));
+  try { await api("/api/shutdown", { method: "POST", body: "{}" }); toast(t("shutdown_done")); }
   catch (_) {}
 });
 
 // Boot
 (async () => {
+  applyStaticI18n();
   try {
     await refreshState(false);
     const first = appState.effects.find(e => e.origin === "python") || appState.effects[0];
     if (first) await selectEffect(first.name);
   } catch (err) {
-    toast("Falha ao carregar: " + err.message, true);
+    toast(t("load_fail", { msg: err.message }), true);
   }
 })();
 </script>
