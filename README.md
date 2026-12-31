@@ -1,6 +1,6 @@
 # TANK-G FX BASE (M-VAVE Tank-G v2)
 
-Observação: Este projeto foi desenvolvido com auxílio de modelos de IA generativos.
+Observação: este projeto foi desenvolvido com auxílio de modelos de IA generativos, como um hobby. Pull requests são bem-vindos, mas não há garantia que serão aceitos.
 
 Base bare-metal modular com **cadeias/bancos de efeitos** e **workflow em Python** para desenvolver e testar efeitos na **M-VAVE Tank-G v2** (SoC JieLi AC791N / WL82, `pi32v2`). A licença é `GPL-3.0-only`, derivada do [**GHR AMBIENT 0.11**](https://github.com/daneguitarist/ghr-ambient-tank-g), e o firmware foi testado em hardware real `TANK-Gv2_098`.
 
