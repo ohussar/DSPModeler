@@ -11,10 +11,12 @@
 #define DISTORTION_RAM_B_BYTES 0u
 #define DISTORTION_KNOBS ( KNOB_BIT(KNOB_GAIN) | KNOB_BIT(KNOB_TREBLE) | KNOB_BIT(KNOB_MIDDLE) )
 
+#define DISTORTION_ACTIONS(X) \
+    X(octave, "Octave (abs)", distortion_act_octave)
+
 void distortion_init(struct fx_ctx *ctx);
 void distortion_control(struct fx_ctx *ctx);
 void distortion_process(struct fx_ctx *ctx, s32 *left_buf, s32 *right_buf, u32 num_frames);
-void distortion_on_tap(struct fx_ctx *ctx, u32 button);
-void distortion_on_hold(struct fx_ctx *ctx, u32 button);
+void distortion_act_octave(struct fx_ctx *ctx);
 
 #endif

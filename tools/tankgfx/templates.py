@@ -15,7 +15,7 @@ H_TEMPLATE = Template(r"""/* SPDX-License-Identifier: GPL-3.0-only
  * Criado por: python tgfx.py new ${name} --template ${template}
  *
  * Knobs usados (${NAME}_KNOBS): ${knob_list}
- * Footswitches: A = bypass/ativo (toque). B, C e D estão livres para o seu efeito (on_tap / on_hold).
+ * Footswitches: ações são registradas com ${NAME}_ACTIONS(X) (C) ou @action("id", "Label") (Python).
  */
 #ifndef ${NAME}_H
 #define ${NAME}_H
@@ -27,23 +27,13 @@ H_TEMPLATE = Template(r"""/* SPDX-License-Identifier: GPL-3.0-only
 void ${name}_init(struct fx_ctx *ctx);
 void ${name}_control(struct fx_ctx *ctx);
 void ${name}_process(struct fx_ctx *ctx, s32 *left_buf, s32 *right_buf, u32 num_frames);
-void ${name}_on_tap(struct fx_ctx *ctx, u32 button);
-void ${name}_on_hold(struct fx_ctx *ctx, u32 button);
 
 #endif /* ${NAME}_H */
 """)
 
 C_TAIL = r"""
-void ${name}_on_tap(struct fx_ctx *ctx, u32 button)
-{
-    if (button == FX_BTN_A) ctx->bypassed ^= 1u;      /* B, C e D estão livres: use-os aqui */
-}
-
-void ${name}_on_hold(struct fx_ctx *ctx, u32 button)
-{
-    (void)ctx;
-    (void)button;
-}
+/* Para adicionar ações de footswitch neste efeito, declare ${NAME}_ACTIONS(X) no .h
+ * e implemente funções `void ${name}_act_<id>(struct fx_ctx *ctx)`. */
 """
 
 PY_HEAD = '''# SPDX-License-Identifier: GPL-3.0-only

@@ -9,7 +9,7 @@
 #include "fx_api.h"
 
 #define TGH_MAGIC_REQ   0x31484754u  /* 'TGH1' */
-#define TGH_MAGIC_RSP   0x31524754u  /* 'TGR1' */
+#define TGH_MAGIC_RSP   0x54474833u  /* 'TGH3' */
 
 #define TGH_CMD_RESET   1u
 #define TGH_CMD_PROCESS 2u
@@ -41,7 +41,9 @@ struct tgh_rsp {
     u32 clips;
     u32 peak_in;
     u32 peak_out;
-    u8  rgb[12];
+    u8  rgb[3];
+    u8  act_rgb[FX_MAX_ACTIONS * 3u];
+    u8  pad;
     u32 popup;
     u32 dbg[4];
 };
@@ -104,11 +106,15 @@ static void send_rsp(u32 frames, u32 clips, u32 peak_in, u32 peak_out)
     rsp.clips    = clips;
     rsp.peak_in  = peak_in;
     rsp.peak_out = peak_out;
-    for (i = 0; i < 4u; i++) {
+    for (c = 0; c < 3u; c++) {
+        rsp.rgb[c] = g_ctx.rgb[c];
+    }
+    for (i = 0; i < FX_MAX_ACTIONS; i++) {
         for (c = 0; c < 3u; c++) {
-            rsp.rgb[i * 3u + c] = g_ctx.rgb[i][c];
+            rsp.act_rgb[i * 3u + c] = g_ctx.act_rgb[i][c];
         }
     }
+    rsp.pad = 0u;
     rsp.popup = (u32)g_ctx.popup_seg | ((u32)g_ctx.popup_t << 16);
     for (i = 0; i < 4u; i++) {
         rsp.dbg[i] = g_ctx.dbg[i];
@@ -142,17 +148,17 @@ static void do_reset(const struct tgh_req *req)
     g_ctx.ram_a        = g_ram_a;
     g_ctx.ram_b        = g_ram_b;
     g_ctx.knob         = g_kv;
-    g_ctx.knob_changed = TG_HOST_BANK.knobs;
+    g_ctx.knob_changed = TG_HOST_BANK.slots[0].knobs;
     g_ctx.bank         = 0u;
     g_ctx.bypassed     = (req->flags & TGH_FLAG_ENGAGED) ? 0u : 1u;
-    for (i = 0; i < 4u; i++) {
+    for (i = 0; i < FX_MAX_ACTIONS; i++) {
         for (c = 0; c < 3u; c++) {
-            g_ctx.rgb[i][c] = 0u;
+            g_ctx.act_rgb[i][c] = 0u;
         }
     }
-    g_ctx.rgb[0][0] = (u8)(req->rgb_packed & 0xFFu);
-    g_ctx.rgb[0][1] = (u8)((req->rgb_packed >> 8) & 0xFFu);
-    g_ctx.rgb[0][2] = (u8)((req->rgb_packed >> 16) & 0xFFu);
+    g_ctx.rgb[0] = (u8)(req->rgb_packed & 0xFFu);
+    g_ctx.rgb[1] = (u8)((req->rgb_packed >> 8) & 0xFFu);
+    g_ctx.rgb[2] = (u8)((req->rgb_packed >> 16) & 0xFFu);
     g_ctx.popup_t   = 0u;
     g_ctx.popup_seg = 0u;
     for (i = 0; i < 4u; i++) {
@@ -162,8 +168,8 @@ static void do_reset(const struct tgh_req *req)
         g_klast[i] = g_kv[i];
     }
 
-    if (TG_HOST_BANK.init) {
-        TG_HOST_BANK.init(&g_ctx);
+    if (TG_HOST_BANK.slots[0].init) {
+        TG_HOST_BANK.slots[0].init(&g_ctx);
     }
 
     /* Start settled to target gain/wet so offline comparisons match bit-for-bit */
@@ -203,11 +209,11 @@ static void process_one_block(const s16 *in_blk, s16 *out_blk,
             }
         }
         ctx->knob_changed |= chg;
-        if (TG_HOST_BANK.control) TG_HOST_BANK.control(ctx);
+        if (TG_HOST_BANK.slots[0].control) TG_HOST_BANK.slots[0].control(ctx);
         ctx->knob_changed = 0;
-        if (TG_HOST_BANK.process) TG_HOST_BANK.process(ctx, bufL, bufR, FX_BLOCK_FRAMES);
-    } else if (g_wet_g > 256 && TG_HOST_BANK.process) {
-        TG_HOST_BANK.process(ctx, bufL, bufR, FX_BLOCK_FRAMES);
+        if (TG_HOST_BANK.slots[0].process) TG_HOST_BANK.slots[0].process(ctx, bufL, bufR, FX_BLOCK_FRAMES);
+    } else if (g_wet_g > 256 && TG_HOST_BANK.slots[0].process) {
+        TG_HOST_BANK.slots[0].process(ctx, bufL, bufR, FX_BLOCK_FRAMES);
     }
 
     m_tgt = g_use_master ? ((s32)g_kv[KNOB_MASTER] * 8) : 4096;
@@ -278,20 +284,15 @@ static void do_process(const struct tgh_req *req)
         g_kv[i] = req->knobs[i];
     }
 
-    /* Apply tap/hold events with firmware/main.c:550-567 semantics */
+    /* Apply registered action events (bytes = FX_ACT_* codes) */
     for (i = 0; i < req->n_events; i++) {
-        u8 ev = g_ev_buf[i];
-        u32 is_hold = (ev & 0x80u) != 0u;
-        u32 btn = (u32)(ev & 3u);
-        if (!is_hold) {
-            if (TG_HOST_BANK.on_tap) {
-                TG_HOST_BANK.on_tap(&g_ctx, btn);
-            } else if (btn == FX_BTN_A) {
-                g_ctx.bypassed ^= 1u;
-            }
-        } else {
-            if (!g_ctx.bypassed && TG_HOST_BANK.on_hold) {
-                TG_HOST_BANK.on_hold(&g_ctx, btn);
+        u8 act = g_ev_buf[i];
+        if (act == FX_ACT_BYPASS) {
+            g_ctx.bypassed ^= 1u;
+        } else if (act >= FX_ACT_CUSTOM_BASE) {
+            u32 idx = (u32)(act - FX_ACT_CUSTOM_BASE);
+            if (!g_ctx.bypassed && TG_HOST_BANK.slots[0].actions && idx < (u32)TG_HOST_BANK.slots[0].action_count && TG_HOST_BANK.slots[0].actions[idx]) {
+                TG_HOST_BANK.slots[0].actions[idx](&g_ctx);
             }
         }
     }

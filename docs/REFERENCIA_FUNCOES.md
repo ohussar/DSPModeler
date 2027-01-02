@@ -21,7 +21,7 @@ Na coluna **Uso** das tabelas abaixo:
 | `FX_STATE_SIZE` | `2048` | `C` | Tamanho máximo de `ctx->state`, zerado antes de `init`. |
 | `FX_RAM_A_SIZE` | `0x28000` (160 KiB) | `C` | Arena de memória `ctx->ram_a` (não é zerada automaticamente). |
 | `FX_RAM_B_SIZE` | `0x30000` (192 KiB) | `C` | Arena de memória `ctx->ram_b` (não é zerada automaticamente). |
-| `FX_BTN_A`..`FX_BTN_D` | `0..3` | `PY + C` | Índices dos footswitches em `on_tap` e `on_hold`. |
+| `FX_MAX_ACTIONS` | `8` | `PY + C` | Limite de ações customizadas registradas por efeito (códigos `3..10`). |
 | `KNOB_NAMES` | lista (16 strings) | `PC` | Nomes dos canais ADC lidos pelos dois MUX 4051. |
 | `KNOB_BIT(k)` | `(1u << (k))` | `C` | Máscara de bits usada para testar alterações de knobs. |
 | `SEG_A`, `SEG_B`, `SEG_C`, `SEG_D`, `SEG_H`, `SEG_P`, `SEG_DASH`, `SEG_DOT` | `u8` | `PY + C` | Máscaras do display de 7 segmentos (`a..g`, com o ponto decimal no bit 7). |
@@ -57,31 +57,35 @@ Essas variáveis ficam no escopo global do arquivo `.py` e controlam tanto a int
 |---|---|---|
 | `USE_MASTER` | `bool` (padrão `True`) | Quando ligado, o firmware aplica o `KNOB_MASTER` (`0..2×`) seguido de `soft_clip()` na saída final. |
 | `PEDAL_COLOR` | `"#rrggbb"` | Define a cor do ícone do pedal na interface web. Novos arquivos já nascem com uma cor aleatória. |
+| `PEDAL_TAG` | `str` (padrão `"FX"`) | Define a tag/categoria do pedal (ex.: `"Delay"`, `"Drive"`, `"Ambient"`) para filtro no seletor visual da UI. Editável também pela aba **Código** (em C usa `#define <NAME>_PEDAL_TAG "..."` ou override em `firmware/pedal_tags.json`). |
 | `KNOBS` | `list[str]` ou `dict[str, str]` | Lista os knobs usados pelo efeito. No formato `dict` (ex.: `{"GAIN": "Drive"}`), a chave já define o rótulo. |
 | `KNOB_LABELS` | `dict[str, str]` | Rótulo exibido na interface web e gravado como metadado no `.h`. |
-| `KNOB_RANGES` | `dict[str, tuple]` | Define a escala do knob: `(min, max)` para inteiro, `(min, max, "snap")` para passos discretos com histerese de `±10` ADC, ou `(min, max, "q12"\|"q15"\|"q8"\|"q4")`. |
+| `KNOB_RANGES` | `dict[str, tuple\|dict]` | Define a escala do knob: `(min, max)` para inteiro, `(min, max, "snap")` para passos discretos com histerese de `±10` ADC, `(min, max, "q12"\|"q15"\|"q8"\|"q4"[, "unidade"])`, `(q12(min), q12(max)[, "unidade"])` ou `{"min": ..., "max": ..., "scale": ..., "unit": ...}`. |
+| `KNOB_UNITS` | `dict[str, str]` | Define ou sobrescreve a unidade exibida ao lado do valor do knob na UI (ex.: `"ms"`, `"dB"`, `"%"`, `"Hz"`). Em C, use `#define <NAME>_KNOB_UNITS(X)` com entradas `X(KNOB, "unit")` ou o sufixo `[unit]` no fim do comentário `- KNOB_X : descrição [ms]` no `.h`. |
 | `KNOB_CHOICES` | `dict[str, list[str]]` | Nomes das posições para knobs `snap`. Quando presente, a UI mostra um dropdown em vez de número. |
 | `DEFAULT_KNOBS` | `dict[str, int\|float]` | Valores iniciais usados na UI e no simulador, já na escala de `KNOB_RANGES` (ou em `0..1023` se não houver range). |
-| `BUTTON_LABELS` | `dict[str, str]` | Nomes das ações de `on_tap` e `on_hold` que aparecem no seletor de footswitches (`tap_a..d`, `hold_a..d`). |
+| `@action(id, label)` | decorador | Registra uma função `def minha_acao(ctx):` como ação mapeável nos footswitches (em C usa `<NAME>_ACTIONS(X)`). |
 
-Exemplo de `BUTTON_LABELS`:
+Exemplo de `@action`:
 
 ```python
-BUTTON_LABELS = {
-    "tap_b": "Tap Tempo",
-    "hold_c": "Freeze",
-}
+@action("tap_tempo", "Tap Tempo")
+def do_tap_tempo(ctx):
+    set_action_led(ctx, 64, 24, 0)
 
-def on_tap(ctx, button):
-    if button == FX_BTN_B:
-        ...
-
-def on_hold(ctx, button):
-    if button == FX_BTN_C:
-        ...
+@action("freeze", "Freeze")
+def toggle_freeze(ctx):
+    ctx.state.frozen ^= 1
+    set_action_led(ctx, 20, 56, 64) if ctx.state.frozen else set_action_led(ctx, 0, 0, 0)
 ```
 
-O mapeamento de Press e Hold de `A..D` configurado na UI fica salvo em `banks.json`, é enviado para a placa via USB-MIDI SysEx (`0x06` / `0x01`) e persistido na Flash.
+Em C, registre as ações no `.h` com `#define <NAME>_ACTIONS(X)` (cada entrada `X(id, "Label", fn_c)`) e implemente `void fn_c(struct fx_ctx *ctx)` usando `fx_set_rgb(ctx, r, g, b)` e `fx_set_act_rgb(ctx, idx, r, g, b)`.
+
+O mapeamento de Press e Hold de `A..D` configurado na UI fica salvo em `banks.json`, é enviado para a placa via USB-MIDI SysEx (`0x06` / `0x01` legado de 2 slots, ou `0x08` por slot até `FX_MAX_CHAIN = 5` junto com `0x07` para a cadeia) e persistido na Flash (`CHAIN_STORE_VERSION = 4`).
+
+Cada banco suporta até `FX_MAX_CHAIN = 5` efeitos simultâneos dividindo as arenas `ram_a` (160 KiB) e `ram_b` (192 KiB). O firmware valida o uso alinhado a 16 bytes em `chain_check_ram()` / `chain_build_bank()` e recusa cadeias que causariam overflow de RAM (mostrando `E.` no display e reportando `ram_overflow_mask` na telemetria `0x15`).
+
+Na interface web, cada cadeia aceita um nome opcional (`name` em `banks.json`, até 32 caracteres) e exibe pequenos círculos coloridos embaixo do nome com a cor e ordem dos pedais. Clicar no corpo do mini-pedal (ou em `+ Pedal`) abre a janela de seleção com pesquisa e filtro lateral por tags; o footswitch metálico alterna apenas o `bypass`, e os cards de footswitches e pedais são colapsáveis com reordenação por arrastar e soltar.
 
 ---
 
@@ -98,7 +102,8 @@ O ponteiro `ctx` é passado para todos os callbacks do efeito e concentra o aces
 | `ctx.knob_changed` | `u16` | Máscara de bits indicando quais knobs mudaram desde o último `control()`. |
 | `ctx.bank` | `u8` | Índice da cadeia ativa. |
 | `ctx.bypassed` | `u8` | `1` quando em bypass, `0` quando o efeito está ativo. |
-| `ctx.rgb[4][3]` | `u8` | Cor RGB dos anéis dos footswitches `A..D` (faixa usual de `0..64`). |
+| `ctx.rgb[3]` | `u8` | Cor RGB principal do pedal (usada por `BYPASS` e `FOCUS`, faixa usual `0..64`). |
+| `ctx.act_rgb[8][3]` | `u8` | Cor RGB individual de cada ação registrada (`0..7`, via `set_action_led` / `fx_set_act_rgb`). |
 | `ctx.popup_t` | `u16` | Tempo restante do popup no display de 7 segmentos (`~689` equivale a 1 s). |
 | `ctx.popup_seg` | `u8` | Máscara de segmentos exibida enquanto `popup_t > 0`. |
 | `ctx.dbg[4]` | `u32` | Quatro inteiros livres lidos pelo `tgfx.py report` para depuração na placa. |

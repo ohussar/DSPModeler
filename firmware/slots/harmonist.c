@@ -401,28 +401,28 @@ static void pitch_tracker_run_slice(struct harmonist_state *st, struct harmonist
     if (st->tracker_slice_phase >= TRACKER_SLICES) st->tracker_slice_phase = 0u;
 }
 
-/* Atualiza as cores dos 4 anéis RGB conforme bypass/vozes/S-Bend. */
+/* Atualiza a cor principal do pedal e as cores individuais das ações registradas. */
 static void harmonist_update_rings(struct fx_ctx *ctx, const struct harmonist_state *st)
 {
-    /* Anel A: verde esmeralda */
-    ctx->rgb[0][0] = 8u; ctx->rgb[0][1] = 56u; ctx->rgb[0][2] = 18u;
-    /* Anel B: verde-água se a Voz 1 estiver ligada e com intervalo diferente de Off */
+    /* Cor principal: verde esmeralda */
+    fx_set_rgb(ctx, 8u, 56u, 18u);
+    /* Voz 1: verde-água se ligada e com intervalo diferente de Off */
     if (st->voice1_enabled && st->voice1_interval != 0u) {
-        ctx->rgb[1][0] = 0u; ctx->rgb[1][1] = 48u; ctx->rgb[1][2] = 36u;
+        fx_set_act_rgb(ctx, HARMONIST_ACT_VOICE1, 0u, 48u, 36u);
     } else {
-        ctx->rgb[1][0] = 0u; ctx->rgb[1][1] = 0u;  ctx->rgb[1][2] = 0u;
+        fx_set_act_rgb(ctx, HARMONIST_ACT_VOICE1, 0u, 0u, 0u);
     }
-    /* Anel C: azul se a Voz 2 estiver ligada e com intervalo diferente de Off */
+    /* Voz 2: azul se ligada e com intervalo diferente de Off */
     if (st->voice2_enabled && st->voice2_interval != 0u) {
-        ctx->rgb[2][0] = 8u; ctx->rgb[2][1] = 20u; ctx->rgb[2][2] = 64u;
+        fx_set_act_rgb(ctx, HARMONIST_ACT_VOICE2, 8u, 20u, 64u);
     } else {
-        ctx->rgb[2][0] = 0u; ctx->rgb[2][1] = 0u;  ctx->rgb[2][2] = 0u;
+        fx_set_act_rgb(ctx, HARMONIST_ACT_VOICE2, 0u, 0u, 0u);
     }
-    /* Anel D: vermelho-laranja quando S-Bend (+1 oitava) está ativo */
+    /* S-Bend: vermelho-laranja quando (+1 oitava) está ativo */
     if (st->sbend_enabled) {
-        ctx->rgb[3][0] = 64u; ctx->rgb[3][1] = 14u; ctx->rgb[3][2] = 4u;
+        fx_set_act_rgb(ctx, HARMONIST_ACT_SBEND, 64u, 14u, 4u);
     } else {
-        ctx->rgb[3][0] = 0u;  ctx->rgb[3][1] = 0u;  ctx->rgb[3][2] = 0u;
+        fx_set_act_rgb(ctx, HARMONIST_ACT_SBEND, 0u, 0u, 0u);
     }
 }
 
@@ -453,51 +453,33 @@ void harmonist_init(struct fx_ctx *ctx)
     harmonist_update_rings(ctx, st);
 }
 
-void harmonist_on_tap(struct fx_ctx *ctx, u32 button)
+void harmonist_act_voice1(struct fx_ctx *ctx)
 {
     struct harmonist_state *st = (struct harmonist_state *)ctx->state;
-    switch (button) {
-    case FX_BTN_A:
-        ctx->bypassed ^= 1u;
-        break;
-    case FX_BTN_B:
-        if (!ctx->bypassed) {
-            st->voice1_enabled ^= 1u;
-            if (st->voice1_enabled && st->voice1_interval == 0u) {
-                ctx->popup_seg = INTERVAL_DISPLAY_SEG[0];   /* avisa '-' se o knob estiver em Off */
-                ctx->popup_t = 900u;
-            }
-            harmonist_update_rings(ctx, st);
-        }
-        break;
-    case FX_BTN_C:
-        if (!ctx->bypassed) {
-            st->voice2_enabled ^= 1u;
-            if (st->voice2_enabled && st->voice2_interval == 0u) {
-                ctx->popup_seg = INTERVAL_DISPLAY_SEG[0];
-                ctx->popup_t = 900u;
-            }
-            harmonist_update_rings(ctx, st);
-        }
-        break;
-    case FX_BTN_D:
-        if (!ctx->bypassed) {
-            st->sbend_enabled ^= 1u;
-            harmonist_update_rings(ctx, st);
-        }
-        break;
-    default:
-        break;
+    st->voice1_enabled ^= 1u;
+    if (st->voice1_enabled && st->voice1_interval == 0u) {
+        ctx->popup_seg = INTERVAL_DISPLAY_SEG[0];   /* avisa '-' se o knob estiver em Off */
+        ctx->popup_t = 900u;
     }
+    harmonist_update_rings(ctx, st);
 }
 
-void harmonist_on_hold(struct fx_ctx *ctx, u32 button)
+void harmonist_act_voice2(struct fx_ctx *ctx)
 {
     struct harmonist_state *st = (struct harmonist_state *)ctx->state;
-    if (button == FX_BTN_D) {
-        st->sbend_enabled ^= 1u;
-        harmonist_update_rings(ctx, st);
+    st->voice2_enabled ^= 1u;
+    if (st->voice2_enabled && st->voice2_interval == 0u) {
+        ctx->popup_seg = INTERVAL_DISPLAY_SEG[0];
+        ctx->popup_t = 900u;
     }
+    harmonist_update_rings(ctx, st);
+}
+
+void harmonist_act_sbend(struct fx_ctx *ctx)
+{
+    struct harmonist_state *st = (struct harmonist_state *)ctx->state;
+    st->sbend_enabled ^= 1u;
+    harmonist_update_rings(ctx, st);
 }
 
 void harmonist_control(struct fx_ctx *ctx)

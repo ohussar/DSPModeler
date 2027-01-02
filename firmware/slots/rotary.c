@@ -78,14 +78,3 @@ void rotary_process(struct fx_ctx *ctx, s32 *left_buf, s32 *right_buf, u32 num_f
         right_buf[i] = mq12(mq12((right_buf[i] + Rbuff), st->target_q12), r);
     }
 }
-
-void rotary_on_tap(struct fx_ctx *ctx, u32 button)
-{
-    if (button == FX_BTN_A) ctx->bypassed ^= 1u;
-}
-
-void rotary_on_hold(struct fx_ctx *ctx, u32 button)
-{
-    (void)ctx;
-    (void)button;
-}

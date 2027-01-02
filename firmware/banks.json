@@ -102,11 +102,11 @@
           "none"
         ],
         "C": [
-          "tap_c",
-          "tap_b"
+          "echo",
+          "drone"
         ],
         "D": [
-          "tap_d",
+          "strings",
           "none"
         ]
       },

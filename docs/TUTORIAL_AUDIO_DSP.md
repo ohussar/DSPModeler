@@ -53,8 +53,7 @@ STATE = {
 | `init(ctx)` | 1x ao ativar o slot | Aloca buffers com `zeros(N)`, zera/inicializa variáveis de estado e configura as cores RGB dos anéis. |
 | `control(ctx)` | 689 Hz (1x por bloco) | Lê os knobs e calcula os valores-alvo (`target`). |
 | `process(ctx, L, R, n)` | 44,1 kHz | Processa `L[i]` e `R[i]` no próprio array, fazendo só o que precisa rodar por sample. |
-| `on_tap(ctx, button)` | Toque curto | Ações nos botões `0..3` (`A..D`), como ligar/desligar bypass ou boost. |
-| `on_hold(ctx, button)` | Segurar (~0,6 s) | Funções secundárias nos mesmos botões. |
+| `@action(id, label)` | Press ou Hold mapeado | Ação nomeada registrada pelo próprio efeito (ex.: `boost`, `echo`), livre para qualquer footswitch `A..D`. |
 
 Uma regra prática que economiza bastante CPU na placa é deixar qualquer mapeamento de knob ou conta mais pesada em `control()`, deixando `process()` apenas com a suavização, filtros e leitura/escrita de buffer.
 
@@ -199,12 +198,8 @@ def init(ctx):
     st.damp_lp = 0
     st.boost_on = 0
     st.echo_on = 1
-    ctx.rgb[0][0] = 64
-    ctx.rgb[0][1] = 24
-    ctx.rgb[0][2] = 0
-    ctx.rgb[2][0] = 0
-    ctx.rgb[2][1] = 24
-    ctx.rgb[2][2] = 64
+    set_led(ctx, 64, 24, 0)
+    set_action_rgb(ctx, 1, 0, 24, 64)
 
 
 def control(ctx):
@@ -253,20 +248,18 @@ def process(ctx, L, R, n):
         R[i] = soft_clip(dry + mq12(tap_r, mix))
 
 
-def on_tap(ctx, button):
+@action("boost", "Boost")
+def toggle_boost(ctx):
     st = ctx.state
-    if button == FX_BTN_A:
-        ctx.bypassed = ctx.bypassed ^ 1
-    elif button == FX_BTN_B:
-        st.boost_on = st.boost_on ^ 1
-        ctx.rgb[1][0] = 64 if st.boost_on else 0
-        ctx.rgb[1][1] = 44 if st.boost_on else 0
-        ctx.rgb[1][2] = 0
-    elif button == FX_BTN_C:
-        st.echo_on = st.echo_on ^ 1
-        ctx.rgb[2][0] = 0
-        ctx.rgb[2][1] = 24 if st.echo_on else 0
-        ctx.rgb[2][2] = 64 if st.echo_on else 0
+    st.boost_on = st.boost_on ^ 1
+    set_action_led(ctx, 64 if st.boost_on else 0, 44 if st.boost_on else 0, 0)
+
+
+@action("echo", "Eco")
+def toggle_echo(ctx):
+    st = ctx.state
+    st.echo_on = st.echo_on ^ 1
+    set_action_led(ctx, 0, 24 if st.echo_on else 0, 64 if st.echo_on else 0)
 ```
 
 ---

@@ -32,6 +32,8 @@ WEB_DIR = Path(__file__).resolve().parent / "web"
 INDEX_HTML = WEB_DIR / "index.html"
 FAVICON_ICO = WEB_DIR / "tankg_fx.ico"
 PEDAL_COLORS_FILE = project.FIRMWARE / "pedal_colors.json"
+PEDAL_TAGS_FILE = project.FIRMWARE / "pedal_tags.json"
+DEFAULT_PEDAL_TAG = "FX"
 AUDIO_DIR = project.PROTO / "audio_teste"
 CUSTOM_WAV = AUDIO_DIR / "personalizado.wav"
 LAST_OUT_WAV = AUDIO_DIR / "_last_out.wav"
@@ -212,12 +214,13 @@ def _default_master_meta():
         "bits": 0,
         "fw_lo": 0,
         "fw_hi": 1023,
+        "unit": "",
         "custom_range": False,
         "choices": [],
     }
 
 
-def _meta_from_range_entry(entry, label="", hint="", choices=None):
+def _meta_from_range_entry(entry, label="", hint="", choices=None, unit=""):
     return {
         "label": label,
         "hint": hint or label,
@@ -229,12 +232,13 @@ def _meta_from_range_entry(entry, label="", hint="", choices=None):
         "bits": entry["bits"],
         "fw_lo": entry["fw_lo"],
         "fw_hi": entry["fw_hi"],
+        "unit": str(unit if unit is not None else entry.get("unit", "") or "").strip(),
         "custom_range": True,
         "choices": list(choices) if choices else [],
     }
 
 
-def _raw_knob_meta(label="", hint="", choices=None):
+def _raw_knob_meta(label="", hint="", choices=None, unit=""):
     return {
         "label": label,
         "hint": hint or label,
@@ -246,6 +250,7 @@ def _raw_knob_meta(label="", hint="", choices=None):
         "bits": 0,
         "fw_lo": 0,
         "fw_hi": 1023,
+        "unit": str(unit or "").strip(),
         "custom_range": False,
         "choices": list(choices) if choices else [],
     }
@@ -259,24 +264,35 @@ def _ast_eval_num_safe(node, env):
 
 
 def _parse_range_ast_safe(knob_name, v_node, env):
-    if not isinstance(v_node, (ast.Tuple, ast.List)) or len(v_node.elts) not in (2, 3):
+    if not isinstance(v_node, (ast.Tuple, ast.List)) or len(v_node.elts) not in (2, 3, 4):
         return None
     elts = v_node.elts
-    if (len(elts) == 2 and all(isinstance(e, ast.Call) and isinstance(e.func, ast.Name)
-                               and e.func.id in transpile.Q_SCALE_FUNCS and not e.keywords and len(e.args) == 1
-                               for e in elts)
+    if (len(elts) in (2, 3) and all(isinstance(e, ast.Call) and isinstance(e.func, ast.Name)
+                                    and e.func.id in transpile.Q_SCALE_FUNCS and not e.keywords and len(e.args) == 1
+                                    for e in elts[:2])
             and elts[0].func.id == elts[1].func.id):
         u0 = _ast_eval_num_safe(elts[0].args[0], env)
         u1 = _ast_eval_num_safe(elts[1].args[0], env)
         if u0 is None or u1 is None:
             return None
-        spec = (u0, u1, elts[0].func.id)
+        if len(elts) == 3:
+            if not (isinstance(elts[2], ast.Constant) and isinstance(elts[2].value, str)):
+                return None
+            spec = (u0, u1, elts[0].func.id, elts[2].value)
+        else:
+            spec = (u0, u1, elts[0].func.id)
     else:
         u0 = _ast_eval_num_safe(elts[0], env)
         u1 = _ast_eval_num_safe(elts[1], env)
         if u0 is None or u1 is None:
             return None
-        if len(elts) == 3:
+        if len(elts) == 4:
+            if not (isinstance(elts[2], ast.Constant) and isinstance(elts[2].value, str)):
+                return None
+            if not (isinstance(elts[3], ast.Constant) and isinstance(elts[3].value, str)):
+                return None
+            spec = (u0, u1, elts[2].value, elts[3].value)
+        elif len(elts) == 3:
             if not (isinstance(elts[2], ast.Constant) and isinstance(elts[2].value, str)):
                 return None
             spec = (u0, u1, elts[2].value)
@@ -289,10 +305,11 @@ def _parse_range_ast_safe(knob_name, v_node, env):
 
 
 def _read_py_meta_text(code_text, filename="<slot>"):
-    """Lê KNOBS, KNOB_LABELS, KNOB_RANGES, KNOB_CHOICES, DEFAULT_KNOBS e USE_MASTER de código Python sem executá-lo."""
+    """Lê KNOBS, KNOB_LABELS, KNOB_RANGES, KNOB_UNITS, KNOB_CHOICES, DEFAULT_KNOBS e USE_MASTER de código Python sem executá-lo."""
     knobs = []
     labels = {}
     ranges = {}
+    units = {}
     choices = {}
     raw_defaults = {}
     use_master = True
@@ -332,6 +349,16 @@ def _read_py_meta_text(code_text, filename="<slot>"):
                         parsed = _parse_range_ast_safe(kn, v_node, env)
                         if parsed is not None:
                             ranges[kn] = parsed
+            elif key == "KNOB_UNITS":
+                try:
+                    val = ast.literal_eval(stmt.value)
+                    if isinstance(val, dict):
+                        for k, v in val.items():
+                            kn = str(k).upper().replace("KNOB_", "")
+                            if isinstance(v, str):
+                                units[kn] = v.strip()
+                except Exception:
+                    pass
             elif key == "KNOB_CHOICES":
                 try:
                     val = ast.literal_eval(stmt.value)
@@ -396,17 +423,19 @@ def _read_py_meta_text(code_text, filename="<slot>"):
         + [k for k in labels if k not in knobs]
         + [k for k in ranges if k not in knobs and k not in labels]
         + [k for k in choices if k not in knobs and k not in labels and k not in ranges]
+        + [k for k in units if k not in knobs and k not in labels and k not in ranges and k not in choices]
     )
     for kn in all_keys:
         lbl = labels.get(kn, "")
         ch = choices.get(kn, [])
+        u = units.get(kn) or (ranges[kn].get("unit", "") if kn in ranges else "")
         if kn in ranges:
-            knob_meta[kn] = _meta_from_range_entry(ranges[kn], label=lbl, hint=lbl, choices=ch)
+            knob_meta[kn] = _meta_from_range_entry(ranges[kn], label=lbl, hint=lbl, choices=ch, unit=u)
         elif ch:
             entry = fixed.parse_knob_range_spec(kn, (0, len(ch) - 1, "snap"))
-            knob_meta[kn] = _meta_from_range_entry(entry, label=lbl, hint=lbl, choices=ch)
-        elif lbl:
-            knob_meta[kn] = _raw_knob_meta(label=lbl, hint=lbl)
+            knob_meta[kn] = _meta_from_range_entry(entry, label=lbl, hint=lbl, choices=ch, unit=u)
+        elif lbl or u:
+            knob_meta[kn] = _raw_knob_meta(label=lbl or kn, hint=lbl or kn, unit=u)
     if use_master and "MASTER" not in knob_meta:
         knob_meta["MASTER"] = _default_master_meta()
 
@@ -451,21 +480,6 @@ _BASE_BUTTON_ACTIONS = [
     {"id": "bypass", "code": 1, "label": "Bypass"},
     {"id": "focus", "code": 2, "label": "Foco"},
 ]
-
-_C_BUTTON_ACTIONS = {
-    "posthaze": [
-        {"id": "tap_b", "code": 4, "label": "Drone"},
-        {"id": "tap_c", "code": 5, "label": "Eco"},
-        {"id": "hold_c", "code": 9, "label": "Eco ∞"},
-        {"id": "tap_d", "code": 6, "label": "Cordas"},
-        {"id": "hold_a", "code": 7, "label": "Wet-Only"},
-    ],
-    "harmonist": [
-        {"id": "tap_b", "code": 4, "label": "Voz 1"},
-        {"id": "tap_c", "code": 5, "label": "Voz 2"},
-        {"id": "tap_d", "code": 6, "label": "S-Bend (+8ª)"},
-    ],
-}
 
 _HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
@@ -546,8 +560,8 @@ def _get_effect_pedal_color(name, py_path=None, color_map=None):
 
 
 def _read_py_button_actions(py_path):
-    """Detecta ações de footswitch declaradas (BUTTON_LABELS / on_tap / on_hold) em um slot Python."""
-    actions = [dict(a) for a in _BASE_BUTTON_ACTIONS]
+    """Detecta ações registradas com @action("id", "Label") em um slot Python."""
+    actions = [dict(a) for a in project.BASE_ACTIONS]
     seen = {a["id"] for a in actions}
     try:
         src = py_path.read_text(encoding="utf-8")
@@ -555,126 +569,164 @@ def _read_py_button_actions(py_path):
     except Exception:
         return actions
 
-    btn_labels = {}
-    tap_fn = None
-    hold_fn = None
+    idx = 0
     for stmt in tree.body:
-        if isinstance(stmt, ast.FunctionDef):
-            if stmt.name == "on_tap":
-                tap_fn = stmt
-            elif stmt.name == "on_hold":
-                hold_fn = stmt
-        elif (isinstance(stmt, ast.Assign) and len(stmt.targets) == 1
-              and isinstance(stmt.targets[0], ast.Name) and stmt.targets[0].id == "BUTTON_LABELS"):
-            try:
-                val = ast.literal_eval(stmt.value)
-                if isinstance(val, dict):
-                    for k, v in val.items():
-                        btn_labels[str(k).strip().lower()] = str(v).strip()
-            except Exception:
-                pass
-
-    # Chaves explícitas em BUTTON_LABELS têm prioridade
-    for k, lbl in btn_labels.items():
-        if k in project.ACT_TO_CODE and k not in seen and project.ACT_TO_CODE[k] >= 3:
-            actions.append({"id": k, "code": project.ACT_TO_CODE[k], "label": lbl or k})
-            seen.add(k)
-
-    def _detect_btns_in_fn(fn_node, prefix):
-        if fn_node is None:
-            return
-        param_name = fn_node.args.args[1].arg if len(fn_node.args.args) >= 2 else None
-        const_map = {"FX_BTN_A": "a", "FX_BTN_B": "b", "FX_BTN_C": "c", "FX_BTN_D": "d"}
-        found = set()
-        for node in ast.walk(fn_node):
-            if isinstance(node, ast.Name) and node.id in const_map:
-                found.add(const_map[node.id])
-            elif param_name and isinstance(node, ast.Compare) and isinstance(node.left, ast.Name) and node.left.id == param_name:
-                for c in node.comparators:
-                    if isinstance(c, ast.Constant) and isinstance(c.value, int) and 0 <= c.value <= 3:
-                        found.add("abcd"[c.value])
-        if prefix == "tap":
-            # Ignora tap_a se só alternar ctx.bypassed (já coberto por 'bypass')
-            only_byp = ("a" in found) and (len(found) == 1) and ("bypassed" in ast.dump(fn_node))
-            if only_byp:
-                found.discard("a")
-        for b in ("a", "b", "c", "d"):
-            if b in found:
-                aid = "%s_%s" % (prefix, b)
-                if aid not in seen and aid in project.ACT_TO_CODE:
-                    default_lbl = ("Tap %s" if prefix == "tap" else "Hold %s") % b.upper()
-                    actions.append({"id": aid, "code": project.ACT_TO_CODE[aid], "label": btn_labels.get(aid, default_lbl)})
-                    seen.add(aid)
-
-    _detect_btns_in_fn(tap_fn, "tap")
-    _detect_btns_in_fn(hold_fn, "hold")
+        if not isinstance(stmt, ast.FunctionDef):
+            continue
+        for dec in stmt.decorator_list:
+            if isinstance(dec, ast.Call) and isinstance(dec.func, ast.Name) and dec.func.id == "action":
+                if not dec.args or not (isinstance(dec.args[0], ast.Constant) and isinstance(dec.args[0].value, str)):
+                    continue
+                act_id = dec.args[0].value.strip().lower()
+                if not act_id or act_id in seen or idx >= project.FX_MAX_ACTIONS:
+                    continue
+                label = act_id
+                if len(dec.args) >= 2 and isinstance(dec.args[1], ast.Constant) and isinstance(dec.args[1].value, str):
+                    label = dec.args[1].value.strip() or act_id
+                actions.append({"id": act_id, "code": project.FX_ACT_CUSTOM_BASE + idx, "label": label})
+                seen.add(act_id)
+                idx += 1
+                break
     return actions
 
 
-def _read_c_button_actions(name):
-    """Retorna as ações de footswitch suportadas por um efeito em C."""
-    actions = [dict(a) for a in _BASE_BUTTON_ACTIONS]
-    if name in _C_BUTTON_ACTIONS:
-        actions.extend(dict(a) for a in _C_BUTTON_ACTIONS[name])
-        return actions
-    c_path = project.SLOTS / (name + ".c")
-    if not c_path.exists():
-        return actions
+def _read_c_button_actions(name, eff=None):
+    """Retorna as ações de footswitch registradas por um efeito em C (<NAME>_ACTIONS)."""
+    actions = [dict(a) for a in project.BASE_ACTIONS]
+    if eff is None:
+        eff = project.discover_effects().get(name)
+    if eff is not None:
+        for a in eff.actions:
+            actions.append({"id": a["id"], "code": a["code"], "label": a["label"]})
+    return actions
+
+
+def _normalize_pedal_tag(raw):
+    s = re.sub(r"\s+", " ", str(raw or "").strip())
+    if len(s) > 24:
+        s = s[:24].strip()
+    return s or DEFAULT_PEDAL_TAG
+
+
+def _load_pedal_tags():
+    if not PEDAL_TAGS_FILE.exists():
+        return {}
     try:
-        src = project._strip_c_comments(c_path.read_text(encoding="utf-8"))
+        data = json.loads(PEDAL_TAGS_FILE.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
     except Exception:
-        return actions
-    seen = {a["id"] for a in actions}
-    m_tap = re.search(r"void\s+" + re.escape(name) + r"_on_tap\s*\([^)]*\)\s*\{([^}]*)\}", src, flags=re.S)
-    if m_tap:
-        body = m_tap.group(1)
-        for b in ("B", "C", "D"):
-            if re.search(r"\bFX_BTN_" + b + r"\b", body):
-                aid = "tap_" + b.lower()
-                if aid not in seen:
-                    actions.append({"id": aid, "code": project.ACT_TO_CODE[aid], "label": "Tap %s" % b})
-                    seen.add(aid)
-    m_hold = re.search(r"void\s+" + re.escape(name) + r"_on_hold\s*\([^)]*\)\s*\{([^}]*)\}", src, flags=re.S)
-    if m_hold:
-        body = m_hold.group(1)
-        for b in ("A", "B", "C", "D"):
-            if re.search(r"\bFX_BTN_" + b + r"\b", body):
-                aid = "hold_" + b.lower()
-                if aid not in seen:
-                    actions.append({"id": aid, "code": project.ACT_TO_CODE[aid], "label": "Hold %s" % b})
-                    seen.add(aid)
-    return actions
+        return {}
+
+
+def _save_pedal_tags(data):
+    PEDAL_TAGS_FILE.write_text(json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False), encoding="utf-8", newline="\n")
+
+
+def _read_py_pedal_tag(py_path):
+    try:
+        tree = ast.parse(py_path.read_text(encoding="utf-8"), filename=str(py_path))
+    except Exception:
+        return None
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            for t in node.targets:
+                if isinstance(t, ast.Name) and t.id == "PEDAL_TAG":
+                    if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+                        return _normalize_pedal_tag(node.value.value)
+    return None
+
+
+def _inject_py_pedal_tag(code_text, tag):
+    norm = _normalize_pedal_tag(tag)
+    line = "PEDAL_TAG = %s" % json.dumps(norm, ensure_ascii=False)
+    pat = r"(?m)^PEDAL_TAG\s*=\s*(?:\"[^\"]*\"|'[^']*')"
+    if re.search(pat, code_text):
+        return re.sub(pat, lambda _m: line, code_text, count=1)
+    for anchor in (r"(?m)^PEDAL_COLOR\s*=.*$", r"(?m)^USE_MASTER\s*=.*$"):
+        m = re.search(anchor, code_text)
+        if m:
+            pos = m.end()
+            return code_text[:pos] + "\n" + line + code_text[pos:]
+    return line + "\n" + code_text
+
+
+def _read_c_pedal_tag(h_path):
+    if not h_path or not h_path.exists():
+        return None
+    try:
+        text = h_path.read_text(encoding="utf-8")
+    except Exception:
+        return None
+    m = re.search(r'(?m)^\s*#\s*define\s+[A-Z0-9_]+_PEDAL_TAG\s+"([^"]+)"', text)
+    if m:
+        return _normalize_pedal_tag(m.group(1))
+    return None
+
+
+def _get_effect_pedal_tag(name, py_path=None, h_path=None, tag_map=None):
+    tmap = tag_map if tag_map is not None else _load_pedal_tags()
+    if py_path is not None and py_path.exists():
+        py_tag = _read_py_pedal_tag(py_path)
+        if py_tag:
+            return py_tag
+        saved = str(tmap.get(name, "")).strip()
+        return _normalize_pedal_tag(saved) if saved else DEFAULT_PEDAL_TAG
+    saved = str(tmap.get(name, "")).strip()
+    if saved:
+        return _normalize_pedal_tag(saved)
+    c_tag = _read_c_pedal_tag(h_path)
+    return c_tag if c_tag else DEFAULT_PEDAL_TAG
 
 
 def _read_c_knob_meta(h_path, use_master=True):
-    """Extrai labels documentados nos comentários `- KNOB_X : descrição` de headers C e opções discretas conhecidas."""
+    """Extrai labels e unidades de headers C (`- KNOB_X : descrição [ms]` e `<NAME>_KNOB_UNITS(X)`)."""
     meta = {}
+    macro_units = {}
     eff_name = h_path.stem.lower() if h_path else ""
     known_choices = _C_KNOB_CHOICES.get(eff_name, {})
     if h_path and h_path.exists():
         try:
             text = h_path.read_text(encoding="utf-8")
+            unfolded = re.sub(r"\\\r?\n", " ", text)
+            for mm in re.finditer(r"#\s*define\s+[A-Z0-9_]+_KNOB_UNITS\s*\(\s*X\s*\)\s*([^\r\n]+)", unfolded):
+                body = mm.group(1)
+                for xm in re.finditer(r'X\(\s*(?:KNOB_)?([A-Z0-9_]+)\s*,\s*"([^"]*)"\s*\)', body):
+                    macro_units[xm.group(1).strip().upper()] = xm.group(2).strip()
             for m in re.finditer(r"-\s*KNOB_([A-Z0-9_]+)\s*:\s*([^\r\n*]+)", text):
                 kn = m.group(1).strip().upper()
                 desc = m.group(2).strip()
                 desc = re.sub(r"^\(motor\)\s*", "", desc).strip()
+                inline_unit = ""
+                um = re.search(r"\s*\[([^\[\]\s]{1,10})\]\s*$", desc)
+                if um:
+                    inline_unit = um.group(1).strip()
+                    desc = desc[:um.start()].strip()
                 hint = desc.rstrip(":").strip()
                 short = re.split(r"\s*\(", hint, maxsplit=1)[0].rstrip(":+ ").strip()
                 if not short:
                     short = hint
+                unit = macro_units.get(kn, inline_unit)
                 if kn and short:
                     ch = known_choices.get(kn)
                     if ch:
                         entry = fixed.parse_knob_range_spec(kn, (0, len(ch) - 1, "snap"))
-                        meta[kn] = _meta_from_range_entry(entry, label=short, hint=hint, choices=ch)
+                        meta[kn] = _meta_from_range_entry(entry, label=short, hint=hint, choices=ch, unit=unit)
                     else:
-                        meta[kn] = _raw_knob_meta(label=short, hint=hint)
+                        meta[kn] = _raw_knob_meta(label=short, hint=hint, unit=unit)
         except Exception:
             pass
+    for kn, unit in macro_units.items():
+        if kn not in meta:
+            ch = known_choices.get(kn)
+            if ch:
+                entry = fixed.parse_knob_range_spec(kn, (0, len(ch) - 1, "snap"))
+                meta[kn] = _meta_from_range_entry(entry, label=kn, hint=kn, choices=ch, unit=unit)
+            else:
+                meta[kn] = _raw_knob_meta(label=kn, hint=kn, unit=unit)
     for kn, ch in known_choices.items():
         if kn not in meta:
             entry = fixed.parse_knob_range_spec(kn, (0, len(ch) - 1, "snap"))
-            meta[kn] = _meta_from_range_entry(entry, label=kn, hint=kn, choices=ch)
+            meta[kn] = _meta_from_range_entry(entry, label=kn, hint=kn, choices=ch, unit=macro_units.get(kn, ""))
     if use_master and "MASTER" not in meta:
         meta["MASTER"] = _default_master_meta()
     return meta
@@ -746,6 +798,7 @@ def build_state():
     data = project.load_manifest()
     c_effects = project.discover_effects()
     raw_banks = data.get("banks", [])
+    mc = project.max_chain()
 
     bank_map = {}  # effect_name -> [1-based bank indices]
     banks_out = []
@@ -760,6 +813,12 @@ def build_state():
             bank_map.setdefault(eff2, [])
             if i not in bank_map[eff2]:
                 bank_map[eff2].append(i)
+        for s_num in range(3, mc + 1):
+            extra_eff = b.get("effect%d" % s_num) or None
+            if extra_eff:
+                bank_map.setdefault(extra_eff, [])
+                if i not in bank_map[extra_eff]:
+                    bank_map[extra_eff].append(i)
         py_p = project.SLOTS_PY / (eff + ".py") if eff else None
         c_p = project.SLOTS / (eff + ".c") if eff else None
         use_master = bool(b.get("use_master", True))
@@ -781,6 +840,7 @@ def build_state():
             knobs = []
         entry_out = {
             "index": i,
+            "name": str(b.get("name", "") or "").strip()[:32],
             "seg": b.get("seg", " "),
             "rgb": b.get("rgb", [0, 0, 0]),
             "effect": eff,
@@ -794,6 +854,12 @@ def build_state():
             entry_out["knobs1"] = b["knobs1"]
         if b.get("knobs2") is not None:
             entry_out["knobs2"] = b["knobs2"]
+        for s_num in range(3, mc + 1):
+            ek, kk = "effect%d" % s_num, "knobs%d" % s_num
+            if b.get(ek) is not None:
+                entry_out[ek] = b[ek]
+            if b.get(kk) is not None:
+                entry_out[kk] = b[kk]
         banks_out.append(entry_out)
 
     # Reúne todos os efeitos (Python e C)
@@ -801,6 +867,7 @@ def build_state():
     effects_out = []
     eff_btn_ids = {}
     color_map = _load_pedal_colors()
+    tag_map = _load_pedal_tags()
     if project.SLOTS_PY.is_dir():
         for py_file in sorted(project.SLOTS_PY.glob("*.py")):
             if py_file.name.startswith("_"):
@@ -822,6 +889,7 @@ def build_state():
                 "default_knobs": defaults,
                 "use_master": um,
                 "pedal_color": _get_effect_pedal_color(name, py_file, color_map),
+                "pedal_tag": _get_effect_pedal_tag(name, py_file, None, tag_map),
                 "ram_a_bytes": ce.ram_a_bytes if ce else None,
                 "ram_b_bytes": ce.ram_b_bytes if ce else None,
             })
@@ -830,7 +898,7 @@ def build_state():
         if name in seen:
             continue
         um = csim.effect_use_master(name)
-        btn_acts = _read_c_button_actions(name)
+        btn_acts = _read_c_button_actions(name, eff)
         eff_btn_ids[name] = [a["id"] for a in btn_acts]
         effects_out.append({
             "name": name,
@@ -843,6 +911,7 @@ def build_state():
             "default_knobs": {},
             "use_master": um,
             "pedal_color": _get_effect_pedal_color(name, None, color_map),
+            "pedal_tag": _get_effect_pedal_tag(name, None, eff.header, tag_map),
             "ram_a_bytes": eff.ram_a_bytes,
             "ram_b_bytes": eff.ram_b_bytes,
         })
@@ -852,20 +921,34 @@ def build_state():
         eff = b_out.get("effect")
         eff2 = b_out.get("effect2")
         is_chained = bool(eff and eff2)
+        eff_obj1 = c_effects.get(eff)
+        eff_obj2 = c_effects.get(eff2) if eff2 else None
         try:
-            bm1 = project.normalize_button_map(b_raw.get("buttons1"))
+            bm1 = project.normalize_button_map(b_raw.get("buttons1"), eff_obj1)
         except Exception:
             bm1 = None
         if bm1 is None:
-            bm1 = project.default_button_map(eff, is_chained, 0, eff_btn_ids.get(eff))
+            bm1 = project.default_button_map(eff, is_chained, 0, eff_obj1)
         try:
-            bm2 = project.normalize_button_map(b_raw.get("buttons2"))
+            bm2 = project.normalize_button_map(b_raw.get("buttons2"), eff_obj2)
         except Exception:
             bm2 = None
         if bm2 is None:
-            bm2 = project.default_button_map(eff2, True, 1, eff_btn_ids.get(eff2)) if eff2 else {k: ["none", "none"] for k in project.BTN_KEYS}
+            bm2 = project.default_button_map(eff2, True, 1, eff_obj2) if eff2 else {k: ["none", "none"] for k in project.BTN_KEYS}
         b_out["buttons1"] = bm1
         b_out["buttons2"] = bm2
+        for s_num in range(3, mc + 1):
+            ek, bk = "effect%d" % s_num, "buttons%d" % s_num
+            extra_eff = b_raw.get(ek) or None
+            if extra_eff:
+                eff_obj_n = c_effects.get(extra_eff)
+                try:
+                    bm_n = project.normalize_button_map(b_raw.get(bk), eff_obj_n)
+                except Exception:
+                    bm_n = None
+                if bm_n is None:
+                    bm_n = project.default_button_map(extra_eff, True, s_num - 1, eff_obj_n)
+                b_out[bk] = bm_n
 
     bin_path = project.FIRMWARE / "build" / "tankg_fx_app.bin"
     ramtext_sz, bss_sz = _read_elf_sram_bytes()
@@ -897,6 +980,7 @@ def build_state():
 
     return {
         "num_banks": project.num_banks(),
+        "max_chain": mc,
         "banks": banks_out,
         "effects": effects_out,
         "catalog": [{"id": i, "name": n} for i, n in enumerate(project.catalog_list(c_effects))],
@@ -941,6 +1025,7 @@ def save_banks(payload):
         project.set_num_banks(target_n)
 
     # Garante que slots Python selecionados estejam transpilados
+    mc = project.max_chain()
     clean_banks = []
     for i, b in enumerate(banks, 1):
         eff = b.get("effect") or None
@@ -967,12 +1052,15 @@ def save_banks(payload):
         if not (isinstance(rgb, list) and len(rgb) == 3 and all(isinstance(v, (int, float)) for v in rgb)):
             raise project.TgfxError("banco %d: rgb deve ser [R, G, B]" % i)
         rgb_i = [max(0, min(255, int(round(v)))) for v in rgb]
+        ch_name = re.sub(r"\s+", " ", str(b.get("name", "") or "").strip())[:32]
         entry = {
             "seg": seg,
             "rgb": rgb_i,
             "effect": eff,
             "use_master": bool(b.get("use_master", True)),
         }
+        if ch_name:
+            entry["name"] = ch_name
         if eff2 is not None:
             entry["effect2"] = eff2
         k1 = project._normalize_knob_array(b.get("knobs1"))
@@ -981,12 +1069,35 @@ def save_banks(payload):
             entry["knobs1"] = k1
         if k2 is not None:
             entry["knobs2"] = k2
-        bm1 = project.normalize_button_map(b.get("buttons1"))
-        bm2 = project.normalize_button_map(b.get("buttons2"))
+        effects_after = project.discover_effects()
+        eff_obj1 = effects_after.get(eff) if eff else None
+        eff_obj2 = effects_after.get(eff2) if eff2 else None
+        bm1 = project.normalize_button_map(b.get("buttons1"), eff_obj1)
+        bm2 = project.normalize_button_map(b.get("buttons2"), eff_obj2)
         if eff is not None and bm1 is not None:
             entry["buttons1"] = bm1
         if eff2 is not None and bm2 is not None:
             entry["buttons2"] = bm2
+        for s_num in range(3, mc + 1):
+            ek, kk, bk = "effect%d" % s_num, "knobs%d" % s_num, "buttons%d" % s_num
+            eff_n = b.get(ek) or None
+            if eff_n is not None:
+                eff_n = str(eff_n).strip()
+                if not eff_n or eff_n.lower() in ("none", "null", "vazio"):
+                    eff_n = None
+            if eff_n is not None:
+                py_pn = project.SLOTS_PY / (eff_n + ".py")
+                if py_pn.exists():
+                    transpile.transpile_file(py_pn, write=True)
+                entry[ek] = eff_n
+            k_n = project._normalize_knob_array(b.get(kk))
+            if k_n is not None:
+                entry[kk] = k_n
+            if eff_n is not None:
+                eff_obj_n = project.discover_effects().get(eff_n)
+                bm_n = project.normalize_button_map(b.get(bk), eff_obj_n)
+                if bm_n is not None:
+                    entry[bk] = bm_n
         clean_banks.append(entry)
 
     data = {"banks": clean_banks}
@@ -1015,6 +1126,8 @@ def create_effect(payload):
     raw_col = str(payload.get("pedal_color", "")).strip().lower()
     pedal_color = raw_col if _HEX_COLOR_RE.match(raw_col) else _random_pedal_color()
     py_text = _inject_py_pedal_color(py_text, pedal_color)
+    if payload.get("pedal_tag") is not None and str(payload.get("pedal_tag", "")).strip() != "":
+        py_text = _inject_py_pedal_tag(py_text, _normalize_pedal_tag(payload.get("pedal_tag")))
     py_path.write_text(py_text, encoding="utf-8", newline="\n")
     transpile.transpile_file(py_path, write=True)
 
@@ -1055,6 +1168,26 @@ def set_effect_color(name, payload):
         cmap[name] = raw_col
         _save_pedal_colors(cmap)
     res = {"ok": True, "name": name, "pedal_color": raw_col, "state": build_state()}
+    if new_code is not None:
+        res["code"] = new_code
+    return res
+
+
+def set_effect_tag(name, payload):
+    if not _safe_effect_name(name):
+        raise project.TgfxError("nome inválido: %r" % (name,))
+    tag = _normalize_pedal_tag(payload.get("tag", ""))
+    py_path = project.SLOTS_PY / (name + ".py")
+    new_code = None
+    if py_path.exists():
+        old_code = py_path.read_text(encoding="utf-8")
+        new_code = _inject_py_pedal_tag(old_code, tag)
+        py_path.write_text(new_code, encoding="utf-8", newline="\n")
+    else:
+        tmap = _load_pedal_tags()
+        tmap[name] = tag
+        _save_pedal_tags(tmap)
+    res = {"ok": True, "name": name, "pedal_tag": tag, "state": build_state()}
     if new_code is not None:
         res["code"] = new_code
     return res
@@ -1280,10 +1413,8 @@ _CLIP_CACHE = {}                          # clip_id -> (mtime_ns, padded_samples
 _LIVE_LOCK = threading.Lock()
 _LIVE = {
     "active": False,
-    "stage1": None,
-    "stage2": None,
-    "buttons1": None,
-    "buttons2": None,
+    "stages": [],
+    "buttons": [],
     "use_master": True,
     "master_raw": 512,
     "clip_id": "",
@@ -1303,10 +1434,10 @@ def _close_stage_host(stage):
 
 
 def _close_live_host_unlocked():
-    _close_stage_host(_LIVE.get("stage1"))
-    _close_stage_host(_LIVE.get("stage2"))
-    _LIVE["stage1"] = None
-    _LIVE["stage2"] = None
+    for st in (_LIVE.get("stages") or []):
+        _close_stage_host(st)
+    _LIVE["stages"] = []
+    _LIVE["buttons"] = []
 
 
 def close_live_host():
@@ -1367,6 +1498,8 @@ def _build_live_stage(name, code, knobs_dict):
         except Exception:
             host.close()
             raise
+        eff_obj = project.discover_effects().get(name)
+        act_ids = [a["id"] for a in (eff_obj.actions if eff_obj else [])]
         return {
             "kind": "c",
             "name": name,
@@ -1374,7 +1507,9 @@ def _build_live_stage(name, code, knobs_dict):
             "knobs16": knobs16,
             "use_master": use_master,
             "bypassed": int(meta["bypassed"]),
-            "rgb": [list(c) for c in meta["rgb"]],
+            "rgb": list(meta["rgb"]),
+            "act_rgb": [list(c) for c in meta["act_rgb"]],
+            "action_ids": act_ids,
             "base_rgb": list(rgb),
         }, None
 
@@ -1393,6 +1528,11 @@ def _build_live_stage(name, code, knobs_dict):
     knob_info = {"knobs": k_list, "knob_meta": k_meta, "default_knobs": k_defs, "use_master": k_um}
     mod = _exec_effect_code(code, label)
     ctx = _init_live_ctx(mod, knobs_dict or {})
+    py_actions = []
+    for attr in dir(mod):
+        obj = getattr(mod, attr, None)
+        if callable(obj) and hasattr(obj, "_tg_action_id"):
+            py_actions.append((obj._tg_action_id, obj))
     return {
         "kind": "py",
         "name": name,
@@ -1401,126 +1541,186 @@ def _build_live_stage(name, code, knobs_dict):
         "last_ctrl": list(ctx.knob),
         "use_master": bool(getattr(mod, "USE_MASTER", True)),
         "bypassed": int(ctx.bypassed),
-        "rgb": [list(c) for c in ctx.rgb],
+        "rgb": list(ctx.rgb),
+        "act_rgb": [list(c) for c in ctx.act_rgb],
+        "action_ids": [a[0] for a in py_actions],
+        "action_fns": {a[0]: (idx, a[1]) for idx, a in enumerate(py_actions)},
     }, knob_info
 
 
 def _action_ring_rgb_live(stage, act_id, base_rgb):
     if not stage or not act_id or act_id == "none":
         return None
-    r1 = stage["rgb"]
-    br = r1[0] if (r1 and any(r1[0])) else base_rgb
+    r_main = stage.get("rgb") or [0, 0, 0]
+    br = r_main if any(r_main) else base_rgb
     if act_id == "bypass":
         if stage["bypassed"]:
             return [c >> 3 if (c >> 3) else (4 if c else 0) for c in br]
         return list(br)
     if act_id == "focus":
         return None
-    if act_id.startswith("tap_") or act_id.startswith("hold_"):
-        if stage["bypassed"]:
-            return None
-        v = "abcd".index(act_id[-1])
-        col = r1[v] if (r1 and v < len(r1)) else [0, 0, 0]
+    if stage["bypassed"]:
+        return None
+    act_ids = stage.get("action_ids") or []
+    if act_id in act_ids:
+        idx = act_ids.index(act_id)
+        act_rgb = stage.get("act_rgb") or []
+        col = act_rgb[idx] if idx < len(act_rgb) else [0, 0, 0]
         return list(col) if any(col) else None
     return None
 
 
-def _combined_live_rgb(stage1, stage2, bm1=None, bm2=None):
-    if not bm1:
-        bm1 = project.default_button_map(stage1["name"] if stage1 else None, bool(stage2), 0)
-    if not bm2:
-        bm2 = project.default_button_map(stage2["name"] if stage2 else None, True, 1) if stage2 else {k: ["none", "none"] for k in project.BTN_KEYS}
-    base1 = stage1.get("base_rgb") if (stage1 and stage1.get("base_rgb")) else [16, 36, 64]
-    base2 = stage2.get("base_rgb") if (stage2 and stage2.get("base_rgb")) else [8, 48, 48]
+_LIVE_DEFAULT_RGB = [
+    [16, 36, 64],
+    [8, 48, 48],
+    [48, 24, 8],
+    [40, 8, 48],
+    [8, 48, 16],
+]
+
+
+def _combined_live_rgb(stages, buttons_list=None):
+    stages = list(stages or [])
+    n = len(stages)
+    is_chained = n > 1
+    bms = []
+    bases = []
+    for i, st in enumerate(stages):
+        bm = buttons_list[i] if (buttons_list and i < len(buttons_list) and buttons_list[i]) else None
+        if not bm:
+            bm = project.default_button_map(st["name"], is_chained, i)
+        bms.append(bm)
+        bases.append(st.get("base_rgb") if st.get("base_rgb") else _LIVE_DEFAULT_RGB[i % len(_LIVE_DEFAULT_RGB)])
+
     out = []
     all_none = True
     for key in project.BTN_KEYS:
-        t0, h0 = bm1.get(key, ["none", "none"])
-        t1, h1 = bm2.get(key, ["none", "none"]) if stage2 else ("none", "none")
-        if t0 != "none" or h0 != "none" or t1 != "none" or h1 != "none":
-            all_none = False
-        col = (_action_ring_rgb_live(stage1, t0, base1)
-               or (_action_ring_rgb_live(stage2, t1, base2) if stage2 else None)
-               or _action_ring_rgb_live(stage1, h0, base1)
-               or (_action_ring_rgb_live(stage2, h1, base2) if stage2 else None)
-               or [0, 0, 0])
-        out.append(col)
-    if all_none and stage1 and not stage1["bypassed"]:
-        out[0] = list(base1)
+        taps = []
+        holds = []
+        for i in range(n):
+            t_act, h_act = bms[i].get(key, ["none", "none"])
+            taps.append(t_act)
+            holds.append(h_act)
+            if t_act != "none" or h_act != "none":
+                all_none = False
+        col = None
+        for i in range(n):
+            col = _action_ring_rgb_live(stages[i], taps[i], bases[i])
+            if col:
+                break
+        if not col:
+            for i in range(n):
+                col = _action_ring_rgb_live(stages[i], holds[i], bases[i])
+                if col:
+                    break
+        out.append(col or [0, 0, 0])
+    if all_none and n > 0 and not stages[0]["bypassed"]:
+        out[0] = list(bases[0])
     return out
 
 
 def live_start(payload):
-    name = str(payload.get("name", "live")).strip()
-    name2 = str(payload.get("name2") or "").strip() or None
-    if name2 and name2.lower() in ("none", "null", "vazio"):
-        name2 = None
     code = payload.get("code")
     code2 = payload.get("code2")
     clip_id = str(payload.get("clip", "di_guitarra_1")).strip()
     keep_pos = bool(payload.get("keep_pos", False))
-    knobs1 = payload.get("knobs1") if payload.get("knobs1") is not None else (payload.get("knobs") or {})
-    knobs2 = payload.get("knobs2") if payload.get("knobs2") is not None else (payload.get("knobs") or {})
+
+    raw_effects = payload.get("effects")
+    if isinstance(raw_effects, list):
+        effects = []
+        for item in raw_effects:
+            nm = str(item or "").strip()
+            if nm and nm.lower() not in ("none", "null", "vazio"):
+                effects.append(nm)
+    else:
+        name = str(payload.get("name", "live")).strip()
+        name2 = str(payload.get("name2") or "").strip() or None
+        if name2 and name2.lower() in ("none", "null", "vazio"):
+            name2 = None
+        effects = [name] + ([name2] if name2 else [])
+
+    if not effects:
+        return {"ok": False, "error": "Nenhum efeito informado para reprodução em tempo real."}
+
+    max_c = project.max_chain()
+    effects = effects[:max_c]
+
+    raw_knobs_list = payload.get("knobs_list")
+    if isinstance(raw_knobs_list, list):
+        knobs_list = [k if isinstance(k, dict) else {} for k in raw_knobs_list]
+    else:
+        k1 = payload.get("knobs1") if payload.get("knobs1") is not None else (payload.get("knobs") or {})
+        k2 = payload.get("knobs2") if payload.get("knobs2") is not None else (payload.get("knobs") or {})
+        knobs_list = [k1, k2]
+
+    raw_buttons_list = payload.get("buttons_list")
+    if isinstance(raw_buttons_list, list):
+        buttons_in = raw_buttons_list
+    else:
+        buttons_in = [payload.get("buttons1"), payload.get("buttons2")]
+
     master_raw = payload.get("master")
     if master_raw is None:
-        master_raw = (knobs1 or {}).get("MASTER", 512)
+        master_raw = (knobs_list[0] if knobs_list else {}).get("MASTER", 512)
     master_raw = max(0, min(1023, int(round(master_raw))))
 
     samples = _load_clip_padded(clip_id)
 
-    stage1 = None
-    stage2 = None
-    try:
-        stage1, knob_info1 = _build_live_stage(name, code, knobs1)
-    except SyntaxError as exc:
-        return {"ok": False, "error": "Erro de sintaxe (FX1) na linha %s: %s" % (exc.lineno or "?", exc.msg)}
-    except Exception as exc:
-        return {"ok": False, "error": "Erro ao iniciar FX1 (%s): %s" % (name, exc)}
-
-    if name2:
+    stages = []
+    knob_info1 = None
+    for i, eff_name in enumerate(effects):
+        k_dict = knobs_list[i] if i < len(knobs_list) else {}
+        eff_code = code if i == 0 else (code2 if i == 1 else None)
         try:
-            stage2, _ki2 = _build_live_stage(name2, code2, knobs2)
+            st, ki = _build_live_stage(eff_name, eff_code, k_dict)
+            if i == 0:
+                knob_info1 = ki
+            stages.append(st)
         except SyntaxError as exc:
-            _close_stage_host(stage1)
-            return {"ok": False, "error": "Erro de sintaxe (FX2) na linha %s: %s" % (exc.lineno or "?", exc.msg)}
+            for prev in stages:
+                _close_stage_host(prev)
+            return {"ok": False, "error": "Erro de sintaxe (FX%d) na linha %s: %s" % (i + 1, exc.lineno or "?", exc.msg)}
         except Exception as exc:
-            _close_stage_host(stage1)
-            return {"ok": False, "error": "Erro ao iniciar FX2 (%s): %s" % (name2, exc)}
+            for prev in stages:
+                _close_stage_host(prev)
+            return {"ok": False, "error": "Erro ao iniciar FX%d (%s): %s" % (i + 1, eff_name, exc)}
 
     use_master = payload.get("use_master")
     if use_master is None:
-        use_master = bool(stage1["use_master"] or (stage2 and stage2["use_master"]))
+        use_master = any(bool(s["use_master"]) for s in stages)
     else:
         use_master = bool(use_master)
 
-    bm1 = project.normalize_button_map(payload.get("buttons1")) or project.default_button_map(name, bool(name2), 0)
-    bm2 = (project.normalize_button_map(payload.get("buttons2")) or project.default_button_map(name2, True, 1)) if name2 else {k: ["none", "none"] for k in project.BTN_KEYS}
+    is_chained = len(stages) > 1
+    bms = []
+    for i, eff_name in enumerate(effects):
+        raw_bm = buttons_in[i] if i < len(buttons_in) else None
+        bm = project.normalize_button_map(raw_bm) or project.default_button_map(eff_name, is_chained, i)
+        bms.append(bm)
 
     with _LIVE_LOCK:
         prev_pos = _LIVE["pos"] if (keep_pos and _LIVE["active"]) else 0
         pos = ((prev_pos % len(samples)) // fixed.BLOCK) * fixed.BLOCK
         _close_live_host_unlocked()
         _LIVE["active"] = True
-        _LIVE["stage1"] = stage1
-        _LIVE["stage2"] = stage2
-        _LIVE["buttons1"] = bm1
-        _LIVE["buttons2"] = bm2
+        _LIVE["stages"] = stages
+        _LIVE["buttons"] = bms
         _LIVE["use_master"] = use_master
         _LIVE["master_raw"] = master_raw
         _LIVE["clip_id"] = clip_id
         _LIVE["samples"] = samples
         _LIVE["pos"] = pos
         _LIVE["total_clips"] = 0 if not keep_pos else _LIVE["total_clips"]
-        rgb_copy = _combined_live_rgb(stage1, stage2, bm1, bm2)
-        byp1 = int(stage1["bypassed"])
-        byp2 = int(stage2["bypassed"]) if stage2 else 0
+        rgb_copy = _combined_live_rgb(stages, bms)
+        byp_list = [int(s["bypassed"]) for s in stages]
 
     resp = {
         "ok": True,
         "duration_s": round(len(samples) / float(fixed.FS), 2),
         "pos_s": round(pos / float(fixed.FS), 2),
-        "bypassed": byp1,
-        "bypassed2": byp2,
+        "bypassed": byp_list[0],
+        "bypassed2": byp_list[1] if len(byp_list) > 1 else 0,
+        "bypassed_list": byp_list,
         "rgb": rgb_copy,
     }
     if knob_info1 is not None:
@@ -1554,24 +1754,6 @@ def _apply_stage_knobs(stage, knobs_dict):
             ctx.knob[idx] = max(0, min(1023, int(v)))
 
 
-def _apply_stage_event(stage, kind, btn):
-    if stage["kind"] == "c":
-        if kind == "tap" and btn == 0:
-            stage["bypassed"] ^= 1
-            return []
-        return [csim.encode_event_byte(kind, btn)]
-    ctx = stage["ctx"]
-    mod = stage["mod"]
-    fn = getattr(mod, "on_tap" if kind == "tap" else "on_hold", None)
-    if fn is not None:
-        fn(ctx, btn)
-    elif kind == "tap" and btn == 0:
-        ctx.bypassed ^= 1
-    stage["bypassed"] = int(ctx.bypassed)
-    stage["rgb"] = [list(c) for c in ctx.rgb]
-    return []
-
-
 def _dispatch_live_action(stage, act_id):
     if not stage or not act_id or act_id in ("none", "focus"):
         return []
@@ -1582,26 +1764,24 @@ def _dispatch_live_action(stage, act_id):
         return []
     if stage["bypassed"]:
         return []
-    if act_id.startswith("tap_"):
-        vbtn = "abcd".index(act_id[-1])
-        if stage["kind"] == "c":
-            return [csim.encode_event_byte("tap", vbtn)]
-        fn = getattr(stage["mod"], "on_tap", None)
-        if fn is not None:
-            fn(stage["ctx"], vbtn)
-        stage["bypassed"] = int(stage["ctx"].bypassed)
-        stage["rgb"] = [list(c) for c in stage["ctx"].rgb]
+    act_ids = stage.get("action_ids") or []
+    if act_id not in act_ids:
         return []
-    if act_id.startswith("hold_"):
-        vbtn = "abcd".index(act_id[-1])
-        if stage["kind"] == "c":
-            return [csim.encode_event_byte("hold", vbtn)]
-        fn = getattr(stage["mod"], "on_hold", None)
-        if fn is not None:
-            fn(stage["ctx"], vbtn)
-        stage["bypassed"] = int(stage["ctx"].bypassed)
-        stage["rgb"] = [list(c) for c in stage["ctx"].rgb]
-        return []
+    idx = act_ids.index(act_id)
+    if stage["kind"] == "c":
+        return [csim.encode_action_byte(project.FX_ACT_CUSTOM_BASE + idx)]
+    afn_map = stage.get("action_fns") or {}
+    if act_id in afn_map:
+        aidx, fn = afn_map[act_id]
+        ctx = stage["ctx"]
+        ctx._cur_action_idx = aidx
+        try:
+            fn(ctx)
+        finally:
+            ctx._cur_action_idx = -1
+        stage["bypassed"] = int(ctx.bypassed)
+        stage["rgb"] = list(ctx.rgb)
+        stage["act_rgb"] = [list(c) for c in ctx.act_rgb]
     return []
 
 
@@ -1620,7 +1800,8 @@ def _process_stage_chunk(stage, in_l, in_r, n_blocks, c_events):
             mono = array.array("h", (fixed.clamp_s((int(l) + int(r)) >> 1, 32767) for l, r in zip(in_l, in_r)))
         pcm_bytes, rmeta = stage["host"].process(mono, stage["knobs16"], events=bytes(c_events))
         stage["bypassed"] = int(rmeta["bypassed"])
-        stage["rgb"] = [list(c) for c in rmeta["rgb"]]
+        stage["rgb"] = list(rmeta["rgb"])
+        stage["act_rgb"] = [list(c) for c in rmeta["act_rgb"]]
         inter = array.array("h")
         inter.frombytes(pcm_bytes)
         return list(inter[0::2]), list(inter[1::2])
@@ -1656,52 +1837,64 @@ def _process_stage_chunk(stage, in_l, in_r, n_blocks, c_events):
         out_r[i0:i0 + block_sz] = right
 
     stage["bypassed"] = int(ctx.bypassed)
-    stage["rgb"] = [list(c) for c in ctx.rgb]
+    stage["rgb"] = list(ctx.rgb)
+    stage["act_rgb"] = [list(c) for c in ctx.act_rgb]
     return out_l, out_r
 
 
 def live_step_chunk(payload):
-    """Processa um chunk estéreo s16 interleaved (1 ou 2 efeitos com knobs separados)."""
-    knobs1 = payload.get("knobs1") if payload.get("knobs1") is not None else (payload.get("knobs") or {})
-    knobs2 = payload.get("knobs2") if payload.get("knobs2") is not None else (payload.get("knobs") or {})
+    """Processa um chunk estéreo s16 interleaved (1..FX_MAX_CHAIN efeitos com knobs separados)."""
+    raw_knobs_list = payload.get("knobs_list")
+    if isinstance(raw_knobs_list, list):
+        knobs_list = [k if isinstance(k, dict) else {} for k in raw_knobs_list]
+    else:
+        k1 = payload.get("knobs1") if payload.get("knobs1") is not None else (payload.get("knobs") or {})
+        k2 = payload.get("knobs2") if payload.get("knobs2") is not None else (payload.get("knobs") or {})
+        knobs_list = [k1, k2]
+
+    raw_buttons_list = payload.get("buttons_list")
+    if isinstance(raw_buttons_list, list):
+        buttons_in = raw_buttons_list
+    else:
+        buttons_in = [payload.get("buttons1"), payload.get("buttons2")]
+
     raw_events = payload.get("events") or []
     seek_ratio = payload.get("seek_ratio")
     req_frames = int(payload.get("frames") or (LIVE_CHUNK_BLOCKS * fixed.BLOCK))
     n_blocks = max(1, min(96, req_frames // fixed.BLOCK))
 
     with _LIVE_LOCK:
-        stage1 = _LIVE.get("stage1")
-        stage2 = _LIVE.get("stage2")
-        if not _LIVE["active"] or stage1 is None:
+        stages = _LIVE.get("stages") or []
+        if not _LIVE["active"] or not stages:
             return None, {"ok": False, "error": "sessão em tempo real não iniciada"}
 
-        _apply_stage_knobs(stage1, knobs1)
-        if stage2 is not None:
-            _apply_stage_knobs(stage2, knobs2)
+        is_chained = len(stages) > 1
+        bms = _LIVE.get("buttons") or []
+        while len(bms) < len(stages):
+            i = len(bms)
+            bms.append(project.default_button_map(stages[i]["name"], is_chained, i))
 
-        if payload.get("buttons1") is not None:
-            _LIVE["buttons1"] = project.normalize_button_map(payload.get("buttons1"))
-        if payload.get("buttons2") is not None:
-            _LIVE["buttons2"] = project.normalize_button_map(payload.get("buttons2"))
-        bm1 = _LIVE.get("buttons1") or project.default_button_map(stage1["name"], bool(stage2), 0)
-        bm2 = (_LIVE.get("buttons2") or project.default_button_map(stage2["name"], True, 1)) if stage2 else {k: ["none", "none"] for k in project.BTN_KEYS}
+        for i, st in enumerate(stages):
+            if i < len(knobs_list):
+                _apply_stage_knobs(st, knobs_list[i])
+            if i < len(buttons_in) and buttons_in[i] is not None:
+                bms[i] = project.normalize_button_map(buttons_in[i])
+        _LIVE["buttons"] = bms
 
         if payload.get("master") is not None:
             _LIVE["master_raw"] = max(0, min(1023, int(round(payload.get("master")))))
-        elif "MASTER" in knobs1:
-            _LIVE["master_raw"] = max(0, min(1023, int(round(knobs1["MASTER"]))))
+        elif knobs_list and "MASTER" in knobs_list[0]:
+            _LIVE["master_raw"] = max(0, min(1023, int(round(knobs_list[0]["MASTER"]))))
 
-        c_ev1 = []
-        c_ev2 = []
+        c_events = [[] for _ in stages]
         try:
             for ev in raw_events:
                 txt = str(ev).strip().lower()
-                mb = re.fullmatch(r"byp:([01])", txt)
+                mb = re.fullmatch(r"byp:(\d+)", txt)
                 if mb:
-                    if mb.group(1) == "0":
-                        _dispatch_live_action(stage1, "bypass")
-                    elif stage2 is not None:
-                        _dispatch_live_action(stage2, "bypass")
+                    sidx = int(mb.group(1))
+                    if 0 <= sidx < len(stages):
+                        _dispatch_live_action(stages[sidx], "bypass")
                     continue
                 m = re.fullmatch(r"(tap|hold):([abcd])", txt)
                 if not m:
@@ -1709,11 +1902,9 @@ def live_step_chunk(payload):
                 kind, btn_ch = m.group(1), m.group(2)
                 b_key = btn_ch.upper()
                 g_idx = 0 if kind == "tap" else 1
-                a1 = bm1.get(b_key, ["none", "none"])[g_idx]
-                c_ev1.extend(_dispatch_live_action(stage1, a1))
-                if stage2 is not None:
-                    a2 = bm2.get(b_key, ["none", "none"])[g_idx]
-                    c_ev2.extend(_dispatch_live_action(stage2, a2))
+                for i, st in enumerate(stages):
+                    act = bms[i].get(b_key, ["none", "none"])[g_idx]
+                    c_events[i].extend(_dispatch_live_action(st, act))
         except Exception as exc:
             _LIVE["active"] = False
             _close_live_host_unlocked()
@@ -1741,9 +1932,9 @@ def live_step_chunk(payload):
             in_l.extend(seg)
 
         try:
-            out_l, out_r = _process_stage_chunk(stage1, in_l, None, n_blocks, c_ev1)
-            if stage2 is not None:
-                out_l, out_r = _process_stage_chunk(stage2, out_l, out_r, n_blocks, c_ev2)
+            out_l, out_r = in_l, None
+            for i, st in enumerate(stages):
+                out_l, out_r = _process_stage_chunk(st, out_l, out_r, n_blocks, c_events[i])
         except fixed.Overflow32 as exc:
             _LIVE["active"] = False
             _close_live_host_unlocked()
@@ -1778,6 +1969,7 @@ def live_step_chunk(payload):
 
         _LIVE["pos"] = pos
         _LIVE["total_clips"] += chunk_clips
+        byp_list = [int(s["bypassed"]) for s in stages]
         meta = {
             "pos": round(pos / float(n_samples), 4),
             "pos_s": round(pos / float(fixed.FS), 2),
@@ -1786,11 +1978,37 @@ def live_step_chunk(payload):
             "peak_out": round(fixed.dbfs(peak_out), 1),
             "clips": int(_LIVE["total_clips"]),
             "chunk_clips": int(chunk_clips),
-            "bypassed": int(stage1["bypassed"]),
-            "bypassed2": int(stage2["bypassed"]) if stage2 else 0,
-            "rgb": _combined_live_rgb(stage1, stage2, bm1, bm2),
+            "bypassed": byp_list[0],
+            "bypassed2": byp_list[1] if len(byp_list) > 1 else 0,
+            "bypassed_list": byp_list,
+            "rgb": _combined_live_rgb(stages, bms),
         }
         return pcm.tobytes(), meta
+
+
+def _max_mtime(paths):
+    best = 0
+    for p in paths:
+        try:
+            m = p.stat().st_mtime_ns
+            if m > best:
+                best = m
+        except OSError:
+            pass
+    return best
+
+
+def watch_versions():
+    """Assinaturas de modificação usadas pelo site para recarregar sozinho."""
+    slot_files = list(project.SLOTS_PY.glob("*.py")) + list(project.SLOTS.glob("*.c")) + list(project.SLOTS.glob("*.h"))
+    slot_files.append(project.FIRMWARE / "banks.json")
+    slot_files.append(PEDAL_COLORS_FILE)
+    return {
+        "ok": True,
+        "web": _max_mtime([INDEX_HTML]),
+        "slots": _max_mtime(slot_files),
+        "slot_count": len(slot_files),
+    }
 
 
 def run_build(payload):
@@ -1897,6 +2115,8 @@ class _Handler(BaseHTTPRequestHandler):
                 return self._send_bytes(FAVICON_ICO.read_bytes(), "image/x-icon")
             if path == "/api/state":
                 return self._send_json(build_state())
+            if path == "/api/version":
+                return self._send_json(watch_versions())
             if path == "/api/tutorial":
                 lang = (qs.get("lang", ["pt"])[0] or "pt").lower()
                 fname = "TUTORIAL_AUDIO_DSP.en.md" if lang == "en" else "TUTORIAL_AUDIO_DSP.md"
@@ -1965,6 +2185,9 @@ class _Handler(BaseHTTPRequestHandler):
             m = re.fullmatch(r"/api/effect/([a-z0-9_]+)/color", path)
             if m:
                 return self._send_json(set_effect_color(m.group(1), payload))
+            m = re.fullmatch(r"/api/effect/([a-z0-9_]+)/tag", path)
+            if m:
+                return self._send_json(set_effect_tag(m.group(1), payload))
             if path == "/api/test":
                 return self._send_json(test_effect_offline(payload))
             if path == "/api/live/start":

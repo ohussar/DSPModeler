@@ -19,7 +19,5 @@
 void overdrive_exemplo_init(struct fx_ctx *ctx);
 void overdrive_exemplo_control(struct fx_ctx *ctx);
 void overdrive_exemplo_process(struct fx_ctx *ctx, s32 *left_buf, s32 *right_buf, u32 num_frames);
-void overdrive_exemplo_on_tap(struct fx_ctx *ctx, u32 button);
-void overdrive_exemplo_on_hold(struct fx_ctx *ctx, u32 button);
 
 #endif

@@ -54,6 +54,23 @@
     KNOB_BIT(KNOB_RVB_MIX)    | \
     KNOB_BIT(KNOB_TREBLE)     )
 
+/* Ações registradas do efeito (mapeáveis para Press/Hold de qualquer footswitch A..D). */
+enum posthaze_act {
+    POSTHAZE_ACT_DRONE = 0,
+    POSTHAZE_ACT_ECHO,
+    POSTHAZE_ACT_ECHO_INF,
+    POSTHAZE_ACT_STRINGS,
+    POSTHAZE_ACT_WET_ONLY,
+    POSTHAZE_ACT_COUNT
+};
+
+#define POSTHAZE_ACTIONS(X) \
+    X(drone, "Drone", posthaze_act_drone) \
+    X(echo, "Eco", posthaze_act_echo) \
+    X(echo_infinite, "Eco ∞", posthaze_act_echo_infinite) \
+    X(strings, "Cordas", posthaze_act_strings) \
+    X(wet_only, "Wet-Only", posthaze_act_wet_only)
+
 /* Inicializa o estado e zera somente os buffers utilizados em ram_a e ram_b. */
 void posthaze_init(struct fx_ctx *ctx);
 
@@ -63,10 +80,11 @@ void posthaze_control(struct fx_ctx *ctx);
 /* Processa um bloco estéreo in-place em Q15 (44,1 kHz, caminho wet em 22,05 kHz). */
 void posthaze_process(struct fx_ctx *ctx, s32 *left_buf, s32 *right_buf, u32 num_frames);
 
-/* Trata toque curto (release) nos footswitches A..D. */
-void posthaze_on_tap(struct fx_ctx *ctx, u32 button);
-
-/* Trata toque longo (~0,6 s) nos footswitches A..D. */
-void posthaze_on_hold(struct fx_ctx *ctx, u32 button);
+/* Ações registradas do efeito. */
+void posthaze_act_drone(struct fx_ctx *ctx);
+void posthaze_act_echo(struct fx_ctx *ctx);
+void posthaze_act_echo_infinite(struct fx_ctx *ctx);
+void posthaze_act_strings(struct fx_ctx *ctx);
+void posthaze_act_wet_only(struct fx_ctx *ctx);
 
 #endif /* POSTHAZE_H */

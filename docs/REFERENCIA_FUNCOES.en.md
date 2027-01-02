@@ -21,7 +21,7 @@ In the **Usage** column of the tables below:
 | `FX_STATE_SIZE` | `2048` | `C` | Maximum size of `ctx->state`, zeroed before `init`. |
 | `FX_RAM_A_SIZE` | `0x28000` (160 KiB) | `C` | Memory arena `ctx->ram_a` (not zeroed automatically). |
 | `FX_RAM_B_SIZE` | `0x30000` (192 KiB) | `C` | Memory arena `ctx->ram_b` (not zeroed automatically). |
-| `FX_BTN_A`..`FX_BTN_D` | `0..3` | `PY + C` | Footswitch indices in `on_tap` and `on_hold`. |
+| `FX_MAX_ACTIONS` | `8` | `PY + C` | Maximum number of custom actions registered per effect (codes `3..10`). |
 | `KNOB_NAMES` | list (16 strings) | `PC` | ADC channel names read through the two 4051 muxes. |
 | `KNOB_BIT(k)` | `(1u << (k))` | `C` | Bitmask used to test knob changes. |
 | `SEG_A`, `SEG_B`, `SEG_C`, `SEG_D`, `SEG_H`, `SEG_P`, `SEG_DASH`, `SEG_DOT` | `u8` | `PY + C` | 7-segment display bitmasks (`a..g`, with the decimal point on bit 7). |
@@ -57,31 +57,35 @@ These variables live at module scope in the `.py` file and drive both the web UI
 |---|---|---|
 | `USE_MASTER` | `bool` (default `True`) | When enabled, the firmware applies `KNOB_MASTER` (`0..2×`) followed by `soft_clip()` on the final output. |
 | `PEDAL_COLOR` | `"#rrggbb"` | Color of the pedal icon in the web UI. New files are initialized with a random color. |
+| `PEDAL_TAG` | `str` (default `"FX"`) | Sets the pedal tag/category (e.g., `"Delay"`, `"Drive"`, `"Ambient"`) for filtering in the UI pedal picker. Also editable in the **Code** tab (in C use `#define <NAME>_PEDAL_TAG "..."` or override in `firmware/pedal_tags.json`). |
 | `KNOBS` | `list[str]` or `dict[str, str]` | Knobs used by the effect. In `dict` form (e.g., `{"GAIN": "Drive"}`), the value also sets the display label. |
 | `KNOB_LABELS` | `dict[str, str]` | Label displayed in the web UI and emitted as metadata in the `.h` file. |
-| `KNOB_RANGES` | `dict[str, tuple]` | Defines the knob scale: `(min, max)` for integers, `(min, max, "snap")` for discrete steps with `±10` ADC hysteresis, or `(min, max, "q12"\|"q15"\|"q8"\|"q4")`. |
+| `KNOB_RANGES` | `dict[str, tuple\|dict]` | Defines the knob scale: `(min, max)` for integers, `(min, max, "snap")` for discrete steps with `±10` ADC hysteresis, `(min, max, "q12"\|"q15"\|"q8"\|"q4"[, "unit"])`, `(q12(min), q12(max)[, "unit"])`, or `{"min": ..., "max": ..., "scale": ..., "unit": ...}`. |
+| `KNOB_UNITS` | `dict[str, str]` | Sets or overrides the unit displayed next to the knob value in the UI (e.g., `"ms"`, `"dB"`, `"%"`, `"Hz"`). In C, use `#define <NAME>_KNOB_UNITS(X)` with `X(KNOB, "unit")` entries or a `[unit]` suffix at the end of `- KNOB_X : description [ms]` comments in the `.h` header. |
 | `KNOB_CHOICES` | `dict[str, list[str]]` | Option names for `snap` knobs. When set, the UI shows a dropdown instead of a number. |
 | `DEFAULT_KNOBS` | `dict[str, int\|float]` | Initial values used by the UI and simulator, in `KNOB_RANGES` units (or `0..1023` when no range is declared). |
-| `BUTTON_LABELS` | `dict[str, str]` | Labels for `on_tap` and `on_hold` actions shown in the footswitch selector (`tap_a..d`, `hold_a..d`). |
+| `@action(id, label)` | decorator | Registers a `def my_action(ctx):` function as an action mappable to footswitches (in C use `<NAME>_ACTIONS(X)`). |
 
-Example of `BUTTON_LABELS`:
+Example of `@action`:
 
 ```python
-BUTTON_LABELS = {
-    "tap_b": "Tap Tempo",
-    "hold_c": "Freeze",
-}
+@action("tap_tempo", "Tap Tempo")
+def do_tap_tempo(ctx):
+    set_action_led(ctx, 64, 24, 0)
 
-def on_tap(ctx, button):
-    if button == FX_BTN_B:
-        ...
-
-def on_hold(ctx, button):
-    if button == FX_BTN_C:
-        ...
+@action("freeze", "Freeze")
+def toggle_freeze(ctx):
+    ctx.state.frozen ^= 1
+    set_action_led(ctx, 20, 56, 64) if ctx.state.frozen else set_action_led(ctx, 0, 0, 0)
 ```
 
-The Press and Hold mapping for `A..D` configured in the UI is saved in `banks.json`, sent to the pedal over USB-MIDI SysEx (`0x06` / `0x01`), and persisted in Flash.
+In C, register actions in the `.h` header with `#define <NAME>_ACTIONS(X)` (each entry `X(id, "Label", c_fn)`) and implement `void c_fn(struct fx_ctx *ctx)` using `fx_set_rgb(ctx, r, g, b)` and `fx_set_act_rgb(ctx, idx, r, g, b)`.
+
+The Press and Hold mapping for `A..D` configured in the UI is saved in `banks.json`, sent to the pedal over USB-MIDI SysEx (`0x06` / `0x01` legacy 2-slot, or `0x08` per slot up to `FX_MAX_CHAIN = 5` alongside `0x07` for the chain), and persisted in Flash (`CHAIN_STORE_VERSION = 4`).
+
+Each bank supports up to `FX_MAX_CHAIN = 5` simultaneous effects sharing the `ram_a` (160 KiB) and `ram_b` (192 KiB) arenas. The firmware validates 16-byte-aligned usage in `chain_check_ram()` / `chain_build_bank()` and rejects chains that would overflow RAM (showing `E.` on the display and reporting `ram_overflow_mask` in telemetry `0x15`).
+
+In the web UI, each chain accepts an optional name (`name` in `banks.json`, up to 32 characters) and displays small colored circles below the name matching the color and order of its pedals. Clicking the mini-pedal body (or `+ Pedal`) opens the searchable picker modal with tag sidebar filters; the metallic footswitch toggles `bypass` only, and both the footswitch section and pedal cards are collapsible with drag-and-drop reordering.
 
 ---
 
@@ -98,7 +102,8 @@ The `ctx` pointer is passed to every effect callback and provides access to memo
 | `ctx.knob_changed` | `u16` | Bitmask indicating which knobs moved since the last `control()` call. |
 | `ctx.bank` | `u8` | Index of the active chain. |
 | `ctx.bypassed` | `u8` | `1` when bypassed, `0` when active. |
-| `ctx.rgb[4][3]` | `u8` | RGB colors for footswitch rings `A..D` (typical range `0..64`). |
+| `ctx.rgb[3]` | `u8` | Main pedal RGB color (used by `BYPASS` and `FOCUS`, typical range `0..64`). |
+| `ctx.act_rgb[8][3]` | `u8` | Individual RGB color for each registered action (`0..7`, via `set_action_led` / `fx_set_act_rgb`). |
 | `ctx.popup_t` | `u16` | Remaining popup duration on the 7-segment display (`~689` ≈ 1 s). |
 | `ctx.popup_seg` | `u8` | Segment mask displayed while `popup_t > 0`. |
 | `ctx.dbg[4]` | `u32` | Four free integers read by `tgfx.py report` for on-device debugging. |

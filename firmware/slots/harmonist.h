@@ -52,6 +52,19 @@
     KNOB_BIT(KNOB_MOD_SPEED)  | \
     KNOB_BIT(KNOB_NOISE_GATE) )
 
+/* Ações registradas do efeito (mapeáveis para Press/Hold de qualquer footswitch A..D). */
+enum harmonist_act {
+    HARMONIST_ACT_VOICE1 = 0,
+    HARMONIST_ACT_VOICE2,
+    HARMONIST_ACT_SBEND,
+    HARMONIST_ACT_COUNT
+};
+
+#define HARMONIST_ACTIONS(X) \
+    X(voice1, "Voz 1", harmonist_act_voice1) \
+    X(voice2, "Voz 2", harmonist_act_voice2) \
+    X(sbend, "S-Bend (+8ª)", harmonist_act_sbend)
+
 /* Inicializa o estado e zera somente os buffers utilizados em ram_a. */
 void harmonist_init(struct fx_ctx *ctx);
 
@@ -61,10 +74,9 @@ void harmonist_control(struct fx_ctx *ctx);
 /* Processa um bloco estéreo in-place em Q15 (44,1 kHz) e executa 1/4 da varredura YIN. */
 void harmonist_process(struct fx_ctx *ctx, s32 *left_buf, s32 *right_buf, u32 num_frames);
 
-/* Trata toque curto (release) nos footswitches A..D. */
-void harmonist_on_tap(struct fx_ctx *ctx, u32 button);
-
-/* Trata toque longo (~0,6 s) nos footswitches A..D. */
-void harmonist_on_hold(struct fx_ctx *ctx, u32 button);
+/* Ações registradas do efeito. */
+void harmonist_act_voice1(struct fx_ctx *ctx);
+void harmonist_act_voice2(struct fx_ctx *ctx);
+void harmonist_act_sbend(struct fx_ctx *ctx);
 
 #endif /* HARMONIST_H */

@@ -100,14 +100,3 @@ void doubler_process(struct fx_ctx *ctx, s32 *left_buf, s32 *right_buf, u32 num_
         right_buf[i] = (mq12(x, percent_right) + mq12(doubler_sample, percent_left));
     }
 }
-
-void doubler_on_tap(struct fx_ctx *ctx, u32 button)
-{
-    if (button == FX_BTN_A) ctx->bypassed ^= 1u;
-}
-
-void doubler_on_hold(struct fx_ctx *ctx, u32 button)
-{
-    (void)ctx;
-    (void)button;
-}

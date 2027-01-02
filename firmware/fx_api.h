@@ -21,35 +21,37 @@
 #define FX_BLOCK_FRAMES 64u
 #define FX_NUM_BANKS 4u
 #define FX_MAX_BANKS    16u
+#define FX_MAX_CHAIN    5u
+#define FX_FOCUS_ALL    ((u8)((1u << FX_MAX_CHAIN) - 1u))
 #define FX_ID_NONE      0xFFu
 
 #define FX_STATE_SIZE   2048u      /* 2 KiB, zerada automaticamente antes de init() */
 #define FX_RAM_A_SIZE   0x28000u   /* 160 KiB, NÃO zerada automaticamente */
 #define FX_RAM_B_SIZE   0x30000u   /* 192 KiB, NÃO zerada automaticamente */
 
-/* Índices dos 4 footswitches recebidos em on_tap() e on_hold(). */
-enum fx_btn {
-    FX_BTN_A = 0,
-    FX_BTN_B = 1,
-    FX_BTN_C = 2,
-    FX_BTN_D = 3
-};
+/* Ações registradas por efeito (até 8 ações customizadas: códigos 3..10). */
+#define FX_MAX_ACTIONS     8u
+#define FX_ACT_CUSTOM_BASE 3u
+#define FX_ACT_CUSTOM(idx) ((u8)(FX_ACT_CUSTOM_BASE + (u32)(idx)))
 
 /* Ações configuráveis por gesto (Press/Hold) de cada footswitch em cada efeito. */
 enum fx_btn_act {
-    FX_ACT_NONE   = 0,
-    FX_ACT_BYPASS = 1,
-    FX_ACT_FOCUS  = 2,
-    FX_ACT_TAP_A  = 3,
-    FX_ACT_TAP_B  = 4,
-    FX_ACT_TAP_C  = 5,
-    FX_ACT_TAP_D  = 6,
-    FX_ACT_HOLD_A = 7,
-    FX_ACT_HOLD_B = 8,
-    FX_ACT_HOLD_C = 9,
-    FX_ACT_HOLD_D = 10,
-    FX_ACT_COUNT  = 11
+    FX_ACT_NONE    = 0,
+    FX_ACT_BYPASS  = 1,
+    FX_ACT_FOCUS   = 2,
+    FX_ACT_CUSTOM0 = 3,
+    FX_ACT_CUSTOM1 = 4,
+    FX_ACT_CUSTOM2 = 5,
+    FX_ACT_CUSTOM3 = 6,
+    FX_ACT_CUSTOM4 = 7,
+    FX_ACT_CUSTOM5 = 8,
+    FX_ACT_CUSTOM6 = 9,
+    FX_ACT_CUSTOM7 = 10,
+    FX_ACT_COUNT   = 11
 };
+
+struct fx_ctx;
+typedef void (*fx_action_fn)(struct fx_ctx *ctx);
 
 #define FX_BTN_PACK(tap, hold) ((u8)(((u32)(tap) & 0x0Fu) | (((u32)(hold) & 0x0Fu) << 4)))
 #define FX_BTN_TAP(packed)     ((u8)((packed) & 0x0Fu))
@@ -98,11 +100,28 @@ struct fx_ctx {
     u16 knob_changed;      /* máscara de bits dos knobs que se moveram desde control() */
     u8  bank;              /* índice do banco ativo (0..FX_NUM_BANKS-1) */
     u8  bypassed;          /* 1 = pedal em bypass (som limpo), 0 = efeito ativo */
-    u8  rgb[4][3];         /* cor RGB {R, G, B} ao vivo dos anéis A, B, C e D */
-    u16 popup_t;           /* >0 exibe popup_seg no display (blocos, ~689 = 1 s) */
-    u8  popup_seg;         /* padrão customizado de 7 segmentos (+ SEG_DOT) */
-    u32 dbg[4];            /* valores de depuração enviados para STAT[48..51] */
+    u8  rgb[3];                        /* cor RGB principal {R, G, B} do pedal (BYPASS/FOCUS) */
+    u8  act_rgb[FX_MAX_ACTIONS][3];    /* cor RGB individual de cada ação registrada (0..7) */
+    u16 popup_t;                       /* >0 exibe popup_seg no display (blocos, ~689 = 1 s) */
+    u8  popup_seg;                     /* padrão customizado de 7 segmentos (+ SEG_DOT) */
+    u32 dbg[4];                        /* valores de depuração enviados para STAT[48..51] */
 };
+
+static inline void fx_set_rgb(struct fx_ctx *ctx, u8 r, u8 g, u8 b)
+{
+    ctx->rgb[0] = r;
+    ctx->rgb[1] = g;
+    ctx->rgb[2] = b;
+}
+
+static inline void fx_set_act_rgb(struct fx_ctx *ctx, u32 idx, u8 r, u8 g, u8 b)
+{
+    if (idx < FX_MAX_ACTIONS) {
+        ctx->act_rgb[idx][0] = r;
+        ctx->act_rgb[idx][1] = g;
+        ctx->act_rgb[idx][2] = b;
+    }
+}
 
 /* Converte um knob de 10 bits (0..1023) para Q12 (0..4095) sem divisão. */
 static inline u32 fx_knob_q12(const struct fx_ctx *ctx, u32 k)
@@ -166,25 +185,28 @@ static inline void fx_zero(void *dst, u32 bytes)
     mem_zero(dst, bytes);
 }
 
+/* Descritor de um slot de efeito dentro de um banco. */
+struct fx_bank_slot {
+    u16 knobs;
+    u32 ram_a_off;
+    u32 ram_b_off;
+    u32 ram_a_bytes;
+    u32 ram_b_bytes;
+    void (*init)(struct fx_ctx *ctx);
+    void (*control)(struct fx_ctx *ctx);
+    void (*process)(struct fx_ctx *ctx, s32 *L, s32 *R, u32 n);
+    const fx_action_fn *actions;
+    u8  action_count;
+};
+
 /* Descritor de um banco na tabela FX_BANKS (gerada em fx_slots.c a partir de banks.json). */
 struct fx_bank {
     u8  seg;               /* caractere exibido no display de 7 segmentos para o banco */
     u8  rgb[3];            /* cor padrão {R, G, B} do anel A ao ativar o banco */
-    u16 knobs;             /* máscara dos knobs usados pelo efeito 1 (KNOB_BIT(...)) */
-    u16 knobs2;            /* máscara dos knobs usados pelo efeito 2 (cadeia, KNOB_BIT(...)) */
     u8  use_master;        /* 1 = motor aplica MASTER (0..2x) + soft_clip; 0 = efeito controla nível */
-    u32 ram_a_split;       /* offset em ram_a para FX2 (alinhado 16 B) */
-    u32 ram_b_split;       /* offset em ram_b para FX2 (alinhado 16 B) */
-    void (*init)(struct fx_ctx *ctx);                               /* chamado ao entrar no banco */
-    void (*control)(struct fx_ctx *ctx);                            /* chamado 1x por bloco antes de process */
-    void (*process)(struct fx_ctx *ctx, s32 *L, s32 *R, u32 n);     /* processa n amostras estéreo Q15 */
-    void (*on_tap)(struct fx_ctx *ctx, u32 btn);                    /* toque curto A..D; NULL -> A alterna bypass */
-    void (*on_hold)(struct fx_ctx *ctx, u32 btn);                   /* toque longo (~0,6 s) A..D; opcional */
-    void (*init2)(struct fx_ctx *ctx);                              /* FX2 (cadeia em série, opcional) */
-    void (*control2)(struct fx_ctx *ctx);
-    void (*process2)(struct fx_ctx *ctx, s32 *L, s32 *R, u32 n);
-    void (*on_tap2)(struct fx_ctx *ctx, u32 btn);
-    void (*on_hold2)(struct fx_ctx *ctx, u32 btn);
+    u8  slot_count;        /* quantidade de slots ativos neste banco */
+    u8  ram_overflow_mask; /* bit s = 1 se o slot s excedeu RAM_A/RAM_B e foi impedido de rodar */
+    struct fx_bank_slot slots[FX_MAX_CHAIN];
 };
 
 /* Descritor de um efeito disponível no catálogo compilado no firmware. */
@@ -196,30 +218,26 @@ struct fx_desc {
     void (*init)(struct fx_ctx *ctx);
     void (*control)(struct fx_ctx *ctx);
     void (*process)(struct fx_ctx *ctx, s32 *L, s32 *R, u32 n);
-    void (*on_tap)(struct fx_ctx *ctx, u32 btn);
-    void (*on_hold)(struct fx_ctx *ctx, u32 btn);
+    const fx_action_fn *actions;
+    u8  action_count;
 };
 
 /* Bloco compacto de cadeias (pronto para persistência em 1 setor de 4 KiB da Flash). */
 #define CHAIN_STORE_MAGIC   0x54474348u  /* "TGCH" */
-#define CHAIN_STORE_VERSION 2u
+#define CHAIN_STORE_VERSION 4u
 #define CHAIN_FLAG_MASTER   (1u << 0)
-#define CHAIN_FLAG_BYPASS1  (1u << 1)
-#define CHAIN_FLAG_BYPASS2  (1u << 2)
-#define CHAIN_FLAG_HAS_K1   (1u << 3)
-#define CHAIN_FLAG_HAS_K2   (1u << 4)
 #define CHAIN_FLAG_HAS_BTNS (1u << 5)
 
 struct chain_slot {
-    u8  fx1_id;
-    u8  fx2_id;
+    u8  fx_id[FX_MAX_CHAIN];
     u8  seg;
     u8  rgb[3];
-    u8  flags;
-    u8  knob_focus;
-    u8  btn_map[2][4];
-    u16 knobs1[16];
-    u16 knobs2[16];
+    u8  flags;           /* CHAIN_FLAG_MASTER, CHAIN_FLAG_HAS_BTNS */
+    u8  bypass_mask;     /* bit s = 1 -> slot s em bypass */
+    u8  has_knobs_mask;  /* bit s = 1 -> knobs[s] salvo */
+    u8  knob_focus;      /* bitmask de foco de knobs (bits 0..FX_MAX_CHAIN-1) */
+    u8  btn_map[FX_MAX_CHAIN][4];
+    u16 knobs[FX_MAX_CHAIN][16];
 };
 
 struct chain_store {

@@ -33,7 +33,9 @@ FX_RAM_B_SIZE = 0x30000
 
 VALID_TYPES = {"s32", "u32", "s16", "u16", "s8", "u8", "int"}
 TYPE_SIZES = {"s32": 4, "u32": 4, "int": 4, "s16": 2, "u16": 2, "s8": 1, "u8": 1}
-CALLBACKS = {"init", "control", "process", "on_tap", "on_hold"}
+CALLBACKS = {"init", "control", "process"}
+RESERVED_ACTION_IDS = {"none", "bypass", "focus"}
+FX_MAX_ACTIONS = 8
 
 Q_SCALE_FUNCS = {"q12": 12, "q15": 15, "q8": 8, "q4": 4}
 CONST_UNIT_FUNCS = {
@@ -53,7 +55,7 @@ TYPE_MAP = {
     "int": "s32",
 }
 
-META_GLOBALS = {"USE_MASTER", "PEDAL_COLOR", "KNOBS", "KNOB_LABELS", "KNOB_RANGES", "DEFAULT_KNOBS", "BUTTON_LABELS", "STATE", "STATE_TYPES", "RAM_A", "RAM_B"}
+META_GLOBALS = {"USE_MASTER", "PEDAL_COLOR", "PEDAL_TAG", "KNOBS", "KNOB_LABELS", "KNOB_RANGES", "KNOB_UNITS", "DEFAULT_KNOBS", "BUTTON_LABELS", "STATE", "STATE_TYPES", "RAM_A", "RAM_B"}
 
 
 class TranspileError(project.TgfxError):
@@ -296,8 +298,10 @@ class _SlotTranspiler(object):
         self.ram_b_fields = {}    # field -> (type, count)
         self.helpers = []         # ast.FunctionDef
         self.callbacks = {}       # name -> ast.FunctionDef
+        self.actions = []         # lista de (act_id, label, ast.FunctionDef)
         self.ram_a_bytes = 0
         self.ram_b_bytes = 0
+        self._cur_action_idx = -1
 
         # Contexto da função atual durante emissão
         self._fn_st_alias = set()
@@ -319,13 +323,13 @@ class _SlotTranspiler(object):
         raise TranspileError("%s:%d: %s" % (self.path, line, msg))
 
     def _parse_knob_range_node(self, knob_enum, v_node):
-        if not isinstance(v_node, (ast.Tuple, ast.List)) or len(v_node.elts) not in (2, 3):
-            self.err(v_node, "range do knob '%s' inválido: use (min, max) ou (min, max, 'q12'|'q15'|'q8'|'q4'|'int'|'snap')" % knob_enum[5:])
+        if not isinstance(v_node, (ast.Tuple, ast.List)) or len(v_node.elts) not in (2, 3, 4):
+            self.err(v_node, "range do knob '%s' inválido: use (min, max) ou (min, max, 'q12'|'q15'|'q8'|'q4'|'int'|'snap'[, unit])" % knob_enum[5:])
         elts = v_node.elts
-        # Caso especial: (q12(min), q12(max)) com mesma escala
-        if (len(elts) == 2 and all(isinstance(e, ast.Call) and isinstance(e.func, ast.Name)
-                                   and e.func.id in Q_SCALE_FUNCS and not e.keywords and len(e.args) == 1
-                                   for e in elts)
+        # Caso especial: (q12(min), q12(max)[, unit]) com mesma escala
+        if (len(elts) in (2, 3) and all(isinstance(e, ast.Call) and isinstance(e.func, ast.Name)
+                                        and e.func.id in Q_SCALE_FUNCS and not e.keywords and len(e.args) == 1
+                                        for e in elts[:2])
                 and elts[0].func.id == elts[1].func.id):
             scale_name = elts[0].func.id
             try:
@@ -333,14 +337,25 @@ class _SlotTranspiler(object):
                 u1 = _const_eval_num(elts[1].args[0], self.consts, self.path)
             except _NotConst:
                 self.err(v_node, "limites de KNOB_RANGES['%s'] devem ser constantes" % knob_enum[5:])
-            spec = (u0, u1, scale_name)
+            if len(elts) == 3:
+                if not (isinstance(elts[2], ast.Constant) and isinstance(elts[2].value, str)):
+                    self.err(elts[2], "unidade do knob '%s' deve ser string" % knob_enum[5:])
+                spec = (u0, u1, scale_name, elts[2].value)
+            else:
+                spec = (u0, u1, scale_name)
         else:
             try:
                 u0 = _const_eval_num(elts[0], self.consts, self.path)
                 u1 = _const_eval_num(elts[1], self.consts, self.path)
             except _NotConst:
                 self.err(v_node, "limites de KNOB_RANGES['%s'] devem ser constantes" % knob_enum[5:])
-            if len(elts) == 3:
+            if len(elts) == 4:
+                if not (isinstance(elts[2], ast.Constant) and isinstance(elts[2].value, str)):
+                    self.err(elts[2], "escala do knob '%s' deve ser string ('int', 'snap', 'q12', 'q15', 'q8' ou 'q4')" % knob_enum[5:])
+                if not (isinstance(elts[3], ast.Constant) and isinstance(elts[3].value, str)):
+                    self.err(elts[3], "unidade do knob '%s' deve ser string" % knob_enum[5:])
+                spec = (u0, u1, elts[2].value, elts[3].value)
+            elif len(elts) == 3:
                 if not (isinstance(elts[2], ast.Constant) and isinstance(elts[2].value, str)):
                     self.err(elts[2], "escala do knob '%s' deve ser string ('int', 'snap', 'q12', 'q15', 'q8' ou 'q4')" % knob_enum[5:])
                 spec = (u0, u1, elts[2].value)
@@ -379,6 +394,24 @@ class _SlotTranspiler(object):
                     pass
         self.err(node, "knob_val() exige um knob constante (ex.: KNOB_GAIN)")
 
+    def _parse_action_decorator(self, fn_node):
+        for dec in fn_node.decorator_list:
+            if isinstance(dec, ast.Call) and isinstance(dec.func, ast.Name) and dec.func.id == "action":
+                if not dec.args or not (isinstance(dec.args[0], ast.Constant) and isinstance(dec.args[0].value, str)):
+                    self.err(dec, '@action espera o ID como string (ex.: @action("echo", "Eco"))')
+                act_id = dec.args[0].value.strip().lower()
+                if not re.fullmatch(r"[a-z][a-z0-9_]*", act_id):
+                    self.err(dec, "ID de ação inválido %r: use letras minúsculas, números e _" % act_id)
+                if act_id in RESERVED_ACTION_IDS:
+                    self.err(dec, "ID de ação %r é reservado (use outro nome)" % act_id)
+                label = act_id
+                if len(dec.args) >= 2:
+                    if not (isinstance(dec.args[1], ast.Constant) and isinstance(dec.args[1].value, str)):
+                        self.err(dec, "label de @action deve ser string")
+                    label = dec.args[1].value.strip() or act_id
+                return act_id, label
+        return None
+
     def collect_module(self):
         state_types_hint = {}
         for stmt in self.tree.body:
@@ -387,8 +420,18 @@ class _SlotTranspiler(object):
             if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant) and isinstance(stmt.value.value, str):
                 continue
             if isinstance(stmt, ast.FunctionDef):
-                if stmt.name in CALLBACKS:
+                act_meta = self._parse_action_decorator(stmt)
+                if act_meta is not None:
+                    act_id, act_label = act_meta
+                    if len(self.actions) >= FX_MAX_ACTIONS:
+                        self.err(stmt, "máximo de %d ações registradas por efeito excedido" % FX_MAX_ACTIONS)
+                    if any(a[0] == act_id for a in self.actions):
+                        self.err(stmt, "ação @action(%r) duplicada" % act_id)
+                    self.actions.append((act_id, act_label, stmt))
+                elif stmt.name in CALLBACKS:
                     self.callbacks[stmt.name] = stmt
+                elif stmt.name in ("on_tap", "on_hold"):
+                    self.err(stmt, "%s() foi substituído pelo decorador @action(\"id\", \"Label\")" % stmt.name)
                 else:
                     self.helpers.append(stmt)
                 continue
@@ -430,7 +473,7 @@ class _SlotTranspiler(object):
                             self.err(k_node, "chave de KNOB_RANGES deve ser string")
                         enum_name = project.knob_enum_name(k_node.value)
                         self.knob_ranges[fixed.knob_index(enum_name)] = self._parse_knob_range_node(enum_name, v_node)
-                elif key == "USE_MASTER" or key == "PEDAL_COLOR" or key == "DEFAULT_KNOBS" or key == "KNOB_CHOICES" or key == "BUTTON_LABELS":
+                elif key in ("USE_MASTER", "PEDAL_COLOR", "PEDAL_TAG", "DEFAULT_KNOBS", "KNOB_CHOICES", "KNOB_UNITS", "BUTTON_LABELS"):
                     continue
                 elif key == "STATE":
                     self.state_fields.update(_parse_schema_dict(val, self.consts, self.path, is_ram=False))
@@ -809,6 +852,17 @@ class _SlotTranspiler(object):
         if fn == "knob_range":
             need_n(4)
             return "fx_knob_map(%s, (u32)(%s), %s, %s)" % (args[0], args[1], args[2], args[3])
+        if fn == "set_led":
+            need_n(4)
+            return "fx_set_rgb(%s, (u8)(%s), (u8)(%s), (u8)(%s))" % (args[0], args[1], args[2], args[3])
+        if fn == "set_action_rgb":
+            need_n(5)
+            return "fx_set_act_rgb(%s, (u32)(%s), (u8)(%s), (u8)(%s), (u8)(%s))" % (args[0], args[1], args[2], args[3], args[4])
+        if fn == "set_action_led":
+            need_n(4)
+            if self._cur_action_idx < 0:
+                self.err(node, "set_action_led() só pode ser usado dentro de uma função @action")
+            return "fx_set_act_rgb(%s, %du, (u8)(%s), (u8)(%s), (u8)(%s))" % (args[0], self._cur_action_idx, args[1], args[2], args[3])
         if fn == "cdiv":
             need_n(2)
             return "((%s) / (%s))" % (args[0], args[1])
@@ -1134,11 +1188,22 @@ class _SlotTranspiler(object):
             "#define %s_RAM_B_BYTES %du" % (self.NAME, self.ram_b_bytes),
             "#define %s_KNOBS ( %s )" % (self.NAME, knobs_expr),
             "",
+        ])
+        if self.actions:
+            h_lines.append("#define %s_ACTIONS(X) \\" % self.NAME)
+            for i, (act_id, act_label, _fn) in enumerate(self.actions):
+                safe_lbl = act_label.replace("\\", "\\\\").replace('"', '\\"')
+                cont = " \\" if i + 1 < len(self.actions) else ""
+                h_lines.append('    X(%s, "%s", %s_act_%s)%s' % (act_id, safe_lbl, self.name, act_id, cont))
+            h_lines.append("")
+        h_lines.extend([
             "void %s_init(struct fx_ctx *ctx);" % self.name,
             "void %s_control(struct fx_ctx *ctx);" % self.name,
             "void %s_process(struct fx_ctx *ctx, s32 *left_buf, s32 *right_buf, u32 num_frames);" % self.name,
-            "void %s_on_tap(struct fx_ctx *ctx, u32 button);" % self.name,
-            "void %s_on_hold(struct fx_ctx *ctx, u32 button);" % self.name,
+        ])
+        for act_id, _lbl, _fn in self.actions:
+            h_lines.append("void %s_act_%s(struct fx_ctx *ctx);" % (self.name, act_id))
+        h_lines.extend([
             "",
             "#endif",
             "",
@@ -1248,29 +1313,16 @@ class _SlotTranspiler(object):
             is_process=True))
         c_lines.append("")
 
-        if "on_tap" in self.callbacks:
-            fn = self.callbacks["on_tap"]
+        for idx, (act_id, _lbl, fn) in enumerate(self.actions):
             ctx_p = fn.args.args[0].arg if fn.args.args else "ctx"
-            btn_p = fn.args.args[1].arg if len(fn.args.args) >= 2 else "button"
-            c_lines.append(self._emit_function(
-                fn, "void %s_on_tap(struct fx_ctx *%s, u32 %s)" % (self.name, ctx_p, btn_p),
-                {ctx_p: "s32", btn_p: "u32"}))
-        else:
-            c_lines.append("void %s_on_tap(struct fx_ctx *ctx, u32 button)\n{\n"
-                           "    if (button == FX_BTN_A) ctx->bypassed ^= 1u;\n}" % self.name)
-        c_lines.append("")
-
-        if "on_hold" in self.callbacks:
-            fn = self.callbacks["on_hold"]
-            ctx_p = fn.args.args[0].arg if fn.args.args else "ctx"
-            btn_p = fn.args.args[1].arg if len(fn.args.args) >= 2 else "button"
-            c_lines.append(self._emit_function(
-                fn, "void %s_on_hold(struct fx_ctx *%s, u32 %s)" % (self.name, ctx_p, btn_p),
-                {ctx_p: "s32", btn_p: "u32"}))
-        else:
-            c_lines.append("void %s_on_hold(struct fx_ctx *ctx, u32 button)\n{\n"
-                           "    (void)ctx;\n    (void)button;\n}" % self.name)
-        c_lines.append("")
+            self._cur_action_idx = idx
+            try:
+                c_lines.append(self._emit_function(
+                    fn, "void %s_act_%s(struct fx_ctx *%s)" % (self.name, act_id, ctx_p),
+                    {ctx_p: "s32"}))
+            finally:
+                self._cur_action_idx = -1
+            c_lines.append("")
 
         return "\n".join(h_lines), "\n".join(c_lines)
 

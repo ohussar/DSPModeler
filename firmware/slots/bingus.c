@@ -56,14 +56,3 @@ void bingus_process(struct fx_ctx *ctx, s32 *left_buf, s32 *right_buf, u32 num_f
     ram_a->buf[0] = (s16)(left_buf[(num_frames - 1)]);
     ram_a->buf[1] = (s16)(right_buf[(num_frames - 1)]);
 }
-
-void bingus_on_tap(struct fx_ctx *ctx, u32 button)
-{
-    if (button == FX_BTN_A) ctx->bypassed ^= 1u;
-}
-
-void bingus_on_hold(struct fx_ctx *ctx, u32 button)
-{
-    (void)ctx;
-    (void)button;
-}

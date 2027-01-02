@@ -8,7 +8,6 @@ from tankgfx.fixed import *
 
 USE_MASTER = True
 KNOBS = ["GAIN", "TREBLE", "MIDDLE"]
-BUTTON_LABELS = {"tap_b": "Octave (abs)"}
 DEFAULT_KNOBS = {"GAIN": 512, "MIDDLE": 512}
 
 def init(ctx):
@@ -20,18 +19,14 @@ def init(ctx):
     st.frequency = 4096
     st.octave_on = 0
 
-def on_tap(ctx, button):
+@action("octave", "Octave (abs)")
+def toggle_octave(ctx):
     st = ctx.state
-    if button == FX_BTN_B:
-        st.octave_on ^= 1
-        if st.octave_on:
-            ctx.rgb[1][0] = 64
-            ctx.rgb[1][1] = 24
-            ctx.rgb[1][2] = 0
-        else:
-            ctx.rgb[1][0] = 0
-            ctx.rgb[1][1] = 0
-            ctx.rgb[1][2] = 0
+    st.octave_on ^= 1
+    if st.octave_on:
+        set_action_led(ctx, 64, 24, 0)
+    else:
+        set_action_led(ctx, 0, 0, 0)
 
 def control(ctx):
     ctx.state.drive_q12 = knob_q12(ctx, KNOB_GAIN) >> 1

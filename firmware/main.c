@@ -67,11 +67,9 @@ static const u8 SLOT_LIGHT[16] = {
 /* ------------------------------------------------------------------ estado global do motor */
 /* Reside no endereço fixo FX_STATE (0x01C3B000) e deve caber dentro de 16 KiB. */
 struct engine_state {
-    /* Contexto e memória exclusiva dos efeitos ativos (FX1 e FX2 em cadeia opcional) */
-    struct fx_ctx ctx;
-    u8  slot_state[FX_STATE_SIZE];
-    struct fx_ctx ctx2;
-    u8  slot_state2[FX_STATE_SIZE];
+    /* Contexto e memória exclusiva dos efeitos ativos (até FX_MAX_CHAIN em série) */
+    struct fx_ctx ctx[FX_MAX_CHAIN];
+    u8  slot_state[FX_MAX_CHAIN][FX_STATE_SIZE];
 
     /* Bloco persistível de cadeias em RAM (setor 0x0BC000 da Flash NOR) */
     struct chain_store store;
@@ -85,13 +83,12 @@ struct engine_state {
     u32 flash_save_cnt;    /* quantidade de saves bem-sucedidos */
 
     /* Áudio / DSP */
-    s32 master_g;          /* ganho MASTER suavizado (Q12 << 8) */
-    s32 wet_g;             /* crossfade dry/wet suavizado do FX1 (Q12 << 8) */
-    s32 wet_g2;            /* crossfade dry/wet suavizado do FX2 (Q12 << 8) */
-    s32 peak_in;           /* pico absoluto de entrada visto desde o boot */
-    s32 peak_out;          /* pico absoluto de saída visto desde o boot */
-    u32 clips;             /* contador de amostras acima de +/-32767 */
-    u32 clip_hold;         /* temporizador do ponto decimal de clip */
+    s32 master_g;                  /* ganho MASTER suavizado (Q12 << 8) */
+    s32 wet_g[FX_MAX_CHAIN];       /* crossfade dry/wet suavizado por slot (Q12 << 8) */
+    s32 peak_in;                   /* pico absoluto de entrada visto desde o boot */
+    s32 peak_out;                  /* pico absoluto de saída visto desde o boot */
+    u32 clips;                     /* contador de amostras acima de +/-32767 */
+    u32 clip_hold;                 /* temporizador do ponto decimal de clip */
 
     /* Contagem de blocos I2S e saúde do link */
     u32 halves;            /* total de blocos processados */
@@ -107,12 +104,11 @@ struct engine_state {
     u16 midi_phys_anchor[16]; /* leitura física quando o PC assumiu o knob via MIDI */
     u16 midi_override_mask;/* bit k = 1 enquanto knob k está sob controle MIDI */
     u16 knob_shown[16];    /* último valor exibido no display */
-    u16 knob_last_ctrl[16];/* último valor entregue via knob_changed (FX1) */
-    u16 knob_last_ctrl2[16];/* último valor entregue via knob_changed (FX2) */
-    u16 knob_fx[2][16];    /* cópias independentes de knobs em bancos em cadeia (FX1/FX2) */
-    u16 fx_phys_anchor[2][16]; /* âncora física p/ soft-takeover ao trocar foco */
-    u16 fx_locked_mask[2]; /* bit k = 1 trava knob k do FX até mover >=32 ADC */
-    u8  knob_focus;        /* 1 = só FX1, 2 = só FX2, 3 = ambos */
+    u16 knob_last_ctrl[FX_MAX_CHAIN][16]; /* último valor entregue via knob_changed por slot */
+    u16 knob_fx[FX_MAX_CHAIN][16];        /* cópias independentes de knobs por slot */
+    u16 fx_phys_anchor[FX_MAX_CHAIN][16]; /* âncora física p/ soft-takeover ao trocar foco */
+    u16 fx_locked_mask[FX_MAX_CHAIN];     /* bit k = 1 trava knob k do FX até mover >=32 ADC */
+    u8  knob_focus;        /* bitmask de foco de knobs (bits 0..FX_MAX_CHAIN-1) */
     u32 mux_ch;            /* canal atual 0..7 do par de 4051 */
     u32 adc_ok;            /* leituras válidas */
     u32 adc_timeout;       /* timeouts acumulados */
@@ -146,6 +142,8 @@ struct engine_state {
     u32 ram_a_used;
     u32 ram_b_used;
     u32 sram_used;
+    u8  ram_overflow_mask; /* bit s = 1 se slot s estourou RAM_A/RAM_B */
+    u32 ram_ovf_rejects;   /* comandos SysEx rejeitados por falta de RAM */
     u8  cpu_cur_pct;
     u8  cpu_avg_pct;
     u8  cpu_peak_pct;
@@ -170,6 +168,9 @@ struct engine_state {
 
 typedef char engine_state_fits[(sizeof(struct engine_state) < 16384u) ? 1 : -1];
 typedef char chain_store_fits[(sizeof(struct chain_store) <= FLASH_STORE_SIZE) ? 1 : -1];
+typedef char chain_max_fits[(FX_MAX_CHAIN >= 1u && FX_MAX_CHAIN <= 7u) ? 1 : -1];
+typedef char ram_a_size_matches[(FX_RAM_A_SIZE == FX_MEM_MAIN_SIZE) ? 1 : -1];
+typedef char ram_b_size_matches[(FX_RAM_B_SIZE == FX_MEM_AUX_SIZE) ? 1 : -1];
 
 /* ------------------------------------------------------------------ utilitários de baixo nível */
 static void delay(u32 n)
@@ -522,15 +523,55 @@ static void hw_calibrate(struct engine_state *eng)
 }
 
 /* ------------------------------------------------------------------ motor de bancos */
+static const u8 SLOT_DEFAULT_RGB[5][3] = {
+    { 16u, 36u, 64u },
+    {  8u, 48u, 48u },
+    { 48u,  8u, 48u },
+    { 56u, 36u,  4u },
+    { 16u, 52u, 16u }
+};
+
+static inline u8 bank_active_mask(const struct fx_bank *bk)
+{
+    u8 mask = 0u;
+    u32 s;
+    for (s = 0u; s < FX_MAX_CHAIN; s++) {
+        if (bk->slots[s].process != 0) {
+            mask |= (u8)(1u << s);
+        }
+    }
+    return mask;
+}
+
+static inline u32 first_focused_slot(const struct engine_state *eng, const struct fx_bank *bk)
+{
+    u32 s;
+    for (s = 0u; s < FX_MAX_CHAIN; s++) {
+        if (bk->slots[s].process != 0 && (eng->knob_focus & (u8)(1u << s))) {
+            return s;
+        }
+    }
+    for (s = 0u; s < FX_MAX_CHAIN; s++) {
+        if (bk->slots[s].process != 0) {
+            return s;
+        }
+    }
+    return 0u;
+}
+
 static u16 focused_ui_mask(const struct engine_state *eng, const struct fx_bank *bk)
 {
-    u16 mask;
-    if (bk->process2 == 0 || eng->knob_focus == 3u) {
-        mask = (u16)(bk->knobs | bk->knobs2);
-    } else if (eng->knob_focus == 1u) {
-        mask = bk->knobs;
-    } else {
-        mask = bk->knobs2;
+    u8 active = bank_active_mask(bk);
+    u8 eff_focus = (u8)(eng->knob_focus & active);
+    u16 mask = 0u;
+    u32 s;
+    if (eff_focus == 0u) {
+        eff_focus = active;
+    }
+    for (s = 0u; s < FX_MAX_CHAIN; s++) {
+        if (eff_focus & (u8)(1u << s)) {
+            mask |= bk->slots[s].knobs;
+        }
     }
     if (bk->use_master) {
         mask |= (u16)KNOB_BIT(KNOB_MASTER);
@@ -581,9 +622,41 @@ static void chain_store_load_defaults(struct chain_store *s)
     chain_store_update_crc(s);
 }
 
+static int chain_check_ram(const struct chain_slot *cs, u32 *ra_out, u32 *rb_out, u8 *ovf_mask_out)
+{
+    u32 ra_cur = 0u, rb_cur = 0u;
+    u8 ovf = 0u;
+    u32 s;
+
+    for (s = 0u; s < FX_MAX_CHAIN; s++) {
+        u8 id = cs->fx_id[s];
+        if (id < FX_CATALOG_COUNT) {
+            const struct fx_desc *d = &FX_CATALOG[id];
+            u32 ra_need = d->ram_a_bytes;
+            u32 rb_need = d->ram_b_bytes;
+            u32 ra_off = ra_need ? ((ra_cur + 15u) & ~15u) : 0u;
+            u32 rb_off = rb_need ? ((rb_cur + 15u) & ~15u) : 0u;
+            int ok_a = (ra_need == 0u) || (ra_off <= FX_RAM_A_SIZE && ra_need <= FX_RAM_A_SIZE - ra_off);
+            int ok_b = (rb_need == 0u) || (rb_off <= FX_RAM_B_SIZE && rb_need <= FX_RAM_B_SIZE - rb_off);
+            if (ok_a && ok_b) {
+                if (ra_need) ra_cur = ra_off + ra_need;
+                if (rb_need) rb_cur = rb_off + rb_need;
+            } else {
+                ovf |= (u8)(1u << s);
+            }
+        }
+    }
+    if (ra_out) *ra_out = ra_cur;
+    if (rb_out) *rb_out = rb_cur;
+    if (ovf_mask_out) *ovf_mask_out = ovf;
+    return (ovf == 0u) ? 1 : 0;
+}
+
 static void chain_build_bank(const struct chain_slot *cs, struct fx_bank *out, u32 *ra_out, u32 *rb_out)
 {
-    u32 ra_used = 0u, rb_used = 0u;
+    u32 ra_cur = 0u, rb_cur = 0u;
+    u32 s;
+
     mem_zero(out, sizeof(*out));
     out->seg        = cs->seg;
     out->rgb[0]     = cs->rgb[0];
@@ -591,58 +664,60 @@ static void chain_build_bank(const struct chain_slot *cs, struct fx_bank *out, u
     out->rgb[2]     = cs->rgb[2];
     out->use_master = (cs->flags & CHAIN_FLAG_MASTER) ? 1u : 0u;
 
-    if (cs->fx1_id < FX_CATALOG_COUNT) {
-        const struct fx_desc *d1 = &FX_CATALOG[cs->fx1_id];
-        out->knobs   = d1->knobs;
-        out->init    = d1->init;
-        out->control = d1->control;
-        out->process = d1->process;
-        out->on_tap  = d1->on_tap;
-        out->on_hold = d1->on_hold;
-        ra_used      = d1->ram_a_bytes;
-        rb_used      = d1->ram_b_bytes;
-
-        if (cs->fx2_id < FX_CATALOG_COUNT) {
-            const struct fx_desc *d2 = &FX_CATALOG[cs->fx2_id];
-            u32 ra1 = (d1->ram_a_bytes + 15u) & ~15u;
-            u32 rb1 = (d1->ram_b_bytes + 15u) & ~15u;
-            if (ra1 + d2->ram_a_bytes <= FX_RAM_A_SIZE
-                && rb1 + d2->ram_b_bytes <= FX_RAM_B_SIZE) {
-                out->ram_a_split = ra1;
-                out->ram_b_split = rb1;
-                out->knobs2      = d2->knobs;
-                out->init2       = d2->init;
-                out->control2    = d2->control;
-                out->process2    = d2->process;
-                out->on_tap2     = d2->on_tap;
-                out->on_hold2    = d2->on_hold;
-                ra_used          = ra1 + d2->ram_a_bytes;
-                rb_used          = rb1 + d2->ram_b_bytes;
+    for (s = 0u; s < FX_MAX_CHAIN; s++) {
+        u8 id = cs->fx_id[s];
+        if (id < FX_CATALOG_COUNT) {
+            const struct fx_desc *d = &FX_CATALOG[id];
+            u32 ra_need = d->ram_a_bytes;
+            u32 rb_need = d->ram_b_bytes;
+            u32 ra_off = ra_need ? ((ra_cur + 15u) & ~15u) : 0u;
+            u32 rb_off = rb_need ? ((rb_cur + 15u) & ~15u) : 0u;
+            int ok_a = (ra_need == 0u) || (ra_off <= FX_RAM_A_SIZE && ra_need <= FX_RAM_A_SIZE - ra_off);
+            int ok_b = (rb_need == 0u) || (rb_off <= FX_RAM_B_SIZE && rb_need <= FX_RAM_B_SIZE - rb_off);
+            if (ok_a && ok_b) {
+                struct fx_bank_slot *bs = &out->slots[s];
+                bs->knobs        = d->knobs;
+                bs->ram_a_off    = ra_off;
+                bs->ram_b_off    = rb_off;
+                bs->ram_a_bytes  = ra_need;
+                bs->ram_b_bytes  = rb_need;
+                bs->init         = d->init;
+                bs->control      = d->control;
+                bs->process      = d->process;
+                bs->actions      = d->actions;
+                bs->action_count = d->action_count;
+                if (ra_need) ra_cur = ra_off + ra_need;
+                if (rb_need) rb_cur = rb_off + rb_need;
+                out->slot_count++;
+            } else {
+                out->ram_overflow_mask |= (u8)(1u << s);
             }
         }
     }
-    if (ra_out) *ra_out = ra_used;
-    if (rb_out) *rb_out = rb_used;
+    if (ra_out) *ra_out = ra_cur;
+    if (rb_out) *rb_out = rb_cur;
 }
 
 static void chain_snapshot_current(struct engine_state *eng)
 {
     struct chain_slot *cs;
-    u32 i;
-    if (eng->store.count == 0u || eng->ctx.bank >= eng->store.count) {
+    u32 s, i;
+    if (eng->store.count == 0u || eng->ctx[0].bank >= eng->store.count) {
         return;
     }
-    cs = &eng->store.chains[eng->ctx.bank];
-    for (i = 0; i < 16u; i++) {
-        cs->knobs1[i] = eng->knob_fx[0][i];
-        cs->knobs2[i] = eng->knob_fx[1][i];
+    cs = &eng->store.chains[eng->ctx[0].bank];
+    cs->bypass_mask = 0u;
+    for (s = 0u; s < FX_MAX_CHAIN; s++) {
+        for (i = 0u; i < 16u; i++) {
+            cs->knobs[s][i] = eng->knob_fx[s][i];
+        }
+        if (eng->ctx[s].bypassed) {
+            cs->bypass_mask |= (u8)(1u << s);
+        }
+        cs->has_knobs_mask |= (u8)(1u << s);
     }
-    cs->flags &= (u8)~(CHAIN_FLAG_BYPASS1 | CHAIN_FLAG_BYPASS2);
-    if (eng->ctx.bypassed)  cs->flags |= CHAIN_FLAG_BYPASS1;
-    if (eng->ctx2.bypassed) cs->flags |= CHAIN_FLAG_BYPASS2;
-    cs->flags |= (u8)(CHAIN_FLAG_HAS_K1 | CHAIN_FLAG_HAS_K2);
     cs->knob_focus = eng->knob_focus;
-    eng->store.active_bank = eng->ctx.bank;
+    eng->store.active_bank = eng->ctx[0].bank;
     chain_store_update_crc(&eng->store);
     eng->store_dirty = 0u;
 }
@@ -907,14 +982,16 @@ static void flash_store_save(struct engine_state *eng)
     eng->flash_jedec   = jedec;
     eng->flash_save_rc = (u32)rc;
     eng->show_has_knob = 0u;
-    eng->ctx2.popup_t  = 0u;
+    for (i = 0u; i < FX_MAX_CHAIN; i++) {
+        eng->ctx[i].popup_t = 0u;
+    }
     if (rc == 0) {
         eng->flash_save_cnt++;
-        eng->ctx.popup_seg = SEG_S | SEG_DOT;
+        eng->ctx[0].popup_seg = SEG_S | SEG_DOT;
     } else {
-        eng->ctx.popup_seg = SEG_E | SEG_DOT;
+        eng->ctx[0].popup_seg = SEG_E | SEG_DOT;
     }
-    eng->ctx.popup_t = 900u;
+    eng->ctx[0].popup_t = 900u;
 }
 
 static u8 slot_has_bypass(const u8 map[4])
@@ -930,41 +1007,63 @@ static u8 slot_has_bypass(const u8 map[4])
 
 static void chain_fill_default_btns(struct chain_slot *cs)
 {
-    if (cs->fx2_id >= FX_CATALOG_COUNT) {
-        cs->btn_map[0][0] = FX_BTN_PACK(FX_ACT_BYPASS, FX_ACT_HOLD_A);
-        cs->btn_map[0][1] = FX_BTN_PACK(FX_ACT_TAP_B,  FX_ACT_HOLD_B);
-        cs->btn_map[0][2] = FX_BTN_PACK(FX_ACT_TAP_C,  FX_ACT_HOLD_C);
-        cs->btn_map[0][3] = FX_BTN_PACK(FX_ACT_TAP_D,  FX_ACT_HOLD_D);
-        cs->btn_map[1][0] = 0u;
-        cs->btn_map[1][1] = 0u;
-        cs->btn_map[1][2] = 0u;
-        cs->btn_map[1][3] = 0u;
-    } else {
-        cs->btn_map[0][0] = FX_BTN_PACK(FX_ACT_BYPASS, FX_ACT_FOCUS);
-        cs->btn_map[0][1] = 0u;
-        cs->btn_map[0][2] = FX_BTN_PACK(FX_ACT_TAP_C,  FX_ACT_HOLD_C);
-        cs->btn_map[0][3] = 0u;
-        cs->btn_map[1][0] = 0u;
-        cs->btn_map[1][1] = FX_BTN_PACK(FX_ACT_BYPASS, FX_ACT_FOCUS);
-        cs->btn_map[1][2] = 0u;
-        cs->btn_map[1][3] = FX_BTN_PACK(FX_ACT_TAP_D,  FX_ACT_HOLD_D);
+    u32 active_slots[FX_MAX_CHAIN];
+    u32 n_act = 0u;
+    u32 s, b;
+
+    for (s = 0u; s < FX_MAX_CHAIN; s++) {
+        for (b = 0u; b < 4u; b++) {
+            cs->btn_map[s][b] = 0u;
+        }
+        if (cs->fx_id[s] < FX_CATALOG_COUNT) {
+            active_slots[n_act++] = s;
+        }
+    }
+
+    if (n_act == 1u) {
+        u32 s0 = active_slots[0];
+        u8 n0 = FX_CATALOG[cs->fx_id[s0]].action_count;
+        if (n0 > FX_MAX_ACTIONS) n0 = FX_MAX_ACTIONS;
+        cs->btn_map[s0][0] = FX_BTN_PACK(FX_ACT_BYPASS, (n0 > 3u) ? FX_ACT_CUSTOM(3u) : FX_ACT_NONE);
+        cs->btn_map[s0][1] = FX_BTN_PACK((n0 > 0u) ? FX_ACT_CUSTOM(0u) : FX_ACT_NONE,
+                                         (n0 > 4u) ? FX_ACT_CUSTOM(4u) : FX_ACT_NONE);
+        cs->btn_map[s0][2] = FX_BTN_PACK((n0 > 1u) ? FX_ACT_CUSTOM(1u) : FX_ACT_NONE,
+                                         (n0 > 5u) ? FX_ACT_CUSTOM(5u) : FX_ACT_NONE);
+        cs->btn_map[s0][3] = FX_BTN_PACK((n0 > 2u) ? FX_ACT_CUSTOM(2u) : FX_ACT_NONE,
+                                         (n0 > 6u) ? FX_ACT_CUSTOM(6u) : FX_ACT_NONE);
+    } else if (n_act == 2u) {
+        u32 s0 = active_slots[0], s1 = active_slots[1];
+        u8 n0 = FX_CATALOG[cs->fx_id[s0]].action_count;
+        u8 n1 = FX_CATALOG[cs->fx_id[s1]].action_count;
+        if (n0 > FX_MAX_ACTIONS) n0 = FX_MAX_ACTIONS;
+        if (n1 > FX_MAX_ACTIONS) n1 = FX_MAX_ACTIONS;
+        cs->btn_map[s0][0] = FX_BTN_PACK(FX_ACT_BYPASS, FX_ACT_FOCUS);
+        cs->btn_map[s0][2] = FX_BTN_PACK((n0 > 0u) ? FX_ACT_CUSTOM(0u) : FX_ACT_NONE,
+                                         (n0 > 1u) ? FX_ACT_CUSTOM(1u) : FX_ACT_NONE);
+        cs->btn_map[s1][1] = FX_BTN_PACK(FX_ACT_BYPASS, FX_ACT_FOCUS);
+        cs->btn_map[s1][3] = FX_BTN_PACK((n1 > 0u) ? FX_ACT_CUSTOM(0u) : FX_ACT_NONE,
+                                         (n1 > 1u) ? FX_ACT_CUSTOM(1u) : FX_ACT_NONE);
+    } else if (n_act >= 3u) {
+        for (b = 0u; b < n_act && b < 4u; b++) {
+            cs->btn_map[active_slots[b]][b] = FX_BTN_PACK(FX_ACT_BYPASS, FX_ACT_FOCUS);
+        }
     }
     cs->flags |= (u8)CHAIN_FLAG_HAS_BTNS;
 }
 
 static void bank_activate_ex(struct engine_state *eng, u32 new_bank, u32 engage, u32 save_prev)
 {
-    struct fx_ctx *ctx = &eng->ctx;
-    struct fx_ctx *ctx2 = &eng->ctx2;
     struct chain_slot *cs;
     const struct fx_bank *bk;
-    u32 i, c;
-    u8 byp1, byp2, has_byp1, has_byp2;
+    u8 active_mask, focus;
+    u8 byp[FX_MAX_CHAIN];
+    u32 s, i, c, disp_slot;
+    int all_byp = 1;
 
     if (eng->store.count == 0u) {
         chain_store_load_defaults(&eng->store);
     }
-    if (save_prev && eng->halves > CAL_HALVES + 1u && ctx->bank < eng->store.count) {
+    if (save_prev && eng->halves > CAL_HALVES + 1u && eng->ctx[0].bank < eng->store.count) {
         chain_snapshot_current(eng);
     }
     if (new_bank >= eng->store.count) {
@@ -976,134 +1075,119 @@ static void bank_activate_ex(struct engine_state *eng, u32 new_bank, u32 engage,
     }
     chain_build_bank(cs, &eng->cur_bank, &eng->ram_a_used, &eng->ram_b_used);
     bk = &eng->cur_bank;
+    eng->ram_overflow_mask = bk->ram_overflow_mask;
 
-    has_byp1 = slot_has_bypass(cs->btn_map[0]);
-    has_byp2 = (bk->process2 != 0) ? slot_has_bypass(cs->btn_map[1]) : 0u;
-
-    if (engage) {
-        if (cs->flags & CHAIN_FLAG_HAS_K1) {
-            byp1 = (cs->flags & CHAIN_FLAG_BYPASS1) ? 1u : 0u;
-            byp2 = (bk->process2 && !(cs->flags & CHAIN_FLAG_BYPASS2)) ? 0u : 1u;
+    active_mask = bank_active_mask(bk);
+    for (s = 0u; s < FX_MAX_CHAIN; s++) {
+        if (bk->slots[s].process == 0) {
+            byp[s] = 1u;
+        } else if (engage) {
+            if (cs->has_knobs_mask & (u8)(1u << s)) {
+                byp[s] = (cs->bypass_mask & (u8)(1u << s)) ? 1u : 0u;
+            } else {
+                byp[s] = 0u;
+            }
+            if (!byp[s]) {
+                all_byp = 0;
+            }
         } else {
-            byp1 = 0u;
-            byp2 = bk->process2 ? 0u : 1u;
-        }
-        if (engage == 2u && byp1 && (!bk->process2 || byp2)) {
-            byp1 = 0u;
-            if (bk->process2) byp2 = 0u;
-        }
-    } else {
-        byp1 = 1u;
-        byp2 = 1u;
-    }
-    if (!has_byp1) {
-        byp1 = 0u;
-    }
-    if (bk->process2 != 0 && !has_byp2) {
-        byp2 = 0u;
-    }
-
-    /* Zera apenas o state pequeno (2x 2 KiB); ram_a/ram_b ficam a cargo do init() do efeito. */
-    mem_zero(eng->slot_state, FX_STATE_SIZE);
-    ctx->state        = eng->slot_state;
-    ctx->ram_a        = (void *)FX_MEM_MAIN_ADDR;
-    ctx->ram_b        = (void *)FX_MEM_AUX_ADDR;
-    ctx->knob         = eng->knob_fx[0];
-    ctx->knob_changed = bk->knobs;
-    ctx->bank         = (u8)new_bank;
-    ctx->bypassed     = byp1;
-
-    for (i = 0; i < 4u; i++) {
-        for (c = 0; c < 3u; c++) {
-            ctx->rgb[i][c] = 0u;
+            byp[s] = 1u;
         }
     }
-    ctx->rgb[0][0] = bk->rgb[0];
-    ctx->rgb[0][1] = bk->rgb[1];
-    ctx->rgb[0][2] = bk->rgb[2];
-    ctx->popup_t   = 0;
-    ctx->popup_seg = 0;
-
-    for (i = 0; i < 4u; i++) {
-        ctx->dbg[i] = 0;
-    }
-
-    mem_zero(eng->slot_state2, FX_STATE_SIZE);
-    ctx2->state        = eng->slot_state2;
-    ctx2->ram_a        = (void *)(FX_MEM_MAIN_ADDR + bk->ram_a_split);
-    ctx2->ram_b        = (void *)(FX_MEM_AUX_ADDR + bk->ram_b_split);
-    ctx2->knob         = eng->knob_fx[1];
-    ctx2->knob_changed = bk->knobs2;
-    ctx2->bank         = (u8)new_bank;
-    ctx2->bypassed     = byp2;
-
-    for (i = 0; i < 4u; i++) {
-        for (c = 0; c < 3u; c++) {
-            ctx2->rgb[i][c] = 0u;
+    if (engage == 2u && active_mask != 0u && all_byp) {
+        for (s = 0u; s < FX_MAX_CHAIN; s++) {
+            if (bk->slots[s].process != 0) {
+                byp[s] = 0u;
+            }
         }
     }
-    ctx2->rgb[0][0] = 8u;
-    ctx2->rgb[0][1] = 48u;
-    ctx2->rgb[0][2] = 48u;
-    ctx2->popup_t   = 0;
-    ctx2->popup_seg = 0;
-    for (i = 0; i < 4u; i++) {
-        ctx2->dbg[i] = 0;
+    for (s = 0u; s < FX_MAX_CHAIN; s++) {
+        if (bk->slots[s].process != 0 && !slot_has_bypass(cs->btn_map[s])) {
+            byp[s] = 0u;
+        }
     }
 
+    /* Zera apenas o state pequeno (FX_STATE_SIZE por slot); ram_a/ram_b ficam a cargo do init(). */
+    for (s = 0u; s < FX_MAX_CHAIN; s++) {
+        struct fx_ctx *cctx = &eng->ctx[s];
+        const struct fx_bank_slot *bs = &bk->slots[s];
+        mem_zero(eng->slot_state[s], FX_STATE_SIZE);
+        cctx->state        = eng->slot_state[s];
+        cctx->ram_a        = (void *)(FX_MEM_MAIN_ADDR + bs->ram_a_off);
+        cctx->ram_b        = (void *)(FX_MEM_AUX_ADDR  + bs->ram_b_off);
+        cctx->knob         = eng->knob_fx[s];
+        cctx->knob_changed = bs->knobs;
+        cctx->bank         = (u8)new_bank;
+        cctx->bypassed     = byp[s];
+
+        for (i = 0u; i < FX_MAX_ACTIONS; i++) {
+            for (c = 0u; c < 3u; c++) {
+                cctx->act_rgb[i][c] = 0u;
+            }
+        }
+        if (s == 0u) {
+            cctx->rgb[0] = bk->rgb[0];
+            cctx->rgb[1] = bk->rgb[1];
+            cctx->rgb[2] = bk->rgb[2];
+        } else {
+            const u8 *def = SLOT_DEFAULT_RGB[s % 5u];
+            cctx->rgb[0] = def[0];
+            cctx->rgb[1] = def[1];
+            cctx->rgb[2] = def[2];
+        }
+        cctx->popup_t   = 0u;
+        cctx->popup_seg = 0u;
+        for (i = 0u; i < 4u; i++) {
+            cctx->dbg[i] = 0u;
+        }
+
+        eng->wet_g[s] = (bs->process != 0 && !byp[s]) ? (4096 << 8) : 0;
+
+        if (cs->has_knobs_mask & (u8)(1u << s)) {
+            for (i = 0u; i < 16u; i++) {
+                eng->knob_fx[s][i]        = (cs->knobs[s][i] <= 1023u) ? cs->knobs[s][i] : 512u;
+                eng->fx_phys_anchor[s][i] = eng->knob_phys[i];
+                eng->knob_last_ctrl[s][i] = eng->knob_fx[s][i];
+            }
+            eng->fx_locked_mask[s] = 0x7FFFu;
+        } else {
+            for (i = 0u; i < 16u; i++) {
+                eng->knob_fx[s][i]        = eng->knob_phys[i];
+                eng->fx_phys_anchor[s][i] = eng->knob_phys[i];
+                eng->knob_last_ctrl[s][i] = eng->knob_phys[i];
+            }
+            eng->fx_locked_mask[s] = 0u;
+        }
+    }
+
+    focus = (u8)(cs->knob_focus & active_mask);
+    eng->knob_focus         = focus ? focus : (active_mask ? active_mask : FX_FOCUS_ALL);
     eng->midi_override_mask = 0u;
-    eng->knob_focus         = (cs->knob_focus >= 1u && cs->knob_focus <= 3u) ? cs->knob_focus : 3u;
-    eng->wet_g  = byp1 ? 0 : (4096 << 8);
-    eng->wet_g2 = (bk->process2 && !byp2) ? (4096 << 8) : 0;
-
-    if (cs->flags & CHAIN_FLAG_HAS_K1) {
-        for (i = 0; i < 16u; i++) {
-            eng->knob_fx[0][i]        = cs->knobs1[i] <= 1023u ? cs->knobs1[i] : 512u;
-            eng->fx_phys_anchor[0][i] = eng->knob_phys[i];
-            eng->knob_last_ctrl[i]    = eng->knob_fx[0][i];
-        }
-        eng->fx_locked_mask[0] = 0x7FFFu;
-    } else {
-        for (i = 0; i < 16u; i++) {
-            eng->knob_fx[0][i]        = eng->knob_phys[i];
-            eng->fx_phys_anchor[0][i] = eng->knob_phys[i];
-            eng->knob_last_ctrl[i]    = eng->knob_phys[i];
-        }
-        eng->fx_locked_mask[0] = 0u;
-    }
-
-    if (cs->flags & CHAIN_FLAG_HAS_K2) {
-        for (i = 0; i < 16u; i++) {
-            eng->knob_fx[1][i]        = cs->knobs2[i] <= 1023u ? cs->knobs2[i] : 512u;
-            eng->fx_phys_anchor[1][i] = eng->knob_phys[i];
-            eng->knob_last_ctrl2[i]   = eng->knob_fx[1][i];
-        }
-        eng->fx_locked_mask[1] = 0x7FFFu;
-    } else {
-        for (i = 0; i < 16u; i++) {
-            eng->knob_fx[1][i]        = eng->knob_phys[i];
-            eng->fx_phys_anchor[1][i] = eng->knob_phys[i];
-            eng->knob_last_ctrl2[i]   = eng->knob_phys[i];
-        }
-        eng->fx_locked_mask[1] = 0u;
-    }
-
-    for (i = 0; i < 16u; i++) {
-        eng->knob_shown[i] = (eng->knob_focus == 2u) ? eng->knob_fx[1][i] : eng->knob_fx[0][i];
+    disp_slot = first_focused_slot(eng, bk);
+    for (i = 0u; i < 16u; i++) {
+        eng->knob_shown[i] = eng->knob_fx[disp_slot][i];
     }
     eng->store.active_bank = (u8)new_bank;
-    eng->show_timer    = 0;
-    eng->show_has_knob = 0u;
+    eng->show_timer        = 0u;
+    eng->show_has_knob     = 0u;
 
     wdt_feed();
-    if (bk->init) {
-        bk->init(ctx);
+    for (s = 0u; s < FX_MAX_CHAIN; s++) {
+        const struct fx_bank_slot *bs = &bk->slots[s];
+        if (bs->init
+            && bs->ram_a_off <= FX_MEM_MAIN_SIZE
+            && bs->ram_a_bytes <= FX_MEM_MAIN_SIZE - bs->ram_a_off
+            && bs->ram_b_off <= FX_MEM_AUX_SIZE
+            && bs->ram_b_bytes <= FX_MEM_AUX_SIZE - bs->ram_b_off) {
+            bs->init(&eng->ctx[s]);
+            wdt_feed();
+        }
     }
-    wdt_feed();
-    if (bk->init2) {
-        bk->init2(ctx2);
+
+    if (bk->ram_overflow_mask != 0u) {
+        eng->ctx[0].popup_seg = SEG_E | SEG_DOT;
+        eng->ctx[0].popup_t   = 900u;
     }
-    wdt_feed();
 }
 
 static void bank_activate(struct engine_state *eng, u32 new_bank, u32 engage)
@@ -1114,12 +1198,12 @@ static void bank_activate(struct engine_state *eng, u32 new_bank, u32 engage)
 static void switch_bank_step(struct engine_state *eng, u32 delta)
 {
     u32 count = eng->store.count ? (u32)eng->store.count : 1u;
-    u32 next  = (eng->ctx.bank + delta) % count;
+    u32 next  = (eng->ctx[0].bank + delta) % count;
     bank_activate(eng, next, 1u);
     eng->bank_switches++;
-    eng->combo_fired   = 1u;
-    eng->ctx.popup_seg = eng->cur_bank.seg;
-    eng->ctx.popup_t   = 900u;
+    eng->combo_fired      = 1u;
+    eng->ctx[0].popup_seg = eng->cur_bank.seg;
+    eng->ctx[0].popup_t   = 900u;
 }
 
 static inline s32 stereo_peak(s32 l, s32 r)
@@ -1134,12 +1218,10 @@ static void audio_process_block(struct engine_state *eng,
                                 volatile s32 *tx,
                                 int have_rx)
 {
-    struct fx_ctx *ctx = &eng->ctx;
-    struct fx_ctx *ctx2 = &eng->ctx2;
     const struct fx_bank *bk = &eng->cur_bank;
     s32 dryL[FX_BLOCK_FRAMES], dryR[FX_BLOCK_FRAMES];
     s32 bufL[FX_BLOCK_FRAMES], bufR[FX_BLOCK_FRAMES];
-    s32 master_tgt, wet_tgt;
+    s32 master_tgt;
     u32 i;
 
     /* 1. Converte entrada I2S (24 bits) para Q15 (16 bits) e mede pico de entrada. */
@@ -1153,23 +1235,38 @@ static void audio_process_block(struct engine_state *eng,
 
     master_tgt = bk->use_master ? ((s32)eng->knob_fx[0][KNOB_MASTER] * 8) : 4096;
 
-    if (bk->process2 == 0) {
-        /* 2. Banco de efeito único: mantém o fluxo original usando knob_fx[0]. */
+    if (bk->slot_count <= 1u) {
+        /* 2. Banco de efeito único (ou vazio). */
+        u32 s0 = 0u;
+        u32 s;
+        struct fx_ctx *ctx;
+        const struct fx_bank_slot *bs;
+        s32 wet_tgt;
+
+        for (s = 0u; s < FX_MAX_CHAIN; s++) {
+            if (bk->slots[s].process != 0) {
+                s0 = s;
+                break;
+            }
+        }
+        ctx = &eng->ctx[s0];
+        bs  = &bk->slots[s0];
+
         if (!ctx->bypassed) {
             u16 changed = 0;
             for (i = 0; i < 15u; i++) {
-                s32 diff = (s32)eng->knob_fx[0][i] - (s32)eng->knob_last_ctrl[i];
+                s32 diff = (s32)eng->knob_fx[s0][i] - (s32)eng->knob_last_ctrl[s0][i];
                 if (diff >= 8 || diff <= -8) {
                     changed |= (u16)(1u << i);
-                    eng->knob_last_ctrl[i] = eng->knob_fx[0][i];
+                    eng->knob_last_ctrl[s0][i] = eng->knob_fx[s0][i];
                 }
             }
             ctx->knob_changed |= changed;
-            if (bk->control) bk->control(ctx);
+            if (bs->control) bs->control(ctx);
             ctx->knob_changed = 0;
-            if (bk->process) bk->process(ctx, bufL, bufR, FX_BLOCK_FRAMES);
-        } else if (eng->wet_g > 256 && bk->process) {
-            bk->process(ctx, bufL, bufR, FX_BLOCK_FRAMES);
+            if (bs->process) bs->process(ctx, bufL, bufR, FX_BLOCK_FRAMES);
+        } else if (eng->wet_g[s0] > 256 && bs->process) {
+            bs->process(ctx, bufL, bufR, FX_BLOCK_FRAMES);
         }
 
         /* 3. Aplica MASTER opcional + soft-clip + crossfade dry/wet; 4. integra USB Audio. */
@@ -1180,8 +1277,8 @@ static void audio_process_block(struct engine_state *eng,
             s32 wetR = bufR[i];
             s32 outL, outR, pk;
 
-            eng->master_g += ((master_tgt << 8) - eng->master_g) >> 7;
-            eng->wet_g    += ((wet_tgt << 8)    - eng->wet_g)    >> 7;
+            eng->master_g   += ((master_tgt << 8) - eng->master_g)   >> 7;
+            eng->wet_g[s0]  += ((wet_tgt << 8)    - eng->wet_g[s0])  >> 7;
 
             if (bk->use_master) {
                 s32 mg = eng->master_g >> 8;
@@ -1201,7 +1298,7 @@ static void audio_process_block(struct engine_state *eng,
             }
 
             {
-                s32 wg = eng->wet_g >> 8;
+                s32 wg = eng->wet_g[s0] >> 8;
                 outL = dryL[i] + mq12(wetL - dryL[i], wg);
                 outR = dryR[i] + mq12(wetR - dryR[i], wg);
             }
@@ -1210,10 +1307,8 @@ static void audio_process_block(struct engine_state *eng,
                 if (pk > eng->peak_out) eng->peak_out = pk;
             }
 
-            /* Envia a saída do pedal para a gravação USB (Mic IN). */
             usb_audio_push_mic(outL, outR);
 
-            /* Se o PC estiver reproduzindo áudio (Speaker OUT), soma na saída analógica com proteção. */
             if (tg_usb.uac_spk_alt) {
                 s32 pcL, pcR;
                 usb_audio_pop_spk(&pcL, &pcR);
@@ -1225,74 +1320,55 @@ static void audio_process_block(struct engine_state *eng,
             }
         }
     } else {
-        /* 2. Banco em cadeia (FX1 -> FX2 em série com bypass independente). */
+        /* 2. Banco em cadeia (até FX_MAX_CHAIN slots em série com bypass independente). */
         s32 tmpL[FX_BLOCK_FRAMES], tmpR[FX_BLOCK_FRAMES];
-        u16 changed1 = 0, changed2 = 0;
-        s32 wet_tgt2 = ctx2->bypassed ? 0 : 4096;
-        int any_active = (!ctx->bypassed || !ctx2->bypassed);
+        int any_active = 0;
+        int any_wet = 0;
+        u32 s;
 
-        wet_tgt = ctx->bypassed ? 0 : 4096;
+        for (s = 0u; s < FX_MAX_CHAIN; s++) {
+            const struct fx_bank_slot *bs = &bk->slots[s];
+            struct fx_ctx *cctx = &eng->ctx[s];
+            s32 wet_tgt = cctx->bypassed ? 0 : 4096;
 
-        for (i = 0; i < 15u; i++) {
-            s32 diff1 = (s32)eng->knob_fx[0][i] - (s32)eng->knob_last_ctrl[i];
-            s32 diff2 = (s32)eng->knob_fx[1][i] - (s32)eng->knob_last_ctrl2[i];
-            if (diff1 >= 8 || diff1 <= -8) {
-                changed1 |= (u16)(1u << i);
-                eng->knob_last_ctrl[i] = eng->knob_fx[0][i];
+            if (bs->process == 0) {
+                eng->wet_g[s] = 0;
+                continue;
             }
-            if (diff2 >= 8 || diff2 <= -8) {
-                changed2 |= (u16)(1u << i);
-                eng->knob_last_ctrl2[i] = eng->knob_fx[1][i];
-            }
-        }
-        ctx->knob_changed  |= changed1;
-        ctx2->knob_changed |= changed2;
-        if (!ctx->bypassed) {
-            if (bk->control) bk->control(ctx);
-            ctx->knob_changed = 0;
-        }
-        if (!ctx2->bypassed) {
-            if (bk->control2) bk->control2(ctx2);
-            ctx2->knob_changed = 0;
-        }
 
-        /* Estágio 1: FX1 */
-        if ((!ctx->bypassed || eng->wet_g > 256) && bk->process) {
-            for (i = 0; i < FX_BLOCK_FRAMES; i++) {
-                tmpL[i] = bufL[i];
-                tmpR[i] = bufR[i];
+            if (!cctx->bypassed) {
+                u16 changed = 0;
+                any_active = 1;
+                for (i = 0; i < 15u; i++) {
+                    s32 diff = (s32)eng->knob_fx[s][i] - (s32)eng->knob_last_ctrl[s][i];
+                    if (diff >= 8 || diff <= -8) {
+                        changed |= (u16)(1u << i);
+                        eng->knob_last_ctrl[s][i] = eng->knob_fx[s][i];
+                    }
+                }
+                cctx->knob_changed |= changed;
+                if (bs->control) bs->control(cctx);
+                cctx->knob_changed = 0;
             }
-            bk->process(ctx, tmpL, tmpR, FX_BLOCK_FRAMES);
-            for (i = 0; i < FX_BLOCK_FRAMES; i++) {
-                s32 wg;
-                eng->wet_g += ((wet_tgt << 8) - eng->wet_g) >> 7;
-                wg = eng->wet_g >> 8;
-                bufL[i] = bufL[i] + mq12(tmpL[i] - bufL[i], wg);
-                bufR[i] = bufR[i] + mq12(tmpR[i] - bufR[i], wg);
-            }
-        } else {
-            for (i = 0; i < FX_BLOCK_FRAMES; i++) {
-                eng->wet_g += ((wet_tgt << 8) - eng->wet_g) >> 7;
-            }
-        }
 
-        /* Estágio 2: FX2 */
-        if ((!ctx2->bypassed || eng->wet_g2 > 256) && bk->process2) {
-            for (i = 0; i < FX_BLOCK_FRAMES; i++) {
-                tmpL[i] = bufL[i];
-                tmpR[i] = bufR[i];
-            }
-            bk->process2(ctx2, tmpL, tmpR, FX_BLOCK_FRAMES);
-            for (i = 0; i < FX_BLOCK_FRAMES; i++) {
-                s32 wg2;
-                eng->wet_g2 += ((wet_tgt2 << 8) - eng->wet_g2) >> 7;
-                wg2 = eng->wet_g2 >> 8;
-                bufL[i] = bufL[i] + mq12(tmpL[i] - bufL[i], wg2);
-                bufR[i] = bufR[i] + mq12(tmpR[i] - bufR[i], wg2);
-            }
-        } else {
-            for (i = 0; i < FX_BLOCK_FRAMES; i++) {
-                eng->wet_g2 += ((wet_tgt2 << 8) - eng->wet_g2) >> 7;
+            if (!cctx->bypassed || eng->wet_g[s] > 256) {
+                any_wet = 1;
+                for (i = 0; i < FX_BLOCK_FRAMES; i++) {
+                    tmpL[i] = bufL[i];
+                    tmpR[i] = bufR[i];
+                }
+                bs->process(cctx, tmpL, tmpR, FX_BLOCK_FRAMES);
+                for (i = 0; i < FX_BLOCK_FRAMES; i++) {
+                    s32 wg;
+                    eng->wet_g[s] += ((wet_tgt << 8) - eng->wet_g[s]) >> 7;
+                    wg = eng->wet_g[s] >> 8;
+                    bufL[i] = bufL[i] + mq12(tmpL[i] - bufL[i], wg);
+                    bufR[i] = bufR[i] + mq12(tmpR[i] - bufR[i], wg);
+                }
+            } else {
+                for (i = 0; i < FX_BLOCK_FRAMES; i++) {
+                    eng->wet_g[s] += ((wet_tgt << 8) - eng->wet_g[s]) >> 7;
+                }
             }
         }
 
@@ -1303,7 +1379,7 @@ static void audio_process_block(struct engine_state *eng,
             s32 pk;
 
             eng->master_g += ((master_tgt << 8) - eng->master_g) >> 7;
-            if (bk->use_master && (any_active || eng->wet_g > 256 || eng->wet_g2 > 256)) {
+            if (bk->use_master && (any_active || any_wet)) {
                 s32 mg = eng->master_g >> 8;
                 outL = mq12(outL, mg);
                 outR = mq12(outR, mg);
@@ -1380,17 +1456,18 @@ static void scan_knobs(struct engine_state *eng)
                 eng->knob_val[slot] = (u16)q10;
             }
 
-            /* Atualiza knob_fx[0/1] respeitando foco (1=FX1, 2=FX2, 3=ambos) e soft-takeover. */
+            /* Atualiza knob_fx[s] respeitando foco (bitmask) e soft-takeover. */
             if (!(eng->midi_override_mask & (u16)(1u << slot))) {
+                u32 e;
                 if (slot == KNOB_MASTER) {
-                    eng->knob_fx[0][slot] = (u16)q10;
-                    eng->knob_fx[1][slot] = (u16)q10;
-                    eng->fx_locked_mask[0] &= (u16)~(1u << slot);
-                    eng->fx_locked_mask[1] &= (u16)~(1u << slot);
+                    for (e = 0u; e < FX_MAX_CHAIN; e++) {
+                        eng->knob_fx[e][slot] = (u16)q10;
+                        eng->fx_locked_mask[e] &= (u16)~(1u << slot);
+                    }
                 } else {
-                    u32 e, ne = bk->process2 != 0 ? 2u : 1u;
-                    for (e = 0; e < ne; e++) {
-                        if (bk->process2 != 0 && !(eng->knob_focus & (u8)(1u << e))) continue;
+                    for (e = 0u; e < FX_MAX_CHAIN; e++) {
+                        if (bk->slots[e].process == 0) continue;
+                        if (bk->slot_count > 1u && !(eng->knob_focus & (u8)(1u << e))) continue;
                         if (eng->fx_locked_mask[e] & (u16)(1u << slot)) {
                             s32 mv = (s32)q10 - (s32)eng->fx_phys_anchor[e][slot];
                             if (mv >= 32 || mv <= -32) {
@@ -1405,9 +1482,7 @@ static void scan_knobs(struct engine_state *eng)
             }
 
             /* Mostra o valor no display quando um knob ativo gira de forma perceptível. */
-            disp_val = (bk->process2 != 0 && eng->knob_focus == 2u)
-                       ? eng->knob_fx[1][slot]
-                       : eng->knob_fx[0][slot];
+            disp_val = eng->knob_fx[first_focused_slot(eng, bk)][slot];
             if (eng->halves > CAL_HALVES + 1u && slot != KNOB_NC && (ui_mask & (u16)(1u << slot))) {
                 s32 diff = (s32)disp_val - (s32)eng->knob_shown[slot];
                 if (diff > 24 || diff < -24) {
@@ -1433,10 +1508,10 @@ static void debounce_footswitches(struct engine_state *eng)
     u32 k;
 
     /* Ativos em 0 no hardware -> invertidos para 1 = pressionado. */
-    raw[FX_BTN_A] = !((ia >> 10) & 1u);
-    raw[FX_BTN_B] = !((ih >> 9)  & 1u);
-    raw[FX_BTN_C] = !((ih >> 8)  & 1u);
-    raw[FX_BTN_D] = !((ih >> 6)  & 1u);
+    raw[0] = !((ia >> 10) & 1u);
+    raw[1] = !((ih >> 9)  & 1u);
+    raw[2] = !((ih >> 8)  & 1u);
+    raw[3] = !((ih >> 6)  & 1u);
 
     for (k = 0; k < 4u; k++) {
         u32 cur = (eng->sw_mask >> k) & 1u;
@@ -1454,38 +1529,54 @@ static void debounce_footswitches(struct engine_state *eng)
     }
 }
 
-/* Alterna o foco dos knobs físicos em bancos em cadeia (1=FX1, 2=FX2, 3=ambos).
+/* Alterna o foco dos knobs físicos em bancos em cadeia (bitmask por slot).
  * Ao devolver foco a um efeito, trava seus knobs na posição atual (soft-takeover)
  * até que o potenciômetro físico se mova >= 32 contagens ADC. */
 static void set_knob_focus_ex(struct engine_state *eng, u8 new_focus, int show_popup)
 {
-    u32 e, k;
-    for (e = 0; e < 2u; e++) {
+    const struct fx_bank *bk = &eng->cur_bank;
+    u32 e, k, disp_slot;
+    u8 active = bank_active_mask(bk);
+
+    new_focus &= FX_FOCUS_ALL;
+    if (active != 0u) {
+        new_focus &= active;
+        if (new_focus == 0u) {
+            new_focus = active;
+        }
+    } else if (new_focus == 0u) {
+        new_focus = FX_FOCUS_ALL;
+    }
+
+    for (e = 0u; e < FX_MAX_CHAIN; e++) {
         u8 bit = (u8)(1u << e);
         if ((new_focus & bit) && !(eng->knob_focus & bit)) {
-            for (k = 0; k < 15u; k++) {
+            for (k = 0u; k < 15u; k++) {
                 eng->fx_phys_anchor[e][k] = eng->knob_phys[k];
             }
             eng->fx_locked_mask[e] = 0x7FFFu;
         }
     }
     eng->knob_focus = new_focus;
-    for (k = 0; k < 15u; k++) {
-        eng->knob_shown[k] = (new_focus == 1u) ? eng->knob_fx[0][k]
-                           : (new_focus == 2u) ? eng->knob_fx[1][k]
-                           : eng->knob_val[k];
+    disp_slot = first_focused_slot(eng, bk);
+    for (k = 0u; k < 15u; k++) {
+        eng->knob_shown[k] = ((new_focus & (u8)(new_focus - 1u)) == 0u)
+                             ? eng->knob_fx[disp_slot][k]
+                             : eng->knob_val[k];
     }
     if (show_popup) {
         eng->show_has_knob = 0u;
-        eng->ctx2.popup_t  = 0u;
-        if (new_focus == 1u) {
-            eng->ctx.popup_seg = DIG[1];
-        } else if (new_focus == 2u) {
-            eng->ctx.popup_seg = DIG[2];
-        } else {
-            eng->ctx.popup_seg = eng->cur_bank.seg;
+        for (e = 1u; e < FX_MAX_CHAIN; e++) {
+            eng->ctx[e].popup_t = 0u;
         }
-        eng->ctx.popup_t = 550u;
+        if ((new_focus & (u8)(new_focus - 1u)) == 0u) {
+            u32 s = 0u;
+            while (s < FX_MAX_CHAIN && !(new_focus & (u8)(1u << s))) s++;
+            eng->ctx[0].popup_seg = (s + 1u < 10u) ? DIG[s + 1u] : eng->cur_bank.seg;
+        } else {
+            eng->ctx[0].popup_seg = eng->cur_bank.seg;
+        }
+        eng->ctx[0].popup_t = 550u;
     }
 }
 
@@ -1497,9 +1588,12 @@ static void set_knob_focus(struct engine_state *eng, u8 new_focus)
 static void execute_slot_action(struct engine_state *eng, u32 slot, u8 act)
 {
     const struct fx_bank *bk = &eng->cur_bank;
-    struct fx_ctx *c = slot ? &eng->ctx2 : &eng->ctx;
-    void (*tap_fn)(struct fx_ctx *, u32)  = slot ? bk->on_tap2  : bk->on_tap;
-    void (*hold_fn)(struct fx_ctx *, u32) = slot ? bk->on_hold2 : bk->on_hold;
+    struct fx_ctx *c;
+    const struct fx_bank_slot *bs;
+
+    if (slot >= FX_MAX_CHAIN) return;
+    c  = &eng->ctx[slot];
+    bs = &bk->slots[slot];
 
     if (act == FX_ACT_NONE) {
         return;
@@ -1507,17 +1601,15 @@ static void execute_slot_action(struct engine_state *eng, u32 slot, u8 act)
         c->bypassed ^= 1u;
         eng->store_dirty = 1u;
     } else if (act == FX_ACT_FOCUS) {
-        if (bk->process2 != 0) {
-            u8 bit = slot ? 2u : 1u;
-            set_knob_focus(eng, (eng->knob_focus == bit) ? 3u : bit);
+        if (bk->slot_count > 1u) {
+            u8 bit = (u8)(1u << slot);
+            u8 active = bank_active_mask(bk);
+            set_knob_focus(eng, (eng->knob_focus == bit) ? active : bit);
         }
-    } else if (act >= FX_ACT_TAP_A && act <= FX_ACT_TAP_D) {
-        if (!c->bypassed && tap_fn) {
-            tap_fn(c, (u32)(act - FX_ACT_TAP_A));
-        }
-    } else if (act >= FX_ACT_HOLD_A && act <= FX_ACT_HOLD_D) {
-        if (!c->bypassed && hold_fn) {
-            hold_fn(c, (u32)(act - FX_ACT_HOLD_A));
+    } else if (act >= FX_ACT_CUSTOM_BASE) {
+        u32 idx = (u32)(act - FX_ACT_CUSTOM_BASE);
+        if (!c->bypassed && bs->actions && idx < (u32)bs->action_count && bs->actions[idx]) {
+            bs->actions[idx](c);
         }
     }
 }
@@ -1526,11 +1618,13 @@ static void dispatch_footswitch_tap(struct engine_state *eng, u32 btn)
 {
     const struct fx_bank *bk = &eng->cur_bank;
     const struct chain_slot *cs;
-    if (btn >= 4u || eng->ctx.bank >= eng->store.count) return;
-    cs = &eng->store.chains[eng->ctx.bank];
-    execute_slot_action(eng, 0u, FX_BTN_TAP(cs->btn_map[0][btn]));
-    if (bk->process2 != 0) {
-        execute_slot_action(eng, 1u, FX_BTN_TAP(cs->btn_map[1][btn]));
+    u32 s;
+    if (btn >= 4u || eng->ctx[0].bank >= eng->store.count) return;
+    cs = &eng->store.chains[eng->ctx[0].bank];
+    for (s = 0u; s < FX_MAX_CHAIN; s++) {
+        if (bk->slots[s].process != 0) {
+            execute_slot_action(eng, s, FX_BTN_TAP(cs->btn_map[s][btn]));
+        }
     }
 }
 
@@ -1538,19 +1632,20 @@ static int dispatch_footswitch_hold(struct engine_state *eng, u32 btn)
 {
     const struct fx_bank *bk = &eng->cur_bank;
     const struct chain_slot *cs;
-    u8 a0, a1;
-    if (btn >= 4u || eng->ctx.bank >= eng->store.count) return 0;
-    cs = &eng->store.chains[eng->ctx.bank];
-    a0 = FX_BTN_HOLD(cs->btn_map[0][btn]);
-    a1 = (bk->process2 != 0) ? FX_BTN_HOLD(cs->btn_map[1][btn]) : (u8)FX_ACT_NONE;
-    if (a0 == FX_ACT_NONE && a1 == FX_ACT_NONE) {
-        return 0;
+    u32 s;
+    int any = 0;
+    if (btn >= 4u || eng->ctx[0].bank >= eng->store.count) return 0;
+    cs = &eng->store.chains[eng->ctx[0].bank];
+    for (s = 0u; s < FX_MAX_CHAIN; s++) {
+        if (bk->slots[s].process != 0) {
+            u8 act = FX_BTN_HOLD(cs->btn_map[s][btn]);
+            if (act != FX_ACT_NONE) {
+                execute_slot_action(eng, s, act);
+                any = 1;
+            }
+        }
     }
-    execute_slot_action(eng, 0u, a0);
-    if (bk->process2 != 0) {
-        execute_slot_action(eng, 1u, a1);
-    }
-    return 1;
+    return any;
 }
 
 static u8 calc_cpu_pct(u32 spins, u32 idle0)
@@ -1578,7 +1673,7 @@ static void send_save_ack(const struct engine_state *eng)
     m[4]  = 0x13u;
     m[5]  = (u8)(eng->flash_save_rc & 0x7Fu);
     m[6]  = (u8)(eng->store.count & 0x7Fu);
-    m[7]  = (u8)(eng->ctx.bank & 0x7Fu);
+    m[7]  = (u8)(eng->ctx[0].bank & 0x7Fu);
     m[8]  = (u8)(eng->flash_save_cnt & 0x7Fu);
     m[9]  = (u8)(eng->store_dirty & 0x7Fu);
     m[10] = (u8)(FX_CATALOG_COUNT & 0x7Fu);
@@ -1588,7 +1683,7 @@ static void send_save_ack(const struct engine_state *eng)
 
 static void send_telemetry(const struct engine_state *eng)
 {
-    u8 m[27];
+    u8 m[29];
     u32 ra_kb = (eng->ram_a_used + 1023u) >> 10;
     u32 rb_kb = (eng->ram_b_used + 1023u) >> 10;
     u32 sram  = eng->sram_used;
@@ -1600,9 +1695,11 @@ static void send_telemetry(const struct engine_state *eng)
 
     if (p_in > 100u)  p_in  = 100u;
     if (p_out > 100u) p_out = 100u;
-    if (eng->ctx.bypassed)  flags |= 1u;
-    if (eng->ctx2.bypassed) flags |= 2u;
-    if (eng->store_dirty)   flags |= 4u;
+    if (eng->ctx[0].bypassed) flags |= 1u;
+#if FX_MAX_CHAIN > 1u
+    if (eng->ctx[1].bypassed) flags |= 2u;
+#endif
+    if (eng->store_dirty) flags |= 4u;
     if (eng->cur_bank.use_master) flags |= 8u;
     flags |= (u8)((eng->knob_focus & 3u) << 4);
 
@@ -1623,7 +1720,7 @@ static void send_telemetry(const struct engine_state *eng)
     m[14] = (u8)(sram & 0x7Fu);
     m[15] = (u8)((sram >> 7) & 0x7Fu);
     m[16] = (u8)(eng->store.count & 0x7Fu);
-    m[17] = (u8)(eng->ctx.bank & 0x7Fu);
+    m[17] = (u8)(eng->ctx[0].bank & 0x7Fu);
     m[18] = (u8)(flags & 0x7Fu);
     m[19] = (u8)(eng->flash_save_cnt & 0x7Fu);
     m[20] = (u8)(eng->flash_boot_rc & 0x7Fu);
@@ -1632,7 +1729,9 @@ static void send_telemetry(const struct engine_state *eng)
     m[23] = (u8)(p_in & 0x7Fu);
     m[24] = (u8)(p_out & 0x7Fu);
     m[25] = (u8)(FX_NUM_BANKS & 0x7Fu);
-    m[26] = 0xF7u;
+    m[26] = (u8)(eng->ram_overflow_mask & 0x7Fu);
+    m[27] = (u8)(FX_MAX_CHAIN & 0x7Fu);
+    m[28] = 0xF7u;
     midi_out_sysex(m, (u32)sizeof(m));
 }
 
@@ -1640,17 +1739,19 @@ static void send_telemetry(const struct engine_state *eng)
  *   CC 20..34  : knob 0..14 (MSB 7 bits -> 0..1023)
  *   CC 52..66  : knob 0..14 (refinamento LSB 3 bits)
  *   CC 102     : selecionar banco (0..store.count-1)
- *   CC 103     : bypass (0/1=FX1 on/off, 2/3=FX2 on/off, 63=ambos on, >=64=ambos off)
+ *   CC 103     : bypass (2*s / 2*s+1 = slot s on/off, 63=todos on, >=64=todos off)
  *   CC 104     : tap virtual A..D (0..3)
  *   CC 105     : hold virtual A..D (0..3)
  *   CC 106     : devolver controle ao físico (0..14 ou 127 = todos)
- *   CC 107     : foco absoluto de knobs em cadeia (1=FX1, 2=FX2, 3=ambos)
- *   SysEx 0x01 : SET_CHAIN (idx, count, fx1, fx2, seg_lo, seg_hi, r>>1, g>>1, b>>1, flags, focus[, 16 bytes btn_map])
- *   SysEx 0x02 : SET_CHAIN_KNOBS (idx, slot 0/1, 15 pares msb7/lsb3)
+ *   CC 107     : foco absoluto de knobs em cadeia (bitmask 1..FX_FOCUS_ALL)
+ *   SysEx 0x01 : SET_CHAIN legado 2 slots
+ *   SysEx 0x02 : SET_CHAIN_KNOBS (idx, slot, 15 pares msb7/lsb3)
  *   SysEx 0x03 : SAVE_STORE (snapshot manual + popup S. + ACK 0x13)
  *   SysEx 0x04 : LOAD_DEFAULTS (carrega FX_DEFAULT_CHAINS + salva + ACK 0x13)
  *   SysEx 0x05 : GET_TELEMETRY (responde 0x15 com CPU, RAM_A, RAM_B, SRAM, cadeias)
- *   SysEx 0x06 : SET_CHAIN_BTNS (idx, 16 bytes 7-bit de ações 0..10: slot0 A..D tap/hold, slot1 A..D tap/hold) */
+ *   SysEx 0x06 : SET_CHAIN_BTNS legado 2 slots
+ *   SysEx 0x07 : SET_CHAIN_SLOTS (idx, count, seg_lo, seg_hi, r>>1, g>>1, b>>1, flags, bypass_mask, focus, n_slots, fx_id[...])
+ *   SysEx 0x08 : SET_SLOT_BTNS (idx, slot, 8 bytes tap/hold de A..D) */
 static void process_app_sysex(struct engine_state *eng)
 {
     u8 sx[SX_MAX];
@@ -1664,56 +1765,147 @@ static void process_app_sysex(struct engine_state *eng)
                 u8 count = sx[6];
                 if (count >= 1u && count <= FX_MAX_BANKS && idx < count) {
                     struct chain_slot *cs = &eng->store.chains[idx];
+                    struct chain_slot cand;
                     u8 prev_count = eng->store.count;
-                    u8 fx1 = (sx[7] == 0x7Fu) ? FX_ID_NONE : sx[7];
-                    u8 fx2 = (sx[8] == 0x7Fu) ? FX_ID_NONE : sx[8];
-                    u8 seg = (u8)((sx[9] & 0x0Fu) | ((sx[10] & 0x0Fu) << 4));
-                    u8 flags = (u8)(sx[14] & (CHAIN_FLAG_MASTER | CHAIN_FLAG_BYPASS1 | CHAIN_FLAG_BYPASS2));
-                    u8 focus = (sx[15] >= 1u && sx[15] <= 3u) ? sx[15] : 3u;
+                    u8 ovf = 0u;
                     u8 had_btns = (idx < prev_count && (cs->flags & CHAIN_FLAG_HAS_BTNS)) ? 1u : 0u;
+                    u32 s;
 
-                    if (idx < prev_count && cs->fx1_id == fx1 && (cs->flags & CHAIN_FLAG_HAS_K1)) {
-                        flags |= CHAIN_FLAG_HAS_K1;
-                    } else if (idx >= prev_count) {
-                        mem_zero(cs->knobs1, sizeof(cs->knobs1));
+                    if (idx < prev_count) {
+                        copy_bytes(&cand, cs, sizeof(cand));
+                    } else {
+                        mem_zero(&cand, sizeof(cand));
+                        for (s = 0u; s < FX_MAX_CHAIN; s++) {
+                            cand.fx_id[s] = FX_ID_NONE;
+                        }
                     }
-                    if (idx < prev_count && cs->fx2_id == fx2 && (cs->flags & CHAIN_FLAG_HAS_K2)) {
-                        flags |= CHAIN_FLAG_HAS_K2;
-                    } else if (idx >= prev_count) {
-                        mem_zero(cs->knobs2, sizeof(cs->knobs2));
+
+                    cand.fx_id[0] = (sx[7] == 0x7Fu) ? FX_ID_NONE : sx[7];
+                    if (FX_MAX_CHAIN > 1u) {
+                        cand.fx_id[1] = (sx[8] == 0x7Fu) ? FX_ID_NONE : sx[8];
                     }
-                    cs->fx1_id     = fx1;
-                    cs->fx2_id     = fx2;
-                    cs->seg        = seg;
-                    cs->rgb[0]     = (u8)((sx[11] & 0x7Fu) << 1);
-                    cs->rgb[1]     = (u8)((sx[12] & 0x7Fu) << 1);
-                    cs->rgb[2]     = (u8)((sx[13] & 0x7Fu) << 1);
-                    cs->flags      = flags;
-                    cs->knob_focus = focus;
+                    for (s = 2u; s < FX_MAX_CHAIN; s++) {
+                        cand.fx_id[s] = FX_ID_NONE;
+                    }
+                    cand.seg    = (u8)((sx[9] & 0x0Fu) | ((sx[10] & 0x0Fu) << 4));
+                    cand.rgb[0] = (u8)((sx[11] & 0x7Fu) << 1);
+                    cand.rgb[1] = (u8)((sx[12] & 0x7Fu) << 1);
+                    cand.rgb[2] = (u8)((sx[13] & 0x7Fu) << 1);
+                    cand.flags  = (u8)(sx[14] & CHAIN_FLAG_MASTER);
+                    cand.bypass_mask = 0u;
+                    if (sx[14] & (1u << 1)) cand.bypass_mask |= 1u;
+                    if (FX_MAX_CHAIN > 1u && (sx[14] & (1u << 2))) cand.bypass_mask |= 2u;
+                    cand.knob_focus = (sx[15] >= 1u && sx[15] <= FX_FOCUS_ALL) ? sx[15] : FX_FOCUS_ALL;
+
+                    if (!chain_check_ram(&cand, 0, 0, &ovf)) {
+                        eng->ram_overflow_mask = ovf;
+                        eng->ram_ovf_rejects++;
+                        eng->ctx[0].popup_seg = SEG_E | SEG_DOT;
+                        eng->ctx[0].popup_t   = 900u;
+                        send_telemetry(eng);
+                        continue;
+                    }
+
+                    for (s = 0u; s < FX_MAX_CHAIN; s++) {
+                        if (idx >= prev_count || cs->fx_id[s] != cand.fx_id[s]) {
+                            cand.has_knobs_mask &= (u8)~(1u << s);
+                            if (idx >= prev_count) {
+                                mem_zero(cand.knobs[s], sizeof(cand.knobs[s]));
+                            }
+                        }
+                    }
+
                     if (len >= 33u) {
-                        u32 s, b;
-                        for (s = 0; s < 2u; s++) {
-                            for (b = 0; b < 4u; b++) {
+                        u32 b;
+                        for (s = 0u; s < 2u && s < FX_MAX_CHAIN; s++) {
+                            for (b = 0u; b < 4u; b++) {
                                 u8 t = sx[16u + s * 8u + b * 2u];
                                 u8 h = sx[16u + s * 8u + b * 2u + 1u];
                                 if (t >= FX_ACT_COUNT) t = FX_ACT_NONE;
                                 if (h >= FX_ACT_COUNT) h = FX_ACT_NONE;
-                                cs->btn_map[s][b] = FX_BTN_PACK(t, h);
+                                cand.btn_map[s][b] = FX_BTN_PACK(t, h);
                             }
                         }
-                        cs->flags |= (u8)CHAIN_FLAG_HAS_BTNS;
+                        cand.flags |= (u8)CHAIN_FLAG_HAS_BTNS;
                     } else if (had_btns) {
-                        cs->flags |= (u8)CHAIN_FLAG_HAS_BTNS;
+                        cand.flags |= (u8)CHAIN_FLAG_HAS_BTNS;
                     } else {
-                        chain_fill_default_btns(cs);
+                        chain_fill_default_btns(&cand);
                     }
+
+                    copy_bytes(cs, &cand, sizeof(cand));
                     eng->store.count = count;
                     chain_store_update_crc(&eng->store);
                     eng->store_dirty = 1u;
-                    if (idx == eng->ctx.bank || eng->ctx.bank >= eng->store.count) {
-                        u32 target = (eng->ctx.bank >= eng->store.count) ? 0u : (u32)eng->ctx.bank;
-                        u32 engage = eng->ctx.bypassed ? 0u : 1u;
+                    if (idx == eng->ctx[0].bank || eng->ctx[0].bank >= eng->store.count) {
+                        u32 target = (eng->ctx[0].bank >= eng->store.count) ? 0u : (u32)eng->ctx[0].bank;
+                        u32 engage = eng->ctx[0].bypassed ? 0u : 1u;
                         bank_activate_ex(eng, target, engage, 0u);
+                    }
+                }
+            } else if (cmd == 0x07u && len >= 17u) {
+                u8 idx     = sx[5];
+                u8 count   = sx[6];
+                u8 n_slots = sx[15];
+                if (count >= 1u && count <= FX_MAX_BANKS && idx < count
+                    && n_slots <= FX_MAX_CHAIN && len >= (u32)(17u + n_slots)) {
+                    struct chain_slot *cs = &eng->store.chains[idx];
+                    struct chain_slot cand;
+                    u8 prev_count = eng->store.count;
+                    u8 ovf = 0u;
+                    u32 s;
+
+                    if (idx < prev_count) {
+                        copy_bytes(&cand, cs, sizeof(cand));
+                    } else {
+                        mem_zero(&cand, sizeof(cand));
+                    }
+                    for (s = 0u; s < FX_MAX_CHAIN; s++) {
+                        if (s < (u32)n_slots) {
+                            u8 raw_id = sx[16u + s];
+                            cand.fx_id[s] = (raw_id == 0x7Fu) ? FX_ID_NONE : raw_id;
+                        } else {
+                            cand.fx_id[s] = FX_ID_NONE;
+                        }
+                    }
+                    cand.seg         = (u8)((sx[7] & 0x0Fu) | ((sx[8] & 0x0Fu) << 4));
+                    cand.rgb[0]      = (u8)((sx[9] & 0x7Fu) << 1);
+                    cand.rgb[1]      = (u8)((sx[10] & 0x7Fu) << 1);
+                    cand.rgb[2]      = (u8)((sx[11] & 0x7Fu) << 1);
+                    cand.flags       = (u8)(sx[12] & CHAIN_FLAG_MASTER);
+                    cand.bypass_mask = (u8)(sx[13] & FX_FOCUS_ALL);
+                    cand.knob_focus  = (sx[14] >= 1u && sx[14] <= FX_FOCUS_ALL) ? sx[14] : FX_FOCUS_ALL;
+
+                    if (!chain_check_ram(&cand, 0, 0, &ovf)) {
+                        eng->ram_overflow_mask = ovf;
+                        eng->ram_ovf_rejects++;
+                        eng->ctx[0].popup_seg = SEG_E | SEG_DOT;
+                        eng->ctx[0].popup_t   = 900u;
+                        send_telemetry(eng);
+                        continue;
+                    }
+
+                    for (s = 0u; s < FX_MAX_CHAIN; s++) {
+                        if (idx >= prev_count || cs->fx_id[s] != cand.fx_id[s]) {
+                            cand.has_knobs_mask &= (u8)~(1u << s);
+                            if (idx >= prev_count) {
+                                mem_zero(cand.knobs[s], sizeof(cand.knobs[s]));
+                            }
+                        }
+                    }
+                    if (!(idx < prev_count && (cs->flags & CHAIN_FLAG_HAS_BTNS))) {
+                        chain_fill_default_btns(&cand);
+                    } else {
+                        cand.flags |= (u8)CHAIN_FLAG_HAS_BTNS;
+                    }
+
+                    copy_bytes(cs, &cand, sizeof(cand));
+                    eng->store.count = count;
+                    chain_store_update_crc(&eng->store);
+                    eng->store_dirty = 1u;
+                    if (idx == eng->ctx[0].bank || eng->ctx[0].bank >= eng->store.count) {
+                        u32 target = (eng->ctx[0].bank >= eng->store.count) ? 0u : (u32)eng->ctx[0].bank;
+                        bank_activate_ex(eng, target, 1u, 0u);
                     }
                 }
             } else if (cmd == 0x06u && len >= 23u) {
@@ -1721,8 +1913,8 @@ static void process_app_sysex(struct engine_state *eng)
                 if (idx < eng->store.count) {
                     struct chain_slot *cs = &eng->store.chains[idx];
                     u32 s, b;
-                    for (s = 0; s < 2u; s++) {
-                        for (b = 0; b < 4u; b++) {
+                    for (s = 0u; s < 2u && s < FX_MAX_CHAIN; s++) {
+                        for (b = 0u; b < 4u; b++) {
                             u8 t = sx[6u + s * 8u + b * 2u];
                             u8 h = sx[6u + s * 8u + b * 2u + 1u];
                             if (t >= FX_ACT_COUNT) t = FX_ACT_NONE;
@@ -1733,33 +1925,53 @@ static void process_app_sysex(struct engine_state *eng)
                     cs->flags |= (u8)CHAIN_FLAG_HAS_BTNS;
                     chain_store_update_crc(&eng->store);
                     eng->store_dirty = 1u;
-                    if (idx == eng->ctx.bank) {
-                        if (!slot_has_bypass(cs->btn_map[0])) {
-                            eng->ctx.bypassed = 0u;
+                    if (idx == eng->ctx[0].bank) {
+                        for (s = 0u; s < FX_MAX_CHAIN; s++) {
+                            if (eng->cur_bank.slots[s].process != 0 && !slot_has_bypass(cs->btn_map[s])) {
+                                eng->ctx[s].bypassed = 0u;
+                            }
                         }
-                        if (eng->cur_bank.process2 != 0 && !slot_has_bypass(cs->btn_map[1])) {
-                            eng->ctx2.bypassed = 0u;
-                        }
+                    }
+                }
+            } else if (cmd == 0x08u && len >= 16u) {
+                u8 idx  = sx[5];
+                u8 slot = sx[6];
+                if (idx < eng->store.count && slot < FX_MAX_CHAIN) {
+                    struct chain_slot *cs = &eng->store.chains[idx];
+                    u32 b;
+                    for (b = 0u; b < 4u; b++) {
+                        u8 t = sx[7u + b * 2u];
+                        u8 h = sx[7u + b * 2u + 1u];
+                        if (t >= FX_ACT_COUNT) t = FX_ACT_NONE;
+                        if (h >= FX_ACT_COUNT) h = FX_ACT_NONE;
+                        cs->btn_map[slot][b] = FX_BTN_PACK(t, h);
+                    }
+                    cs->flags |= (u8)CHAIN_FLAG_HAS_BTNS;
+                    chain_store_update_crc(&eng->store);
+                    eng->store_dirty = 1u;
+                    if (idx == eng->ctx[0].bank && eng->cur_bank.slots[slot].process != 0
+                        && !slot_has_bypass(cs->btn_map[slot])) {
+                        eng->ctx[slot].bypassed = 0u;
                     }
                 }
             } else if (cmd == 0x02u && len >= 38u) {
                 u8 idx  = sx[5];
                 u8 slot = sx[6];
-                if (idx < eng->store.count && slot <= 1u) {
+                if (idx < eng->store.count && slot < FX_MAX_CHAIN) {
                     struct chain_slot *cs = &eng->store.chains[idx];
-                    u16 *dst = slot ? cs->knobs2 : cs->knobs1;
+                    u16 *dst = cs->knobs[slot];
                     u32 k;
-                    for (k = 0; k < 15u; k++) {
+                    for (k = 0u; k < 15u; k++) {
                         u16 msb = sx[7u + k * 2u] & 0x7Fu;
                         u16 lsb = sx[8u + k * 2u] & 0x07u;
                         u16 val = (u16)((msb << 3) | lsb);
                         dst[k] = val;
-                        if (idx == eng->ctx.bank) {
+                        if (idx == eng->ctx[0].bank) {
                             eng->knob_fx[slot][k] = val;
                             eng->fx_locked_mask[slot] &= (u16)~(1u << k);
                         }
                     }
-                    cs->flags |= slot ? CHAIN_FLAG_HAS_K2 : CHAIN_FLAG_HAS_K1;
+                    cs->has_knobs_mask |= (u8)(1u << slot);
                     chain_store_update_crc(&eng->store);
                     eng->store_dirty = 1u;
                 }
@@ -1797,25 +2009,17 @@ static void process_midi_in(struct engine_state *eng)
             u32 slot = cc - 20u;
             u16 ui_mask = focused_ui_mask(eng, &eng->cur_bank);
             u16 new_val;
+            u32 s;
             if (!(eng->midi_override_mask & (u16)(1u << slot))) {
                 eng->midi_phys_anchor[slot] = eng->knob_phys[slot];
             }
             eng->midi_override_mask |= (u16)(1u << slot);
             new_val = (u16)((val << 3) | (val >> 4));
             eng->knob_val[slot] = new_val;
-            if (slot == KNOB_MASTER) {
-                eng->knob_fx[0][slot] = new_val;
-                eng->knob_fx[1][slot] = new_val;
-                eng->fx_locked_mask[0] &= (u16)~(1u << slot);
-                eng->fx_locked_mask[1] &= (u16)~(1u << slot);
-            } else {
-                if (eng->knob_focus & 1u) {
-                    eng->knob_fx[0][slot] = new_val;
-                    eng->fx_locked_mask[0] &= (u16)~(1u << slot);
-                }
-                if (eng->knob_focus & 2u) {
-                    eng->knob_fx[1][slot] = new_val;
-                    eng->fx_locked_mask[1] &= (u16)~(1u << slot);
+            for (s = 0u; s < FX_MAX_CHAIN; s++) {
+                if (slot == KNOB_MASTER || (eng->knob_focus & (u8)(1u << s))) {
+                    eng->knob_fx[s][slot] = new_val;
+                    eng->fx_locked_mask[s] &= (u16)~(1u << slot);
                 }
             }
             if (eng->halves > CAL_HALVES + 1u && (ui_mask & (u16)(1u << slot))) {
@@ -1827,49 +2031,43 @@ static void process_midi_in(struct engine_state *eng)
         } else if (cc >= 52u && cc <= 66u) {
             u32 slot = cc - 52u;
             u16 new_val;
+            u32 s;
             if (!(eng->midi_override_mask & (u16)(1u << slot))) {
                 eng->midi_phys_anchor[slot] = eng->knob_phys[slot];
             }
             eng->midi_override_mask |= (u16)(1u << slot);
             new_val = (u16)((eng->knob_val[slot] & ~7u) | (val & 7u));
             eng->knob_val[slot] = new_val;
-            if (slot == KNOB_MASTER) {
-                eng->knob_fx[0][slot] = new_val;
-                eng->knob_fx[1][slot] = new_val;
-                eng->fx_locked_mask[0] &= (u16)~(1u << slot);
-                eng->fx_locked_mask[1] &= (u16)~(1u << slot);
-            } else {
-                if (eng->knob_focus & 1u) {
-                    eng->knob_fx[0][slot] = new_val;
-                    eng->fx_locked_mask[0] &= (u16)~(1u << slot);
-                }
-                if (eng->knob_focus & 2u) {
-                    eng->knob_fx[1][slot] = new_val;
-                    eng->fx_locked_mask[1] &= (u16)~(1u << slot);
+            for (s = 0u; s < FX_MAX_CHAIN; s++) {
+                if (slot == KNOB_MASTER || (eng->knob_focus & (u8)(1u << s))) {
+                    eng->knob_fx[s][slot] = new_val;
+                    eng->fx_locked_mask[s] &= (u16)~(1u << slot);
                 }
             }
         } else if (cc == 102u) {
             if (val < eng->store.count) {
                 bank_activate(eng, val, 1u);
                 eng->bank_switches++;
-                eng->ctx.popup_seg = eng->cur_bank.seg;
-                eng->ctx.popup_t   = 900u;
+                eng->ctx[0].popup_seg = eng->cur_bank.seg;
+                eng->ctx[0].popup_t   = 900u;
             }
         } else if (cc == 103u) {
-            if (val == 0u) {
-                eng->ctx.bypassed = 0u;
-            } else if (val == 1u) {
-                eng->ctx.bypassed = 1u;
-            } else if (val == 2u) {
-                if (eng->cur_bank.process2 != 0) eng->ctx2.bypassed = 0u;
-            } else if (val == 3u) {
-                if (eng->cur_bank.process2 != 0) eng->ctx2.bypassed = 1u;
+            u32 s;
+            if (val < FX_MAX_CHAIN * 2u) {
+                s = val >> 1;
+                if (eng->cur_bank.slots[s].process != 0) {
+                    eng->ctx[s].bypassed = (u8)(val & 1u);
+                }
             } else if (val == 63u) {
-                eng->ctx.bypassed = 0u;
-                if (eng->cur_bank.process2 != 0) eng->ctx2.bypassed = 0u;
+                for (s = 0u; s < FX_MAX_CHAIN; s++) {
+                    if (eng->cur_bank.slots[s].process != 0) {
+                        eng->ctx[s].bypassed = 0u;
+                    }
+                }
             } else if (val >= 64u) {
-                eng->ctx.bypassed = 1u;
-                eng->ctx2.bypassed = 1u;
+                for (s = 0u; s < FX_MAX_CHAIN; s++) {
+                    eng->ctx[s].bypassed = 1u;
+                }
             }
         } else if (cc == 104u) {
             if (val < 4u) dispatch_footswitch_tap(eng, val);
@@ -1882,7 +2080,7 @@ static void process_midi_in(struct engine_state *eng)
                 eng->midi_override_mask &= (u16)~(1u << val);
             }
         } else if (cc == 107u) {
-            if (val >= 1u && val <= 3u) {
+            if (val >= 1u && val <= FX_FOCUS_ALL) {
                 set_knob_focus_ex(eng, (u8)val, 0);
             }
         }
@@ -1983,10 +2181,19 @@ static void check_escape_combos(struct engine_state *eng)
 
 static void scan_footswitches(struct engine_state *eng)
 {
+    u32 s;
+    int any_on = 0;
+
     debounce_footswitches(eng);
 
-    if (!eng->ctx.bypassed || (eng->cur_bank.process2 && !eng->ctx2.bypassed)) {
-        if (eng->ctx.bank < FX_MAX_BANKS) eng->on_halves[eng->ctx.bank]++;
+    for (s = 0u; s < FX_MAX_CHAIN; s++) {
+        if (eng->cur_bank.slots[s].process != 0 && !eng->ctx[s].bypassed) {
+            any_on = 1;
+            break;
+        }
+    }
+    if (any_on && eng->ctx[0].bank < FX_MAX_BANKS) {
+        eng->on_halves[eng->ctx[0].bank]++;
     }
     if (eng->halves > CAL_HALVES && !eng->ending) {
         handle_footswitch_actions(eng);
@@ -1998,22 +2205,20 @@ static int action_ring_color(const struct engine_state *eng, u32 slot, u8 act,
                              u32 *r_out, u32 *g_out, u32 *b_out)
 {
     const struct fx_bank *bk = &eng->cur_bank;
-    const struct fx_ctx *c = slot ? &eng->ctx2 : &eng->ctx;
+    const struct fx_ctx *c;
     u32 r = 0u, g = 0u, b = 0u;
 
-    if (act == FX_ACT_NONE) {
+    if (act == FX_ACT_NONE || slot >= FX_MAX_CHAIN) {
         return 0;
     }
-
-    if (slot == 0u) {
-        r = c->rgb[0][0]; g = c->rgb[0][1]; b = c->rgb[0][2];
-        if ((r | g | b) == 0u) {
+    c = &eng->ctx[slot];
+    r = c->rgb[0]; g = c->rgb[1]; b = c->rgb[2];
+    if ((r | g | b) == 0u) {
+        if (slot == 0u) {
             r = bk->rgb[0]; g = bk->rgb[1]; b = bk->rgb[2];
-        }
-    } else {
-        r = c->rgb[0][0]; g = c->rgb[0][1]; b = c->rgb[0][2];
-        if ((r | g | b) == 0u) {
-            r = 8u; g = 48u; b = 48u;
+        } else {
+            const u8 *def = SLOT_DEFAULT_RGB[slot % 5u];
+            r = def[0]; g = def[1]; b = def[2];
         }
     }
 
@@ -2023,14 +2228,14 @@ static int action_ring_color(const struct engine_state *eng, u32 slot, u8 act,
             g = g ? (g >> 3 ? g >> 3 : 4u) : 0u;
             b = b ? (b >> 3 ? b >> 3 : 4u) : 0u;
         }
-        if (bk->process2 != 0 && eng->knob_focus == (u8)(slot + 1u) && ((eng->halves >> 7) & 1u)) {
+        if (bk->slot_count > 1u && eng->knob_focus == (u8)(1u << slot) && ((eng->halves >> 7) & 1u)) {
             r >>= 3; g >>= 3; b >>= 3;
         }
         *r_out = r; *g_out = g; *b_out = b;
         return 1;
     }
     if (act == FX_ACT_FOCUS) {
-        if (bk->process2 != 0 && eng->knob_focus == (u8)(slot + 1u)) {
+        if (bk->slot_count > 1u && eng->knob_focus == (u8)(1u << slot)) {
             if ((eng->halves >> 7) & 1u) {
                 r >>= 3; g >>= 3; b >>= 3;
             }
@@ -2039,10 +2244,10 @@ static int action_ring_color(const struct engine_state *eng, u32 slot, u8 act,
         }
         return 0;
     }
-    if (act >= FX_ACT_TAP_A && act <= FX_ACT_HOLD_D) {
-        if (!c->bypassed) {
-            u32 v = (act >= FX_ACT_HOLD_A) ? (u32)(act - FX_ACT_HOLD_A) : (u32)(act - FX_ACT_TAP_A);
-            r = c->rgb[v][0]; g = c->rgb[v][1]; b = c->rgb[v][2];
+    if (act >= FX_ACT_CUSTOM_BASE) {
+        u32 idx = (u32)(act - FX_ACT_CUSTOM_BASE);
+        if (!c->bypassed && idx < FX_MAX_ACTIONS) {
+            r = c->act_rgb[idx][0]; g = c->act_rgb[idx][1]; b = c->act_rgb[idx][2];
             if ((r | g | b) != 0u) {
                 *r_out = r; *g_out = g; *b_out = b;
                 return 1;
@@ -2072,38 +2277,41 @@ static void update_rings(struct engine_state *eng)
     for (i = 0; i < NLED * 3u; i++) {
         eng->rgb_frame[i] = 0;
     }
-    if (!eng->ending && eng->ctx.bank < eng->store.count) {
+    if (!eng->ending && eng->ctx[0].bank < eng->store.count) {
         const struct fx_bank *bk = &eng->cur_bank;
-        const struct chain_slot *cs = &eng->store.chains[eng->ctx.bank];
+        const struct chain_slot *cs = &eng->store.chains[eng->ctx[0].bank];
         int all_none = 1;
         u32 btn;
-        for (btn = 0; btn < 4u; btn++) {
-            u8 t0 = FX_BTN_TAP(cs->btn_map[0][btn]);
-            u8 h0 = FX_BTN_HOLD(cs->btn_map[0][btn]);
-            u8 t1 = (bk->process2 != 0) ? FX_BTN_TAP(cs->btn_map[1][btn]) : (u8)FX_ACT_NONE;
-            u8 h1 = (bk->process2 != 0) ? FX_BTN_HOLD(cs->btn_map[1][btn]) : (u8)FX_ACT_NONE;
-            u32 r = 0u, g = 0u, b = 0u;
+        for (btn = 0u; btn < 4u; btn++) {
+            u32 r = 0u, g = 0u, b = 0u, s;
             int got = 0;
+            int blink_focus = 0;
 
-            if (t0 || h0 || t1 || h1) {
-                all_none = 0;
+            for (s = 0u; s < FX_MAX_CHAIN; s++) {
+                u8 t, h;
+                if (bk->slots[s].process == 0) continue;
+                t = FX_BTN_TAP(cs->btn_map[s][btn]);
+                h = FX_BTN_HOLD(cs->btn_map[s][btn]);
+                if (t || h) all_none = 0;
+                if (!got && action_ring_color(eng, s, t, &r, &g, &b)) got = 1;
+                if (h == FX_ACT_FOCUS && eng->knob_focus == (u8)(1u << s)) blink_focus = 1;
             }
-            if (!got && action_ring_color(eng, 0u, t0, &r, &g, &b)) got = 1;
-            if (!got && action_ring_color(eng, 1u, t1, &r, &g, &b)) got = 1;
-            if (!got && action_ring_color(eng, 0u, h0, &r, &g, &b)) got = 1;
-            if (!got && action_ring_color(eng, 1u, h1, &r, &g, &b)) got = 1;
-
-            if (got && ((eng->halves >> 7) & 1u) && bk->process2 != 0) {
-                if ((h0 == FX_ACT_FOCUS && eng->knob_focus == 1u)
-                    || (h1 == FX_ACT_FOCUS && eng->knob_focus == 2u)) {
-                    r >>= 3; g >>= 3; b >>= 3;
+            if (!got) {
+                for (s = 0u; s < FX_MAX_CHAIN; s++) {
+                    u8 h;
+                    if (bk->slots[s].process == 0) continue;
+                    h = FX_BTN_HOLD(cs->btn_map[s][btn]);
+                    if (!got && action_ring_color(eng, s, h, &r, &g, &b)) got = 1;
                 }
+            }
+            if (got && ((eng->halves >> 7) & 1u) && bk->slot_count > 1u && blink_focus) {
+                r >>= 3; g >>= 3; b >>= 3;
             }
             if (got) {
                 set_ring(eng->rgb_frame, btn, r, g, b);
             }
         }
-        if (all_none && bk->process != 0 && !eng->ctx.bypassed) {
+        if (all_none && bk->slots[0].process != 0 && !eng->ctx[0].bypassed) {
             set_ring(eng->rgb_frame, 0u, bk->rgb[0], bk->rgb[1], bk->rgb[2]);
         }
     }
@@ -2119,19 +2327,31 @@ static void update_rings(struct engine_state *eng)
 static void update_panel(struct engine_state *eng)
 {
     const struct fx_bank *bk = &eng->cur_bank;
-    u32 word, seg, i;
+    u32 word, seg, i, s;
 
     if (eng->halves <= CAL_HALVES) {
         word = 0;
     } else if (eng->ending) {
         word = PANEL_LED_STATUS;
     } else {
-        if (eng->ctx.popup_t || eng->ctx2.popup_t) {
-            int use2 = (eng->ctx2.popup_t != 0u) && (eng->ctx.popup_t == 0u || eng->knob_focus == 2u);
-            if (eng->ctx.popup_t)  eng->ctx.popup_t--;
-            if (eng->ctx2.popup_t) eng->ctx2.popup_t--;
+        int any_popup = 0;
+        u32 pop_slot = 0u;
+        for (s = 0u; s < FX_MAX_CHAIN; s++) {
+            if (eng->ctx[s].popup_t) {
+                if (!any_popup || (eng->knob_focus & (u8)(1u << s))) {
+                    pop_slot = s;
+                }
+                any_popup = 1;
+            }
+        }
+        if (any_popup) {
+            seg = eng->ctx[pop_slot].popup_seg;
+            any_popup = 0;
+            for (s = 0u; s < FX_MAX_CHAIN; s++) {
+                if (eng->ctx[s].popup_t) eng->ctx[s].popup_t--;
+                if (eng->ctx[s].popup_t) any_popup = 1;
+            }
             eng->show_timer = 0;
-            seg = use2 ? eng->ctx2.popup_seg : eng->ctx.popup_seg;
             if (eng->show_has_knob) {
                 word = (1u << SLOT_LIGHT[eng->show_slot]) | PANEL_LED_KNOB | (seg << 16);
             } else {
@@ -2141,26 +2361,31 @@ static void update_panel(struct engine_state *eng)
                     if (mask & (u16)(1u << i)) word |= 1u << SLOT_LIGHT[i];
                 }
             }
-            if (eng->ctx.popup_t == 0u && eng->ctx2.popup_t == 0u) eng->show_has_knob = 0u;
+            if (!any_popup) eng->show_has_knob = 0u;
         } else if (eng->show_timer) {
-            u16 val = (bk->process2 != 0 && eng->knob_focus == 2u)
-                      ? eng->knob_fx[1][eng->show_slot]
-                      : (bk->process2 != 0 && eng->knob_focus == 1u)
-                        ? eng->knob_fx[0][eng->show_slot]
-                        : eng->knob_val[eng->show_slot];
+            u32 ds = first_focused_slot(eng, bk);
+            u16 val = (bk->slot_count > 1u && (eng->knob_focus & (u8)(eng->knob_focus - 1u)) == 0u)
+                      ? eng->knob_fx[ds][eng->show_slot]
+                      : eng->knob_val[eng->show_slot];
             eng->show_timer--;
             seg  = DIG[(u32)val * 10u / 1024u];
             word = (1u << SLOT_LIGHT[eng->show_slot]) | PANEL_LED_KNOB | (seg << 16);
             if (eng->show_timer == 0u) eng->show_has_knob = 0u;
         } else {
-            int both_byp = eng->ctx.bypassed && (!bk->process2 || eng->ctx2.bypassed);
-            seg = both_byp ? SEG_DASH : bk->seg;
+            int all_byp = 1;
+            for (s = 0u; s < FX_MAX_CHAIN; s++) {
+                if (bk->slots[s].process != 0 && !eng->ctx[s].bypassed) {
+                    all_byp = 0;
+                    break;
+                }
+            }
+            seg = all_byp ? SEG_DASH : bk->seg;
             if (eng->clip_hold) {
                 eng->clip_hold--;
                 seg |= SEG_DOT;
             }
             word = PANEL_LED_BANK | (seg << 16);
-            if (!both_byp) {
+            if (!all_byp) {
                 u16 mask = focused_ui_mask(eng, bk);
                 for (i = 0; i < 15u; i++) {
                     if (mask & (u16)(1u << i)) word |= 1u << SLOT_LIGHT[i];
@@ -2213,10 +2438,18 @@ static void publish_status(struct engine_state *eng)
     o[28] = eng->chain_writes;
 
     /* Níveis de áudio, clips e estado de boot */
-    o[29] = (u32)eng->peak_in;
-    o[30] = (u32)eng->peak_out;
-    o[31] = eng->clips;
-    o[32] = eng->ctx.bypassed ? 0u : (1u << eng->ctx.bank);
+    {
+        u32 s, any_on = 0u, byp_mask = 0u;
+        for (s = 0u; s < FX_MAX_CHAIN; s++) {
+            if (eng->cur_bank.slots[s].process != 0 && !eng->ctx[s].bypassed) any_on = 1u;
+            if (eng->ctx[s].bypassed) byp_mask |= (1u << s);
+        }
+        o[29] = (u32)eng->peak_in;
+        o[30] = (u32)eng->peak_out;
+        o[31] = eng->clips;
+        o[32] = any_on ? (1u << eng->ctx[0].bank) : 0u;
+        o[46] = (u32)eng->ctx[0].bank | (byp_mask << 4);
+    }
     o[34] = eng->rx_halves;
     o[35] = eng->rx_dead;
     o[36] = boot_rst;
@@ -2238,10 +2471,9 @@ static void publish_status(struct engine_state *eng)
     o[53] = tg_usb.uac_tx_pkts;
 
     /* Banco ativo e variáveis de debug expostas pelo efeito */
-    o[46] = (u32)eng->ctx.bank | ((u32)eng->ctx.bypassed << 4);
     o[47] = eng->bank_switches;
     for (i = 0; i < 4u; i++) {
-        o[48u + i] = eng->ctx.dbg[i];
+        o[48u + i] = eng->ctx[0].dbg[i];
     }
 
     /* Valores filtrados atuais dos 16 knobs */
@@ -2265,6 +2497,9 @@ static void publish_status(struct engine_state *eng)
     o[89] = eng->flash_boot_rc;
     o[90] = eng->flash_save_rc;
     o[91] = eng->flash_save_cnt;
+    o[92] = (u32)eng->ram_overflow_mask
+          | ((u32)FX_MAX_CHAIN << 8)
+          | ((eng->ram_ovf_rejects & 0xFFFFu) << 16);
 }
 
 void tg_cstart(void)
@@ -2388,21 +2623,21 @@ void tg_main(void)
         }
 
         if (eng->halves == CAL_HALVES + 1u) {
-            const struct chain_slot *cs0 = &eng->store.chains[eng->ctx.bank];
-            for (i = 0; i < 16u; i++) {
-                if (!(cs0->flags & CHAIN_FLAG_HAS_K1)) {
-                    eng->knob_fx[0][i]     = eng->knob_val[i];
-                    eng->knob_last_ctrl[i] = eng->knob_val[i];
+            const struct chain_slot *cs0 = &eng->store.chains[eng->ctx[0].bank];
+            u32 s, ds = first_focused_slot(eng, &eng->cur_bank);
+            for (s = 0u; s < FX_MAX_CHAIN; s++) {
+                if (!(cs0->has_knobs_mask & (u8)(1u << s))) {
+                    for (i = 0u; i < 16u; i++) {
+                        eng->knob_fx[s][i]        = eng->knob_val[i];
+                        eng->knob_last_ctrl[s][i] = eng->knob_val[i];
+                    }
                 }
-                if (!(cs0->flags & CHAIN_FLAG_HAS_K2)) {
-                    eng->knob_fx[1][i]      = eng->knob_val[i];
-                    eng->knob_last_ctrl2[i] = eng->knob_val[i];
-                }
-                eng->knob_shown[i] = (eng->knob_focus == 2u) ? eng->knob_fx[1][i] : eng->knob_fx[0][i];
+                eng->ctx[s].knob_changed = eng->cur_bank.slots[s].knobs;
+            }
+            for (i = 0u; i < 16u; i++) {
+                eng->knob_shown[i] = eng->knob_fx[ds][i];
             }
             eng->master_g = ((s32)eng->knob_fx[0][KNOB_MASTER] * 8) << 8;
-            eng->ctx.knob_changed = eng->cur_bank.knobs;
-            eng->ctx2.knob_changed = eng->cur_bank.knobs2;
             eng->idle_cal_avg = eng->idle_cal_sum / (CAL_HALVES - 9u);
             STAT[15] = eng->idle_cal_avg;
         } else {

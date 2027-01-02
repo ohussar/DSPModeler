@@ -234,34 +234,39 @@ static inline s32 allpass_process(s32 *buf, u32 len, u32 *index_ptr, s32 input)
     return output;
 }
 
-/* Atualiza as cores dos 4 anéis RGB conforme o estado atual de cada submódulo. */
+/* Atualiza a cor principal do pedal e as cores individuais de cada ação registrada. */
 static void posthaze_update_rings(struct fx_ctx *ctx, const struct posthaze_state *st)
 {
-    /* Anel A: azul nebuloso normal ou magenta quando Wet-Only está ativo */
+    /* Cor principal: azul nebuloso normal ou magenta quando Wet-Only está ativo */
     if (st->wet_only_enabled) {
-        ctx->rgb[0][0] = 56u; ctx->rgb[0][1] = 8u;  ctx->rgb[0][2] = 48u;
+        fx_set_rgb(ctx, 56u, 8u, 48u);
+        fx_set_act_rgb(ctx, POSTHAZE_ACT_WET_ONLY, 56u, 8u, 48u);
     } else {
-        ctx->rgb[0][0] = 16u; ctx->rgb[0][1] = 36u; ctx->rgb[0][2] = 64u;
+        fx_set_rgb(ctx, 16u, 36u, 64u);
+        fx_set_act_rgb(ctx, POSTHAZE_ACT_WET_ONLY, 0u, 0u, 0u);
     }
-    /* Anel B: rosa quente quando o Drone infinito está congelado */
+    /* Drone: rosa quente quando congelado */
     if (st->drone_enabled) {
-        ctx->rgb[1][0] = 64u; ctx->rgb[1][1] = 18u; ctx->rgb[1][2] = 40u;
+        fx_set_act_rgb(ctx, POSTHAZE_ACT_DRONE, 64u, 18u, 40u);
     } else {
-        ctx->rgb[1][0] = 0u;  ctx->rgb[1][1] = 0u;  ctx->rgb[1][2] = 0u;
+        fx_set_act_rgb(ctx, POSTHAZE_ACT_DRONE, 0u, 0u, 0u);
     }
-    /* Anel C: ciano brilhante em feedback infinito, azul quando eco ligado */
+    /* Eco e Eco infinito: ciano brilhante em feedback infinito, azul quando eco ligado */
     if (st->echo_enabled && st->echo_infinite_enabled) {
-        ctx->rgb[2][0] = 20u; ctx->rgb[2][1] = 56u; ctx->rgb[2][2] = 64u;
+        fx_set_act_rgb(ctx, POSTHAZE_ACT_ECHO, 20u, 56u, 64u);
+        fx_set_act_rgb(ctx, POSTHAZE_ACT_ECHO_INF, 20u, 56u, 64u);
     } else if (st->echo_enabled) {
-        ctx->rgb[2][0] = 6u;  ctx->rgb[2][1] = 20u; ctx->rgb[2][2] = 56u;
+        fx_set_act_rgb(ctx, POSTHAZE_ACT_ECHO, 6u, 20u, 56u);
+        fx_set_act_rgb(ctx, POSTHAZE_ACT_ECHO_INF, 0u, 0u, 0u);
     } else {
-        ctx->rgb[2][0] = 0u;  ctx->rgb[2][1] = 0u;  ctx->rgb[2][2] = 0u;
+        fx_set_act_rgb(ctx, POSTHAZE_ACT_ECHO, 0u, 0u, 0u);
+        fx_set_act_rgb(ctx, POSTHAZE_ACT_ECHO_INF, 0u, 0u, 0u);
     }
-    /* Anel D: violeta quando as vozes de cordas estão ligadas */
+    /* Cordas: violeta quando ligado */
     if (st->strings_enabled) {
-        ctx->rgb[3][0] = 32u; ctx->rgb[3][1] = 14u; ctx->rgb[3][2] = 60u;
+        fx_set_act_rgb(ctx, POSTHAZE_ACT_STRINGS, 32u, 14u, 60u);
     } else {
-        ctx->rgb[3][0] = 0u;  ctx->rgb[3][1] = 0u;  ctx->rgb[3][2] = 0u;
+        fx_set_act_rgb(ctx, POSTHAZE_ACT_STRINGS, 0u, 0u, 0u);
     }
 }
 
@@ -320,58 +325,43 @@ void posthaze_init(struct fx_ctx *ctx)
     posthaze_update_rings(ctx, st);
 }
 
-void posthaze_on_tap(struct fx_ctx *ctx, u32 button)
+void posthaze_act_drone(struct fx_ctx *ctx)
 {
     struct posthaze_state *st = (struct posthaze_state *)ctx->state;
-    switch (button) {
-    case FX_BTN_A:
-        ctx->bypassed ^= 1u;
-        break;
-    case FX_BTN_B:
-        if (!ctx->bypassed) posthaze_toggle_drone(ctx, st);
-        break;
-    case FX_BTN_C:
-        if (!ctx->bypassed) {
-            st->echo_enabled ^= 1u;
-            if (!st->echo_enabled) st->echo_infinite_enabled = 0u;
-            posthaze_update_rings(ctx, st);
-        }
-        break;
-    case FX_BTN_D:
-        if (!ctx->bypassed) {
-            st->strings_enabled ^= 1u;
-            posthaze_update_rings(ctx, st);
-        }
-        break;
-    default:
-        break;
-    }
+    posthaze_toggle_drone(ctx, st);
 }
 
-void posthaze_on_hold(struct fx_ctx *ctx, u32 button)
+void posthaze_act_echo(struct fx_ctx *ctx)
 {
     struct posthaze_state *st = (struct posthaze_state *)ctx->state;
-    switch (button) {
-    case FX_BTN_A:
-        st->wet_only_enabled ^= 1u;
-        break;
-    case FX_BTN_B:
-        posthaze_toggle_drone(ctx, st);
-        return;
-    case FX_BTN_C:
-        if (st->echo_enabled) {
-            st->echo_infinite_enabled ^= 1u;
-        } else {
-            st->echo_enabled = 1u;
-            st->echo_infinite_enabled = 1u;
-        }
-        break;
-    case FX_BTN_D:
-        st->strings_enabled ^= 1u;
-        break;
-    default:
-        return;
+    st->echo_enabled ^= 1u;
+    if (!st->echo_enabled) st->echo_infinite_enabled = 0u;
+    posthaze_update_rings(ctx, st);
+}
+
+void posthaze_act_echo_infinite(struct fx_ctx *ctx)
+{
+    struct posthaze_state *st = (struct posthaze_state *)ctx->state;
+    if (st->echo_enabled) {
+        st->echo_infinite_enabled ^= 1u;
+    } else {
+        st->echo_enabled = 1u;
+        st->echo_infinite_enabled = 1u;
     }
+    posthaze_update_rings(ctx, st);
+}
+
+void posthaze_act_strings(struct fx_ctx *ctx)
+{
+    struct posthaze_state *st = (struct posthaze_state *)ctx->state;
+    st->strings_enabled ^= 1u;
+    posthaze_update_rings(ctx, st);
+}
+
+void posthaze_act_wet_only(struct fx_ctx *ctx)
+{
+    struct posthaze_state *st = (struct posthaze_state *)ctx->state;
+    st->wet_only_enabled ^= 1u;
     posthaze_update_rings(ctx, st);
 }
 

@@ -70,25 +70,13 @@ void distortion_process(struct fx_ctx *ctx, s32 *left_buf, s32 *right_buf, u32 n
     }
 }
 
-void distortion_on_tap(struct fx_ctx *ctx, u32 button)
+void distortion_act_octave(struct fx_ctx *ctx)
 {
     struct distortion_state *st = (struct distortion_state *)ctx->state;
-    if (button == FX_BTN_B) {
-        st->octave_on ^= 1;
-        if (st->octave_on) {
-            ctx->rgb[1][0] = 64;
-            ctx->rgb[1][1] = 24;
-            ctx->rgb[1][2] = 0;
-        } else {
-            ctx->rgb[1][0] = 0;
-            ctx->rgb[1][1] = 0;
-            ctx->rgb[1][2] = 0;
-        }
+    st->octave_on ^= 1;
+    if (st->octave_on) {
+        fx_set_act_rgb(ctx, 0u, (u8)(64), (u8)(24), (u8)(0));
+    } else {
+        fx_set_act_rgb(ctx, 0u, (u8)(0), (u8)(0), (u8)(0));
     }
-}
-
-void distortion_on_hold(struct fx_ctx *ctx, u32 button)
-{
-    (void)ctx;
-    (void)button;
 }

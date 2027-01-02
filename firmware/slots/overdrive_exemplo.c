@@ -46,14 +46,3 @@ void overdrive_exemplo_process(struct fx_ctx *ctx, s32 *left_buf, s32 *right_buf
         right_buf[i] = y;
     }
 }
-
-void overdrive_exemplo_on_tap(struct fx_ctx *ctx, u32 button)
-{
-    if (button == FX_BTN_A) ctx->bypassed ^= 1u;
-}
-
-void overdrive_exemplo_on_hold(struct fx_ctx *ctx, u32 button)
-{
-    (void)ctx;
-    (void)button;
-}

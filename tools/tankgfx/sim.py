@@ -47,7 +47,9 @@ class Ctx(object):
         self.knob_changed = 0
         self.bank = 0
         self.bypassed = 0
-        self.rgb = [[0, 0, 0] for _ in range(4)]
+        self.rgb = [0, 0, 0]
+        self.act_rgb = [[0, 0, 0] for _ in range(fixed.FX_MAX_ACTIONS)]
+        self._cur_action_idx = -1
         self.popup_t = 0
         self.popup_seg = 0
         self.dbg = [0, 0, 0, 0]
@@ -272,6 +274,13 @@ def run_effect(mod, samples, knobs=None, sweeps=None, events=None, master=None, 
     if hasattr(mod, "init"):
         mod.init(ctx)
 
+    actions = []
+    for attr in dir(mod):
+        obj = getattr(mod, attr, None)
+        if callable(obj) and hasattr(obj, "_tg_action_id"):
+            actions.append((obj._tg_action_id, obj))
+    action_map = {aid: (idx, fn) for idx, (aid, fn) in enumerate(actions)}
+
     clips = 0
     t0 = time.time()
     try:
@@ -280,12 +289,24 @@ def run_effect(mod, samples, knobs=None, sweeps=None, events=None, master=None, 
             for (k, a, z) in (sweeps or []):
                 ctx.knob[k] = int(round(a + (z - a) * b / float(max(1, nblocks - 1))))
             while pending and pending[0][0] <= t:
-                _, kind, btn = pending.pop(0)
-                fn = getattr(mod, "on_tap" if kind == "tap" else "on_hold", None)
-                if fn is not None:
-                    fn(ctx, btn)
-                elif kind == "tap" and btn == 0:
+                ev = pending.pop(0)
+                act = ev[1] if len(ev) == 2 else ev[2]
+                if act == "bypass" or act == 1:
                     ctx.bypassed ^= 1
+                elif not ctx.bypassed:
+                    if isinstance(act, str) and act.lower() in action_map:
+                        aidx, afn = action_map[act.lower()]
+                        ctx._cur_action_idx = aidx
+                        try:
+                            afn(ctx)
+                        finally:
+                            ctx._cur_action_idx = -1
+                    elif isinstance(act, int) and 0 <= act < len(actions):
+                        ctx._cur_action_idx = act
+                        try:
+                            actions[act][1](ctx)
+                        finally:
+                            ctx._cur_action_idx = -1
 
             i0 = b * BLOCK
             dry_l = sig_l[i0:i0 + BLOCK]

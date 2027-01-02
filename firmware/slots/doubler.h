@@ -14,7 +14,5 @@
 void doubler_init(struct fx_ctx *ctx);
 void doubler_control(struct fx_ctx *ctx);
 void doubler_process(struct fx_ctx *ctx, s32 *left_buf, s32 *right_buf, u32 num_frames);
-void doubler_on_tap(struct fx_ctx *ctx, u32 button);
-void doubler_on_hold(struct fx_ctx *ctx, u32 button);
 
 #endif

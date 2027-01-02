@@ -14,7 +14,5 @@
 void bingus_init(struct fx_ctx *ctx);
 void bingus_control(struct fx_ctx *ctx);
 void bingus_process(struct fx_ctx *ctx, s32 *left_buf, s32 *right_buf, u32 num_frames);
-void bingus_on_tap(struct fx_ctx *ctx, u32 button);
-void bingus_on_hold(struct fx_ctx *ctx, u32 button);
 
 #endif

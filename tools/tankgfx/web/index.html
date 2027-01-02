@@ -21,6 +21,7 @@
     --sans: "Segoe UI", system-ui, -apple-system, sans-serif;
   }
   * { box-sizing: border-box; }
+  html { scrollbar-gutter: stable; }
   body {
     margin: 0;
     background: var(--bg);
@@ -115,7 +116,7 @@
   main {
     max-width: 1280px;
     margin: 0 auto;
-    padding: 16px 18px 28px;
+    padding: 16px 18px 30vh;
   }
   .view-panel { display: flex; flex-direction: column; gap: 14px; }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -148,7 +149,7 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 8px 12px;
+    padding: 7px 12px;
     border-radius: 9px;
     background: var(--panel-2);
     border: 1px solid var(--border);
@@ -162,6 +163,38 @@
     background: #1a2a42;
     box-shadow: 0 0 0 1px rgba(76, 154, 255, 0.3);
   }
+  .chain-tab-info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+  }
+  .chain-tab-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 8px;
+  }
+  .chain-pedal-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  }
+  .chain-name-input {
+    width: 150px;
+    padding: 4px 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+    background: #0a0d13;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .chain-name-input:focus { border-color: var(--accent); outline: none; }
   .ring-dot {
     width: 11px;
     height: 11px;
@@ -227,6 +260,7 @@
     align-items: flex-start;
     justify-content: center;
     gap: 0;
+    row-gap: 14px;
     padding: 18px 16px 14px;
     background: #10151e;
     border: 1px solid var(--border);
@@ -284,6 +318,49 @@
     gap: 10px;
     width: 176px;
     flex-shrink: 0;
+    transition: opacity .15s ease, transform .15s ease;
+  }
+  .chain-pedal-col.dragging {
+    opacity: .42;
+    transform: scale(.97);
+  }
+  .chain-pedal-col.drag-over .mini-pedal {
+    outline: 2px dashed var(--accent);
+    outline-offset: 5px;
+    transform: translateY(-3px);
+  }
+  .chain-add-pedal-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 84px;
+    flex-shrink: 0;
+  }
+  .chain-add-pedal-btn {
+    width: 76px;
+    height: 152px;
+    border: 2px dashed var(--border);
+    background: transparent;
+    color: var(--muted);
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color .12s ease, color .12s ease, background .12s ease;
+  }
+  .chain-add-pedal-btn:hover {
+    border-color: var(--accent);
+    color: var(--text);
+    background: rgba(76, 154, 255, .06);
+  }
+  .chain-add-pedal-btn .plus {
+    font-size: 20px;
+    line-height: 1;
   }
   .mini-pedal {
     position: relative;
@@ -311,14 +388,64 @@
     text-align: center;
     padding: 10px;
     line-height: 1.3;
+    cursor: pointer;
+    transition: border-color .12s, color .12s, background .12s;
+  }
+  .mini-pedal.empty:hover {
+    border-color: var(--accent);
+    color: var(--text);
+    background: rgba(59, 130, 246, 0.12);
+  }
+  .mini-pedal.pickable {
+    cursor: pointer;
+    position: relative;
+  }
+  .mini-pedal.pickable:hover {
+    transform: translateY(-3px) scale(1.03);
+    filter: brightness(1.06);
+    outline: 2px solid rgba(76, 154, 255, 0.75);
+    outline-offset: 2px;
   }
   .mini-pedal.focused {
     outline: 2px solid var(--accent);
     outline-offset: 4px;
   }
+  .mini-pedal-rm {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid #3c4a66;
+    background: #141a26;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 3;
+    opacity: 0.85;
+    transition: background .12s, color .12s, border-color .12s, opacity .12s;
+  }
+  .mini-pedal-rm:hover {
+    background: #ef4444;
+    border-color: #b91c1c;
+    color: #fff;
+    opacity: 1;
+  }
+  .mini-pedal.draggable {
+    cursor: grab;
+  }
+  .mini-pedal.draggable:active {
+    cursor: grabbing;
+  }
   .mini-pedal-knobs {
     width: 100%;
-    height: 36px;
+    height: 42px;
     display: block;
     flex-shrink: 0;
   }
@@ -382,13 +509,221 @@
     gap: 5px;
     width: 100%;
   }
-  .chain-select-row select {
+  .chain-select-row .chain-picker-btn {
     flex: 1;
     min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 5px 7px;
     font-size: 12px;
-    padding: 5px 6px;
+    text-align: left;
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .chain-select-row .chain-picker-btn:hover { border-color: var(--accent); }
+  .chain-select-row .chain-picker-btn .picker-btn-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .chain-select-row .chain-picker-btn .picker-btn-caret {
+    font-size: 10px;
+    color: var(--muted);
+    flex-shrink: 0;
   }
   .chain-select-row button { padding: 4px 7px; flex-shrink: 0; }
+
+  /* Pedal Picker modal inside Chains tab */
+  .pedal-picker-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 900;
+    background: rgba(6, 9, 14, 0.68);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .pedal-picker-overlay.open { display: flex; }
+  .pedal-picker-modal {
+    width: min(760px, 94vw);
+    max-height: min(540px, 82vh);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .pedal-picker-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    background: #10151f;
+  }
+  .pedal-picker-head h3 {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .pedal-picker-search {
+    flex: 1;
+    min-width: 120px;
+    padding: 6px 10px;
+    font-size: 12.5px;
+    background: #0a0d13;
+    color: var(--text);
+    border: 1px solid #2c384f;
+    border-radius: 7px;
+  }
+  .pedal-picker-search:focus { border-color: var(--accent); outline: none; }
+  .pedal-picker-body {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    overflow: hidden;
+  }
+  .pedal-picker-sidebar {
+    width: 152px;
+    flex-shrink: 0;
+    border-right: 1px solid var(--border);
+    background: #0e131c;
+    padding: 10px 8px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .picker-tag-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    cursor: pointer;
+    text-align: left;
+  }
+  .picker-tag-btn:hover {
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .picker-tag-btn.active {
+    color: #fff;
+    background: rgba(59, 130, 246, 0.22);
+    border-color: var(--accent);
+  }
+  .picker-tag-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .picker-tag-count {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  .picker-tag-btn.active .picker-tag-count {
+    background: rgba(59, 130, 246, 0.35);
+    color: #e2e8f0;
+  }
+  .pedal-picker-grid {
+    flex: 1;
+    padding: 12px;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+    gap: 12px;
+    align-content: start;
+  }
+  .picker-pedal-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 8px;
+    background: #10151f;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    cursor: pointer;
+    color: var(--text);
+    transition: transform .1s ease, border-color .12s, background .12s;
+  }
+  .picker-pedal-item:hover {
+    transform: translateY(-2px);
+    border-color: var(--accent);
+    background: #151c2a;
+  }
+  .picker-pedal-item.selected {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.45);
+    background: rgba(59, 130, 246, 0.12);
+  }
+  .mini-pedal.picker-preview {
+    width: 82px;
+    height: 112px;
+    padding: 8px 6px 9px;
+    cursor: pointer;
+    pointer-events: none;
+  }
+  .mini-pedal.picker-preview .mini-pedal-knobs { height: 33px; }
+  .mini-pedal.picker-preview .mini-label { font-size: 8.5px; padding: 2px 4px; }
+  .mini-pedal.picker-preview .mini-fsw { width: 26px; height: 26px; }
+  .picker-pedal-name {
+    font-size: 11.5px;
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.25;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .picker-pedal-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: -4px;
+  }
+  .picker-empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    color: var(--muted);
+    font-size: 12.5px;
+    padding: 28px 12px;
+  }
+  @media (max-width: 600px) {
+    .pedal-picker-body { flex-direction: column; }
+    .pedal-picker-sidebar {
+      width: 100%;
+      flex-direction: row;
+      flex-wrap: wrap;
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+      max-height: 120px;
+    }
+    .picker-tag-btn { width: auto; }
+  }
   .chain-slot-caption {
     font-size: 10px;
     font-weight: 700;
@@ -489,11 +824,12 @@
   .meter-fill.err { background: var(--danger); }
   .meter-sub { font-family: var(--mono); font-size: 10px; color: #71819b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  /* Two Separate Pedal Boxes */
+  /* Separate Pedal Boxes (1..FX_MAX_CHAIN) */
   .pedals-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
     gap: 14px;
+    align-items: start;
   }
   .pedals-grid.single {
     grid-template-columns: 1fr;
@@ -511,6 +847,9 @@
     gap: 12px;
     transition: border-color .15s, opacity .15s;
   }
+  .pedal-box.collapsed { gap: 0; }
+  .pedal-box.collapsed .pedal-head { padding-bottom: 0; border-bottom-color: transparent; }
+  .pedal-box.collapsed .pedal-body { display: none; }
   .pedal-box.bypassed { opacity: .82; }
   .pedal-box.focused { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(76, 154, 255, 0.25); }
   .pedal-head {
@@ -522,8 +861,30 @@
     padding-bottom: 9px;
     border-bottom: 1px solid var(--border);
   }
-  .pedal-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .pedal-title { display: flex; align-items: center; gap: 8px; min-width: 0; cursor: pointer; user-select: none; }
   .pedal-title h3 { margin: 0; font-size: 14.5px; }
+  .pedal-collapse-btn {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border-radius: 6px;
+    background: #151c28;
+    border: 1px solid #28354c;
+    color: var(--muted);
+    font-size: 11px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .pedal-collapse-btn:hover { color: var(--text); border-color: var(--accent); }
+  .pedal-collapsed-meta {
+    display: none;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+  .pedal-box.collapsed .pedal-collapsed-meta { display: inline-block; }
   .pedal-led {
     width: 11px;
     height: 11px;
@@ -620,6 +981,33 @@
     gap: 3px;
     width: 100%;
   }
+  .knob-num-row {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #0a0d13;
+    border: 1px solid #2c384f;
+    border-radius: 6px;
+    padding: 0 5px;
+    max-width: 96px;
+  }
+  .knob-num-row:focus-within { border-color: var(--accent); }
+  .knob-num-row .knob-num {
+    width: 54px;
+    border: none;
+    background: transparent;
+    padding: 3px 2px;
+    outline: none;
+  }
+  .knob-unit-sfx {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--muted);
+    white-space: nowrap;
+    user-select: none;
+    padding-left: 2px;
+  }
   .knob-num {
     width: 72px;
     padding: 3px 5px;
@@ -672,43 +1060,34 @@
     border-top: 1px solid #202838;
   }
 
-  /* Footswitch Press/Hold configurator */
-  .fs-wrap {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-    padding-top: 9px;
-    border-top: 1px solid #202838;
-  }
+  /* Global Footswitch Press/Hold configurator */
+  #footswitchesCard.collapsed .fs-grid { display: none; }
+  #footswitchesCard.collapsed .fs-head { margin-bottom: 0; }
   .fs-head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 6px;
+    gap: 8px;
+    margin-bottom: 10px;
   }
-  .fs-head-left { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-  .fs-title {
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: .45px;
-  }
+  .fs-head-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; cursor: pointer; user-select: none; }
+  .fs-head-left h2 { margin: 0; font-size: 15px; }
   .fs-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(120px, 1fr));
-    gap: 7px;
+    grid-template-columns: repeat(4, minmax(190px, 1fr));
+    gap: 10px;
   }
-  @media (max-width: 1120px) { .fs-grid { grid-template-columns: repeat(2, minmax(120px, 1fr)); } }
+  @media (max-width: 1020px) { .fs-grid { grid-template-columns: repeat(2, minmax(180px, 1fr)); } }
+  @media (max-width: 560px) { .fs-grid { grid-template-columns: 1fr; } }
   .fs-card {
     background: #10151f;
     border: 1px solid #222d40;
-    border-radius: 8px;
-    padding: 6px 7px;
+    border-radius: 10px;
+    padding: 9px 10px;
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 7px;
     transition: border-color .12s, opacity .12s;
   }
   .fs-card.empty { opacity: .66; }
@@ -742,24 +1121,37 @@
     color: #b7c6de;
   }
   .fs-mini-btn:hover { color: #fff; border-color: var(--accent); }
-  .fs-row { display: flex; align-items: center; gap: 4px; }
+  .fs-gesture-group { display: flex; flex-direction: column; gap: 4px; }
+  .fs-row { display: flex; align-items: center; gap: 5px; }
   .fs-lbl {
     font-family: var(--mono);
-    font-size: 9.5px;
+    font-size: 10px;
     color: #7c8ca8;
-    width: 30px;
+    width: 34px;
     flex-shrink: 0;
     text-transform: uppercase;
   }
   .fs-select {
     flex: 1;
     min-width: 0;
-    padding: 2px 4px;
-    font-size: 11px;
+    padding: 4px 6px;
+    font-size: 11.5px;
     background: #0a0d13;
     border: 1px solid #2c384f;
-    border-radius: 5px;
+    border-radius: 6px;
     color: var(--text);
+  }
+  .fs-row-btn {
+    width: 22px;
+    height: 24px;
+    padding: 0;
+    font-size: 13px;
+    line-height: 1;
+    border-radius: 5px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
 
   .banner {
@@ -816,6 +1208,26 @@
     border: none;
     background: transparent;
     cursor: pointer;
+  }
+  #editorPedalTag {
+    width: 96px;
+    padding: 2px 6px;
+    font-size: 11.5px;
+    background: #0a0d13;
+    color: var(--text);
+    border: 1px solid #2c384f;
+    border-radius: 5px;
+  }
+  #editorPedalTag:focus { border-color: var(--accent); outline: none; }
+  .eff-tag-pill {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(148, 163, 184, 0.14);
+    color: #b9c9e3;
+    border: 1px solid rgba(148, 163, 184, 0.22);
   }
   .new-form {
     display: none;
@@ -1032,6 +1444,7 @@
       <div class="active-chain-head">
         <div class="active-chain-title">
           <h2 id="activeChainTitle">Cadeia 1</h2>
+          <input class="chain-name-input" id="activeNameInput" maxlength="32" placeholder="Nome da cadeia" data-i18n-placeholder="chain_name_ph" title="Nome da cadeia">
           <input class="seg-input" id="activeSegInput" maxlength="4" title="Caractere no display de 7 segmentos" data-i18n-title="seg_input_title">
           <input type="color" class="color-input" id="activeColorInput" title="Cor do anel RGB" data-i18n-title="color_input_title">
           <label class="row" style="gap:4px;font-size:12px;color:var(--muted);cursor:pointer;">
@@ -1047,36 +1460,7 @@
         </div>
       </div>
 
-      <div class="chain-flow">
-        <div class="chain-ep-col"><span class="chain-ep">IN</span></div>
-        <div class="chain-wire"><span class="chain-wire-line"></span></div>
-
-        <div class="chain-pedal-col">
-          <div id="miniPedal1"></div>
-          <div class="chain-select-row">
-            <select id="fx1Select" aria-label="Pedal 1"></select>
-          </div>
-          <span class="chain-slot-caption" data-i18n="pedal_1">Pedal 1</span>
-        </div>
-
-        <div class="chain-wire-mid">
-          <span class="chain-wire-line"></span>
-          <button type="button" class="small chain-swap-btn" id="btnSwapFx" title="Inverter ordem Pedal 1 ↔ Pedal 2" data-i18n-title="swap_fx_title">⇄</button>
-          <span class="chain-wire-line"></span>
-        </div>
-
-        <div class="chain-pedal-col">
-          <div id="miniPedal2"></div>
-          <div class="chain-select-row">
-            <select id="fx2Select" aria-label="Pedal 2"></select>
-            <button type="button" class="small" id="btnClearFx2" title="Remover Pedal 2 (efeito único)" data-i18n-title="clear_fx2_title">×</button>
-          </div>
-          <span class="chain-slot-caption" data-i18n="pedal_2">Pedal 2</span>
-        </div>
-
-        <div class="chain-wire"><span class="chain-wire-line"></span></div>
-        <div class="chain-ep-col"><span class="chain-ep" id="outEpLabel">MASTER</span></div>
-      </div>
+      <div class="chain-flow" id="chainFlow"></div>
 
       <!-- Barra compacta: Áudio + Teste Real + Volume + MIDI -->
       <div class="audio-bar" id="audioBar">
@@ -1101,8 +1485,26 @@
       <div class="banner" id="liveBanner" style="margin-top:8px;"></div>
     </section>
 
+    <!-- Seção geral de Footswitches da cadeia ativa -->
+    <section class="card" id="footswitchesCard" style="display:none;"></section>
+
     <!-- Knobs SEPARADOS para cada pedal -->
     <div class="pedals-grid" id="pedalsGrid"></div>
+
+    <!-- Janela de seleção de pedal dentro da aba -->
+    <div class="pedal-picker-overlay" id="pedalPickerOverlay" role="dialog" aria-modal="true" aria-labelledby="pedalPickerTitle">
+      <div class="pedal-picker-modal">
+        <div class="pedal-picker-head">
+          <h3 id="pedalPickerTitle">Escolher Pedal</h3>
+          <input type="search" class="pedal-picker-search" id="pedalPickerSearch" placeholder="Pesquisar pedal..." data-i18n-placeholder="picker_search_ph">
+          <button type="button" class="small" id="btnClosePedalPicker" aria-label="Fechar">×</button>
+        </div>
+        <div class="pedal-picker-body">
+          <aside class="pedal-picker-sidebar" id="pedalPickerTags"></aside>
+          <div class="pedal-picker-grid" id="pedalPickerGrid"></div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- ABA 2: CÓDIGO -->
@@ -1115,6 +1517,11 @@
             <span data-i18n="color_label">Cor</span>
             <input type="color" id="editorPedalColor" value="#3b82f6">
             <button type="button" class="small" id="btnRandomPedalColor" title="Cor aleatória" data-i18n="btn_random_color" data-i18n-title="btn_random_color_title">Aleatória</button>
+          </span>
+          <span class="pedal-color-bar" id="editorTagWrap" style="display:none;">
+            <span data-i18n="tag_label">Tag</span>
+            <input type="text" id="editorPedalTag" list="pedalTagSuggestions" maxlength="24" placeholder="FX">
+            <datalist id="pedalTagSuggestions"></datalist>
           </span>
           <button class="small primary" id="btnToggleNew" data-i18n="btn_new">+ Novo</button>
           <button class="small success" id="btnSaveCode" data-i18n="btn_save">Salvar</button>
@@ -1184,21 +1591,36 @@ const MIDI_KNOB_INDEX = {
   MIDDLE: 10, NOISE_GATE: 11, BASS: 12, TYPE: 13, TREBLE: 14,
 };
 const BTN_KEYS = ["A", "B", "C", "D"];
-const ACT_CODE = {
-  none: 0, bypass: 1, focus: 2,
-  tap_a: 3, tap_b: 4, tap_c: 5, tap_d: 6,
-  hold_a: 7, hold_b: 8, hold_c: 9, hold_d: 10,
-};
+const BASE_ACT_CODE = { none: 0, bypass: 1, focus: 2 };
+
+function actionCodeFor(effName, actId) {
+  const id = String(actId || "none").toLowerCase();
+  if (BASE_ACT_CODE[id] !== undefined) return BASE_ACT_CODE[id];
+  const eff = findEffect(effName);
+  const found = eff && Array.isArray(eff.button_actions)
+    ? eff.button_actions.find(a => a.id === id)
+    : null;
+  return found && typeof found.code === "number" ? found.code : 0;
+}
 
 let appState = null;
 let draftChains = [];
 let activeChainIdx = 0;
-let chainKnobs = {};      // chainIdx -> { fx1: {K: raw}, fx2: {K: raw}, master: raw }
-let liveBypass = [0, 0];
+let chainKnobs = {};      // chainIdx -> { slots: [{K: raw}], master: raw, _loaded: bool }
+let extraEmptySlot = false;
+let collapsedPedals = {}; // chainIdx -> boolean[]
+let fsSectionCollapsed = false;
+let dragPedalIdx = null;
+let liveBypass = [0, 0, 0, 0, 0];
 let liveRgb = [[16, 36, 64], [8, 48, 48], [0, 0, 0], [0, 0, 0]];
+const SLOT_DEFAULT_RGB = [[16, 36, 64], [8, 48, 48], [48, 24, 8], [40, 8, 48], [8, 48, 16]];
 let selectedEffect = null;
 let selectedEffectDetail = null;
 let toastTimer = null;
+let pickerSlotIdx = null;
+let pickerTag = "__ALL__";
+let pickerQuery = "";
+const DEFAULT_TAG_PRESETS = ["FX", "Drive", "Mod", "Delay", "Reverb", "Pitch", "Ambient", "Dynamics", "Filter", "Amp", "Util"];
 
 // Live streaming state
 let audioCtx = null;
@@ -1215,7 +1637,7 @@ let liveSessionGen = 0;
 let midiAccess = null;
 let midiOutput = null;
 let midiInput = null;
-let midiFocus = 3; // 1=FX1, 2=FX2, 3=both
+let midiFocus = 0x1F; // bitmask of focused slots
 let midiThrottleTimers = {};
 let midiPendingVals = {};
 let telTimer = null;
@@ -1255,6 +1677,11 @@ const I18N = {
     btn_remove_title: "Remover esta cadeia",
     pedal_1: "Pedal 1",
     pedal_2: "Pedal 2",
+    pedal_n: "Pedal {n}",
+    add_pedal_btn: "Pedal",
+    add_pedal_title: "Adicionar pedal à cadeia ({cur}/{max})",
+    remove_pedal_title: "Remover Pedal {n}",
+    swap_pedal_title: "Inverter ordem Pedal {a} ↔ Pedal {b}",
     swap_fx_title: "Inverter ordem Pedal 1 ↔ Pedal 2",
     clear_fx2_title: "Remover Pedal 2 (efeito único)",
     clip_select_title: "Áudio de teste em loop",
@@ -1333,7 +1760,13 @@ const I18N = {
     no_knobs: "Sem knobs",
     footswitches_title: "Footswitches",
     shared_fsw: "Compartilhado: {list}",
-    shared_fsw_title: "Os dois pedais têm ação no mesmo botão/gesto (pode ser proposital, ex.: bypass duplo).",
+    shared_fsw_title: "Mais de um pedal tem ação no mesmo botão/gesto (ex.: bypass conjunto).",
+    add_shared_fsw_title: "Acionar outro pedal junto neste mesmo botão",
+    remove_shared_fsw_title: "Remover ação extra deste botão",
+    collapse_pedal_title: "Recolher parâmetros deste pedal",
+    expand_pedal_title: "Expandir parâmetros deste pedal",
+    knobs_count: "{n} knobs",
+    drag_pedal_hint: "Arraste para mudar a posição na cadeia",
     restore_default_title: "Restaurar padrão",
     sim_fsw_title: "Simular {lbl} no footswitch físico {btn}",
     sim_fsw_toast: "Clique em 'Ao Vivo' ou conecte o MIDI.",
@@ -1364,6 +1797,15 @@ const I18N = {
     wav_upload_err: "Falha ao enviar WAV",
     wav_loaded: "WAV carregado ({s} s)!",
     save_color_err: "Erro ao salvar cor",
+    tag_label: "Tag",
+    save_tag_err: "Erro ao salvar tag",
+    picker_title: "Escolher Pedal — Pedal {n}",
+    picker_search_ph: "Pesquisar pedal...",
+    picker_all_tags: "Todos",
+    picker_empty_results: "Nenhum pedal encontrado.",
+    picker_choose: "Escolher...",
+    picker_click_choose: "Clique para escolher um pedal",
+    chain_name_ph: "Nome da cadeia",
     saved_transpile_err: "Salvo em .py, erro ao transpilar:\n",
     transpile_err_toast: "Erro de transpilação",
     saved_transpiled_banner: "Salvo e transpilado! RAM_A={a} B · RAM_B={b} B",
@@ -1417,6 +1859,11 @@ const I18N = {
     btn_remove_title: "Remove this chain",
     pedal_1: "Pedal 1",
     pedal_2: "Pedal 2",
+    pedal_n: "Pedal {n}",
+    add_pedal_btn: "Pedal",
+    add_pedal_title: "Add pedal to chain ({cur}/{max})",
+    remove_pedal_title: "Remove Pedal {n}",
+    swap_pedal_title: "Swap order Pedal {a} ↔ Pedal {b}",
     swap_fx_title: "Swap order Pedal 1 ↔ Pedal 2",
     clear_fx2_title: "Remove Pedal 2 (single effect)",
     clip_select_title: "Looped test audio",
@@ -1495,7 +1942,13 @@ const I18N = {
     no_knobs: "No knobs",
     footswitches_title: "Footswitches",
     shared_fsw: "Shared: {list}",
-    shared_fsw_title: "Both pedals share an action on the same button/gesture (may be intentional, e.g. dual bypass).",
+    shared_fsw_title: "Multiple pedals share an action on the same button/gesture (e.g. dual bypass).",
+    add_shared_fsw_title: "Trigger another pedal together on this same gesture",
+    remove_shared_fsw_title: "Remove extra action from this gesture",
+    collapse_pedal_title: "Collapse pedal parameters",
+    expand_pedal_title: "Expand pedal parameters",
+    knobs_count: "{n} knobs",
+    drag_pedal_hint: "Drag to reorder in chain",
     restore_default_title: "Restore default",
     sim_fsw_title: "Simulate {lbl} on physical footswitch {btn}",
     sim_fsw_toast: "Click 'Live' or connect MIDI.",
@@ -1526,6 +1979,15 @@ const I18N = {
     wav_upload_err: "Failed to upload WAV",
     wav_loaded: "WAV loaded ({s} s)!",
     save_color_err: "Error saving color",
+    tag_label: "Tag",
+    save_tag_err: "Error saving tag",
+    picker_title: "Choose Pedal — Pedal {n}",
+    picker_search_ph: "Search pedal...",
+    picker_all_tags: "All",
+    picker_empty_results: "No pedals found.",
+    picker_choose: "Choose...",
+    picker_click_choose: "Click to choose a pedal",
+    chain_name_ph: "Chain name",
     saved_transpile_err: "Saved to .py, transpile error:\n",
     transpile_err_toast: "Transpile error",
     saved_transpiled_banner: "Saved and transpiled! RAM_A={a} B · RAM_B={b} B",
@@ -1735,71 +2197,116 @@ function cloneButtonMap(bm) {
   return out;
 }
 
+function maxChain() {
+  return Math.max(1, (appState && appState.max_chain) ? Number(appState.max_chain) : 5);
+}
+
+function slotEffKey(s) { return s === 0 ? "effect" : `effect${s + 1}`; }
+function slotBtnKey(s) { return `buttons${s + 1}`; }
+function slotKnobKey(s) { return `knobs${s + 1}`; }
+function allFocusMask(n) { return n > 0 ? ((1 << n) - 1) : 1; }
+
+function getChainEffects(ch) {
+  if (!ch) return [];
+  const mc = maxChain();
+  const out = [];
+  for (let s = 0; s < mc; s++) {
+    const v = ch[slotEffKey(s)];
+    if (v) out.push(v);
+  }
+  return out;
+}
+
+function setChainEffects(ch, arr) {
+  if (!ch) return;
+  const mc = maxChain();
+  const clean = (arr || []).filter(Boolean).slice(0, mc);
+  ch.effect = clean[0] || null;
+  for (let s = 1; s < mc; s++) {
+    const k = slotEffKey(s);
+    if (s < clean.length) ch[k] = clean[s];
+    else delete ch[k];
+  }
+}
+
+function getChainButtons(ch, s) {
+  if (!ch) return defaultButtonsFor(null, false, s);
+  const k = slotBtnKey(s);
+  if (!ch[k]) {
+    const effs = getChainEffects(ch);
+    ch[k] = defaultButtonsFor(effs[s] || null, effs.length > 1, s);
+  }
+  return ch[k];
+}
+
+function setChainButtons(ch, s, bm) {
+  if (!ch) return;
+  ch[slotBtnKey(s)] = bm;
+}
+
 function defaultButtonsFor(effName, isChained, slotIdx) {
   const out = { A: ["none", "none"], B: ["none", "none"], C: ["none", "none"], D: ["none", "none"] };
   if (!effName) return out;
   const eff = findEffect(effName);
-  const avail = new Set(((eff && eff.button_actions) || []).map(a => a.id));
+  const ids = ((eff && eff.button_actions) || [])
+    .map(a => a.id)
+    .filter(id => id !== "none" && id !== "bypass" && id !== "focus");
 
   if (!isChained && slotIdx === 0) {
     if (effName === "posthaze") {
-      return { A: ["bypass", "hold_a"], B: ["tap_b", "none"], C: ["tap_c", "hold_c"], D: ["tap_d", "none"] };
-    }
-    if (effName === "harmonist") {
-      return { A: ["bypass", "none"], B: ["tap_b", "none"], C: ["tap_c", "none"], D: ["tap_d", "none"] };
+      return { A: ["bypass", "wet_only"], B: ["drone", "none"], C: ["echo", "echo_infinite"], D: ["strings", "none"] };
     }
     return {
-      A: ["bypass", avail.has("hold_a") ? "hold_a" : "none"],
-      B: [avail.has("tap_b") ? "tap_b" : "none", avail.has("hold_b") ? "hold_b" : "none"],
-      C: [avail.has("tap_c") ? "tap_c" : "none", avail.has("hold_c") ? "hold_c" : "none"],
-      D: [avail.has("tap_d") ? "tap_d" : "none", avail.has("hold_d") ? "hold_d" : "none"],
+      A: ["bypass", ids[3] || "none"],
+      B: [ids[0] || "none", ids[4] || "none"],
+      C: [ids[1] || "none", ids[5] || "none"],
+      D: [ids[2] || "none", ids[6] || "none"],
     };
   }
 
-  if (slotIdx === 0) {
-    out.A = ["bypass", "focus"];
-    if (effName === "posthaze") out.C = ["tap_c", "tap_b"];
-    else if (effName === "harmonist") out.C = ["tap_b", "tap_d"];
-    else {
-      const taps = ["tap_c", "tap_b", "tap_d"].filter(a => avail.has(a));
-      const holds = ["hold_c", "hold_b", "hold_d", "hold_a"].filter(a => avail.has(a));
-      const firstT = taps[0] || "none";
-      const secondH = holds.concat(taps).find(a => a !== firstT) || "none";
-      out.C = [firstT, secondH];
-    }
-    return out;
-  }
+  const primaryBtn = BTN_KEYS[slotIdx];
+  if (primaryBtn) out[primaryBtn] = ["bypass", "focus"];
 
-  out.B = ["bypass", "focus"];
-  if (effName === "posthaze") out.D = ["tap_c", "tap_b"];
-  else if (effName === "harmonist") out.D = ["tap_d", "tap_b"];
-  else {
-    const taps = ["tap_d", "tap_b", "tap_c"].filter(a => avail.has(a));
-    const holds = ["hold_d", "hold_b", "hold_c", "hold_a"].filter(a => avail.has(a));
-    const firstT = taps[0] || "none";
-    const secondH = holds.concat(taps).find(a => a !== firstT) || "none";
-    out.D = [firstT, secondH];
+  if (slotIdx === 0) {
+    if (effName === "posthaze") out.C = ["echo", "drone"];
+    else if (ids.length) out.C = [ids[0], ids[1] || "none"];
+  } else if (slotIdx === 1) {
+    if (effName === "posthaze") out.D = ["echo", "drone"];
+    else if (ids.length) out.D = [ids[0], ids[1] || "none"];
   }
   return out;
 }
 
 function ensureChainButtons(ch) {
   if (!ch) return;
-  const isChained = !!(ch.effect && ch.effect2);
-  if (!ch.buttons1) ch.buttons1 = defaultButtonsFor(ch.effect, isChained, 0);
-  if (!ch.buttons2) ch.buttons2 = isChained ? defaultButtonsFor(ch.effect2, true, 1) : defaultButtonsFor(null, false, 1);
+  const effs = getChainEffects(ch);
+  const isChained = effs.length > 1;
+  const mc = maxChain();
+  for (let s = 0; s < effs.length; s++) {
+    const k = slotBtnKey(s);
+    if (!ch[k]) ch[k] = defaultButtonsFor(effs[s], isChained, s);
+  }
+  for (let s = effs.length; s < mc; s++) {
+    delete ch[slotBtnKey(s)];
+  }
 }
 
 function chainButtonConflicts(ch) {
   const conflicts = new Set();
   const labels = [];
-  if (!ch || !ch.effect || !ch.effect2) return { set: conflicts, labels };
+  const effs = getChainEffects(ch);
+  if (effs.length < 2) return { set: conflicts, labels };
   ensureChainButtons(ch);
   BTN_KEYS.forEach(k => {
-    const [t1, h1] = ch.buttons1[k] || ["none", "none"];
-    const [t2, h2] = ch.buttons2[k] || ["none", "none"];
-    if (t1 !== "none" && t2 !== "none") { conflicts.add(k); labels.push(`${k} Press`); }
-    if (h1 !== "none" && h2 !== "none") { conflicts.add(k); labels.push(`${k} Hold`); }
+    let tapCount = 0;
+    let holdCount = 0;
+    for (let s = 0; s < effs.length; s++) {
+      const [t, h] = getChainButtons(ch, s)[k] || ["none", "none"];
+      if (t !== "none") tapCount++;
+      if (h !== "none") holdCount++;
+    }
+    if (tapCount > 1) { conflicts.add(k); labels.push(`${k} Press`); }
+    if (holdCount > 1) { conflicts.add(k); labels.push(`${k} Hold`); }
   });
   return { set: conflicts, labels };
 }
@@ -1814,22 +2321,31 @@ function findBypassButtons(bm) {
   return out;
 }
 
-function packChainButtons16(ch) {
-  ensureChainButtons(ch);
+function packSlotButtons8(bm, effName) {
   const out = [];
-  [ch.buttons1, ch.buttons2].forEach(bm => {
-    BTN_KEYS.forEach(k => {
-      const [t, h] = (bm && bm[k]) || ["none", "none"];
-      out.push((ACT_CODE[t] !== undefined ? ACT_CODE[t] : 0) & 0x7F);
-      out.push((ACT_CODE[h] !== undefined ? ACT_CODE[h] : 0) & 0x7F);
-    });
+  BTN_KEYS.forEach(k => {
+    const [t, h] = (bm && bm[k]) || ["none", "none"];
+    out.push(actionCodeFor(effName, t) & 0x7F);
+    out.push(actionCodeFor(effName, h) & 0x7F);
   });
   return out;
 }
 
 function sendMidiChainButtons(idx, ch) {
   if (!midiOutput || !midiSysexOk) return false;
-  return sendMidiSysEx([0xF0, 0x7D, 0x54, 0x47, 0x06, idx & 0x7F, ...packChainButtons16(ch), 0xF7]);
+  ensureChainButtons(ch);
+  const effs = getChainEffects(ch);
+  let ok = true;
+  for (let s = 0; s < effs.length; s++) {
+    const sent = sendMidiSysEx([
+      0xF0, 0x7D, 0x54, 0x47, 0x08,
+      idx & 0x7F, s & 0x7F,
+      ...packSlotButtons8(getChainButtons(ch, s), effs[s]),
+      0xF7,
+    ]);
+    if (!sent) ok = false;
+  }
+  return ok;
 }
 
 function applySavedKnobSlot(dst, saved, setMaster) {
@@ -1848,28 +2364,28 @@ function applySavedKnobSlot(dst, saved, setMaster) {
 }
 
 function ensureChainKnobs(idx) {
-  if (!chainKnobs[idx]) chainKnobs[idx] = { fx1: {}, fx2: {}, master: 512, _loaded: false };
+  const mc = maxChain();
+  if (!chainKnobs[idx]) chainKnobs[idx] = { slots: [], master: 512, _loaded: false };
   const store = chainKnobs[idx];
+  if (!Array.isArray(store.slots)) store.slots = [];
+  while (store.slots.length < mc) store.slots.push({});
   const ch = draftChains[idx];
   if (ch && !store._loaded) {
-    applySavedKnobSlot(store.fx1, ch.knobs1, v => { store.master = v; });
-    applySavedKnobSlot(store.fx2, ch.knobs2, null);
+    for (let s = 0; s < mc; s++) {
+      applySavedKnobSlot(store.slots[s], ch[slotKnobKey(s)], s === 0 ? (v => { store.master = v; }) : null);
+    }
     store._loaded = true;
   }
   if (ch) {
-    const e1 = findEffect(ch.effect);
-    if (e1) {
-      const d1 = e1.default_knobs || {};
-      (e1.knobs || []).forEach(k => {
-        if (store.fx1[k] === undefined) store.fx1[k] = d1[k] !== undefined ? d1[k] : 512;
-      });
-    }
-    const e2 = findEffect(ch.effect2);
-    if (e2) {
-      const d2 = e2.default_knobs || {};
-      (e2.knobs || []).forEach(k => {
-        if (store.fx2[k] === undefined) store.fx2[k] = d2[k] !== undefined ? d2[k] : 512;
-      });
+    const effs = getChainEffects(ch);
+    for (let s = 0; s < effs.length; s++) {
+      const e = findEffect(effs[s]);
+      if (e) {
+        const defs = e.default_knobs || {};
+        (e.knobs || []).forEach(k => {
+          if (store.slots[s][k] === undefined) store.slots[s][k] = defs[k] !== undefined ? defs[k] : 512;
+        });
+      }
     }
   }
   return store;
@@ -1898,18 +2414,19 @@ function setMeter(valId, barId, subId, pct, valText, subText) {
 
 function activeChainRamBytes() {
   const ch = draftChains[activeChainIdx];
-  if (!ch || !ch.effect) return [0, 0];
-  const e1 = findEffect(ch.effect);
-  const e2 = findEffect(ch.effect2);
-  if (!e1) return [0, 0];
-  const ra1 = (e1.ram_a_bytes != null) ? e1.ram_a_bytes : (FX_RAM_A_MAX >> 1);
-  const rb1 = (e1.ram_b_bytes != null) ? e1.ram_b_bytes : (FX_RAM_B_MAX >> 1);
-  const ra2 = e2 ? ((e2.ram_a_bytes != null) ? e2.ram_a_bytes : (FX_RAM_A_MAX >> 1)) : 0;
-  const rb2 = e2 ? ((e2.ram_b_bytes != null) ? e2.ram_b_bytes : (FX_RAM_B_MAX >> 1)) : 0;
-  return [
-    e2 ? (((ra1 + 15) & ~15) + ra2) : ra1,
-    e2 ? (((rb1 + 15) & ~15) + rb2) : rb1,
-  ];
+  const effs = getChainEffects(ch);
+  if (!effs.length) return [0, 0];
+  let raUsed = 0;
+  let rbUsed = 0;
+  for (let i = 0; i < effs.length; i++) {
+    const e = findEffect(effs[i]);
+    if (!e) continue;
+    const ra = (e.ram_a_bytes != null) ? e.ram_a_bytes : (FX_RAM_A_MAX >> 1);
+    const rb = (e.ram_b_bytes != null) ? e.ram_b_bytes : (FX_RAM_B_MAX >> 1);
+    raUsed = ((raUsed + 15) & ~15) + ra;
+    rbUsed = ((rbUsed + 15) & ~15) + rb;
+  }
+  return [raUsed, rbUsed];
 }
 
 function renderTelemetry() {
@@ -2058,18 +2575,38 @@ function renderChainStrip() {
     seg.textContent = ch.seg || "?";
     btn.appendChild(seg);
 
+    const info = document.createElement("span");
+    info.className = "chain-tab-info";
+
     const name = document.createElement("span");
     name.className = "chain-tab-name";
-    name.textContent = ch.effect
-      ? (ch.effect2 ? `${ch.effect} → ${ch.effect2}` : ch.effect)
-      : t("empty");
-    btn.appendChild(name);
+    const effs = getChainEffects(ch);
+    const customName = String(ch.name || "").trim();
+    name.textContent = customName || (effs.length ? effs.join(" → ") : t("empty"));
+    info.appendChild(name);
+
+    if (effs.length) {
+      const dots = document.createElement("span");
+      dots.className = "chain-tab-dots";
+      effs.forEach(en => {
+        const ef = findEffect(en);
+        const pd = document.createElement("span");
+        pd.className = "chain-pedal-dot";
+        pd.style.background = (ef && ef.pedal_color) ? ef.pedal_color : "#cbd5e1";
+        pd.title = en;
+        dots.appendChild(pd);
+      });
+      info.appendChild(dots);
+    }
+
+    btn.appendChild(info);
 
     btn.addEventListener("click", () => {
       if (activeChainIdx === idx) return;
       activeChainIdx = idx;
+      extraEmptySlot = false;
       if (livePlaying) stopLive(t("chain_changed_live"));
-      midiFocus = 3;
+      midiFocus = allFocusMask(getChainEffects(draftChains[idx]).length);
       renderAllChains();
     });
     strip.appendChild(btn);
@@ -2087,14 +2624,107 @@ function renderChainStrip() {
         seg: n <= 9 ? String(n) : "ABCDEF"[(n - 10) % 6],
         rgb: palette[(n - 1) % palette.length].slice(),
         effect: null,
-        effect2: null,
         use_master: true,
       });
       activeChainIdx = draftChains.length - 1;
+      extraEmptySlot = false;
       markDirty(true);
       renderAllChains();
     });
     strip.appendChild(add);
+  }
+}
+
+function isPedalCollapsed(chainIdx, slotIdx) {
+  return !!(collapsedPedals[chainIdx] && collapsedPedals[chainIdx][slotIdx]);
+}
+
+function setPedalCollapsed(chainIdx, slotIdx, val) {
+  if (!Array.isArray(collapsedPedals[chainIdx])) collapsedPedals[chainIdx] = [];
+  collapsedPedals[chainIdx][slotIdx] = !!val;
+}
+
+function moveChainSlot(chainIdx, fromIdx, toIdx) {
+  const ch = draftChains[chainIdx];
+  if (!ch) return;
+  const effs = getChainEffects(ch);
+  const oldLen = effs.length;
+  if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= oldLen || toIdx >= oldLen) return;
+
+  const store = ensureChainKnobs(chainIdx);
+  const btns = [];
+  const knobs = [];
+  const cols = [];
+  const byps = [];
+  const focs = [];
+  for (let i = 0; i < oldLen; i++) {
+    btns.push(getChainButtons(ch, i));
+    knobs.push(store.slots[i] || {});
+    cols.push(isPedalCollapsed(chainIdx, i));
+    byps.push(liveBypass[i] || 0);
+    focs.push((midiFocus & (1 << i)) ? 1 : 0);
+  }
+
+  const moveItem = (arr) => {
+    const [it] = arr.splice(fromIdx, 1);
+    arr.splice(toIdx, 0, it);
+  };
+  moveItem(effs);
+  moveItem(btns);
+  moveItem(knobs);
+  moveItem(cols);
+  moveItem(byps);
+  moveItem(focs);
+
+  setChainEffects(ch, effs);
+  for (let i = 0; i < oldLen; i++) {
+    setChainButtons(ch, i, btns[i]);
+    store.slots[i] = knobs[i];
+    setPedalCollapsed(chainIdx, i, cols[i]);
+  }
+  if (chainIdx === activeChainIdx) {
+    for (let i = 0; i < oldLen; i++) liveBypass[i] = byps[i];
+    const allMask = allFocusMask(oldLen);
+    if ((midiFocus & allMask) !== allMask) {
+      let newMask = 0;
+      for (let i = 0; i < oldLen; i++) {
+        if (focs[i]) newMask |= (1 << i);
+      }
+      midiFocus = newMask || allMask;
+      if (midiOutput) sendMidiCC(107, midiFocus);
+    }
+  }
+}
+
+function swapChainSlots(ch, store, a, b) {
+  moveChainSlot(activeChainIdx, a, b);
+}
+
+function removeChainSlot(ch, store, s) {
+  const effs = getChainEffects(ch);
+  const mc = maxChain();
+  if (s < 0 || s >= effs.length) return;
+  const wasChained = effs.length > 1;
+  effs.splice(s, 1);
+  setChainEffects(ch, effs);
+  const isNowChained = effs.length > 1;
+
+  if (Array.isArray(collapsedPedals[activeChainIdx])) {
+    collapsedPedals[activeChainIdx].splice(s, 1);
+  }
+  for (let i = s; i < mc - 1; i++) {
+    const nextBtn = ch[slotBtnKey(i + 1)];
+    if (nextBtn) ch[slotBtnKey(i)] = nextBtn;
+    else delete ch[slotBtnKey(i)];
+    store.slots[i] = store.slots[i + 1] || {};
+    liveBypass[i] = liveBypass[i + 1] || 0;
+  }
+  delete ch[slotBtnKey(mc - 1)];
+  store.slots[mc - 1] = {};
+  liveBypass[mc - 1] = 0;
+
+  if (wasChained && !isNowChained && effs.length === 1) {
+    setChainButtons(ch, 0, defaultButtonsFor(effs[0], false, 0));
   }
 }
 
@@ -2103,8 +2733,15 @@ function renderActiveChain() {
   if (activeChainIdx >= draftChains.length) activeChainIdx = draftChains.length - 1;
   const ch = draftChains[activeChainIdx];
   const store = ensureChainKnobs(activeChainIdx);
+  const mc = maxChain();
+  const effects = getChainEffects(ch);
+  if (effects.length >= mc || effects.length === 0) extraEmptySlot = false;
 
   $("activeChainTitle").textContent = t("chain_n", { n: activeChainIdx + 1 });
+  const nameInp = $("activeNameInput");
+  if (nameInp && document.activeElement !== nameInp) {
+    nameInp.value = String(ch.name || "");
+  }
   $("activeSegInput").value = ch.seg;
   $("activeColorInput").value = rgbToHex(ch.rgb);
   $("activeMasterChk").checked = !!ch.use_master;
@@ -2112,54 +2749,200 @@ function renderActiveChain() {
   $("btnMoveRight").disabled = activeChainIdx >= draftChains.length - 1;
   $("btnRemoveChain").disabled = draftChains.length <= 1;
   $("btnMidiActivate").style.display = midiOutput ? "inline-flex" : "none";
-  $("outEpLabel").textContent = ch.use_master ? "MASTER" : t("out_label");
   $("masterVolWrap").style.display = ch.use_master ? "inline-flex" : "none";
   $("masterVolSlider").value = String(store.master);
   $("masterVolVal").textContent = ((store.master / 512)).toFixed(2) + "×";
+  $("btnLiveToggle").disabled = effects.length === 0;
 
-  const fx1Sel = $("fx1Select");
-  const fx2Sel = $("fx2Select");
-  fx1Sel.innerHTML = `<option value="">${escHtml(t("empty_cap"))}</option>`;
-  fx2Sel.innerHTML = `<option value="">${escHtml(t("none"))}</option>`;
-  (appState.effects || []).forEach(e => {
-    const label = `${e.name} [${e.origin === "python" ? "PY" : "C"}]`;
-    const o1 = document.createElement("option");
-    o1.value = e.name; o1.textContent = label;
-    fx1Sel.appendChild(o1);
-    const o2 = document.createElement("option");
-    o2.value = e.name; o2.textContent = label;
-    fx2Sel.appendChild(o2);
+  const flow = $("chainFlow");
+  flow.innerHTML = "";
+
+  const inCol = document.createElement("div");
+  inCol.className = "chain-ep-col";
+  inCol.innerHTML = `<span class="chain-ep">IN</span>`;
+  flow.appendChild(inCol);
+
+  const wireIn = document.createElement("div");
+  wireIn.className = "chain-wire";
+  wireIn.innerHTML = `<span class="chain-wire-line"></span>`;
+  flow.appendChild(wireIn);
+
+  const visibleSlots = effects.slice();
+  if (visibleSlots.length === 0) visibleSlots.push(null);
+  else if (extraEmptySlot && visibleSlots.length < mc) visibleSlots.push(null);
+
+  let focusSelectAfterRender = null;
+  visibleSlots.forEach((effName, s) => {
+    if (s > 0) {
+      const mid = document.createElement("div");
+      mid.className = "chain-wire-mid";
+      const wl1 = document.createElement("span");
+      wl1.className = "chain-wire-line";
+      const swapBtn = document.createElement("button");
+      swapBtn.type = "button";
+      swapBtn.className = "small chain-swap-btn";
+      swapBtn.textContent = "⇄";
+      swapBtn.disabled = !(visibleSlots[s - 1] && visibleSlots[s]);
+      swapBtn.title = t("swap_pedal_title", { a: s, b: s + 1 });
+      swapBtn.addEventListener("click", () => {
+        swapChainSlots(ch, store, s - 1, s);
+        if (livePlaying) stopLive(t("order_changed"));
+        markDirty(true);
+        renderAllChains();
+      });
+      const wl2 = document.createElement("span");
+      wl2.className = "chain-wire-line";
+      mid.appendChild(wl1);
+      mid.appendChild(swapBtn);
+      mid.appendChild(wl2);
+      flow.appendChild(mid);
+    }
+
+    const col = document.createElement("div");
+    col.className = "chain-pedal-col";
+
+    if (effName && effects.length > 1) {
+      col.addEventListener("dragstart", ev => {
+        if (ev.defaultPrevented) return;
+        dragPedalIdx = s;
+        col.classList.add("dragging");
+        if (ev.dataTransfer) {
+          ev.dataTransfer.effectAllowed = "move";
+          ev.dataTransfer.setData("text/plain", String(s));
+        }
+      });
+      col.addEventListener("dragend", () => {
+        dragPedalIdx = null;
+        flow.querySelectorAll(".chain-pedal-col.dragging, .chain-pedal-col.drag-over").forEach(el => {
+          el.classList.remove("dragging", "drag-over");
+        });
+      });
+      col.addEventListener("dragover", ev => {
+        if (dragPedalIdx === null || dragPedalIdx === s) return;
+        ev.preventDefault();
+        if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
+        col.classList.add("drag-over");
+      });
+      col.addEventListener("dragenter", ev => {
+        if (dragPedalIdx === null || dragPedalIdx === s) return;
+        ev.preventDefault();
+        col.classList.add("drag-over");
+      });
+      col.addEventListener("dragleave", ev => {
+        if (!col.contains(ev.relatedTarget)) col.classList.remove("drag-over");
+      });
+      col.addEventListener("drop", ev => {
+        ev.preventDefault();
+        col.classList.remove("drag-over");
+        const from = dragPedalIdx !== null
+          ? dragPedalIdx
+          : parseInt((ev.dataTransfer && ev.dataTransfer.getData("text/plain")) || "-1", 10);
+        dragPedalIdx = null;
+        if (Number.isInteger(from) && from !== s && from >= 0 && from < effects.length) {
+          moveChainSlot(activeChainIdx, from, s);
+          if (livePlaying) stopLive(t("order_changed"));
+          markDirty(true);
+          if (midiOutput && midiSysexOk) sendMidiChainButtons(activeChainIdx, ch);
+          renderAllChains();
+        }
+      });
+    }
+
+    const miniHost = document.createElement("div");
+    miniHost.id = `miniPedal${s + 1}`;
+    miniHost.style.position = "relative";
+    col.appendChild(miniHost);
+    renderMiniPedal(miniHost, s, effName, effects.length > 1);
+
+    if (s >= 1 || visibleSlots.length > 1) {
+      const rmBtn = document.createElement("button");
+      rmBtn.type = "button";
+      rmBtn.className = "mini-pedal-rm";
+      rmBtn.textContent = "×";
+      rmBtn.title = t("remove_pedal_title", { n: s + 1 });
+      rmBtn.setAttribute("aria-label", t("remove_pedal_title", { n: s + 1 }));
+      rmBtn.addEventListener("click", ev => {
+        ev.stopPropagation();
+        if (s >= effects.length) {
+          extraEmptySlot = false;
+        } else {
+          removeChainSlot(ch, store, s);
+        }
+        if (livePlaying) stopLive(t("chain_changed"));
+        markDirty(true);
+        renderAllChains();
+      });
+      miniHost.appendChild(rmBtn);
+    }
+
+    const cap = document.createElement("span");
+    cap.className = "chain-slot-caption";
+    cap.textContent = t("pedal_n", { n: s + 1 });
+    col.appendChild(cap);
+
+    flow.appendChild(col);
   });
-  fx1Sel.value = ch.effect || "";
-  fx2Sel.value = ch.effect2 || "";
-  fx2Sel.disabled = !ch.effect;
-  $("btnSwapFx").disabled = !(ch.effect && ch.effect2);
-  $("btnClearFx2").disabled = !ch.effect2;
-  $("btnLiveToggle").disabled = !ch.effect;
 
-  renderMiniPedal("miniPedal1", 0, ch.effect, !!(ch.effect && ch.effect2));
-  renderMiniPedal("miniPedal2", 1, ch.effect2, !!(ch.effect && ch.effect2));
+  if (effects.length >= 1 && !extraEmptySlot && effects.length < mc) {
+    const wireAdd = document.createElement("div");
+    wireAdd.className = "chain-wire";
+    wireAdd.innerHTML = `<span class="chain-wire-line"></span>`;
+    flow.appendChild(wireAdd);
+
+    const addCol = document.createElement("div");
+    addCol.className = "chain-add-pedal-col";
+    const addBtn = document.createElement("button");
+    addBtn.type = "button";
+    addBtn.className = "chain-add-pedal-btn";
+    addBtn.title = t("add_pedal_title", { cur: effects.length, max: mc });
+    addBtn.innerHTML = `<span class="plus">+</span><span>${escHtml(t("add_pedal_btn"))}</span>`;
+    addBtn.addEventListener("click", () => {
+      openPedalPicker(effects.length);
+    });
+    addCol.appendChild(addBtn);
+    flow.appendChild(addCol);
+  }
+
+  const wireOut = document.createElement("div");
+  wireOut.className = "chain-wire";
+  wireOut.innerHTML = `<span class="chain-wire-line"></span>`;
+  flow.appendChild(wireOut);
+
+  const outCol = document.createElement("div");
+  outCol.className = "chain-ep-col";
+  const outEp = document.createElement("span");
+  outEp.className = "chain-ep";
+  outEp.id = "outEpLabel";
+  outEp.textContent = ch.use_master ? "MASTER" : t("out_label");
+  outCol.appendChild(outEp);
+  flow.appendChild(outCol);
+
+  if (focusSelectAfterRender) {
+    requestAnimationFrame(() => focusSelectAfterRender.focus());
+  }
 
   // Compact RAM / shared knob notice
   const notices = $("chainNotices");
   notices.innerHTML = "";
-  const e1 = findEffect(ch.effect);
-  const e2 = findEffect(ch.effect2);
-  if (e1) {
-    const ra1 = (e1.ram_a_bytes != null) ? e1.ram_a_bytes : (FX_RAM_A_MAX >> 1);
-    const rb1 = (e1.ram_b_bytes != null) ? e1.ram_b_bytes : (FX_RAM_B_MAX >> 1);
-    const ra2 = e2 ? ((e2.ram_a_bytes != null) ? e2.ram_a_bytes : (FX_RAM_A_MAX >> 1)) : 0;
-    const rb2 = e2 ? ((e2.ram_b_bytes != null) ? e2.ram_b_bytes : (FX_RAM_B_MAX >> 1)) : 0;
-    const raUsed = e2 ? (((ra1 + 15) & ~15) + ra2) : ra1;
-    const rbUsed = e2 ? (((rb1 + 15) & ~15) + rb2) : rb1;
+  if (effects.length) {
+    const [raUsed, rbUsed] = activeChainRamBytes();
     const ramOver = raUsed > FX_RAM_A_MAX || rbUsed > FX_RAM_B_MAX;
     const rp = document.createElement("span");
     rp.className = "ram-pill" + (ramOver ? " err" : "");
     rp.textContent = `RAM_A ${(raUsed / 1024).toFixed(0)}/160 KB · RAM_B ${(rbUsed / 1024).toFixed(0)}/192 KB` + (ramOver ? t("exceeds") : "");
     notices.appendChild(rp);
 
-    if (e2) {
-      const shared = (e1.knobs || []).filter(k => (e2.knobs || []).includes(k));
+    if (effects.length > 1) {
+      const counts = {};
+      effects.forEach(nm => {
+        const ef = findEffect(nm);
+        if (!ef) return;
+        new Set(ef.knobs || []).forEach(k => {
+          if (k === "MASTER") return;
+          counts[k] = (counts[k] || 0) + 1;
+        });
+      });
+      const shared = Object.keys(counts).filter(k => counts[k] > 1);
       if (shared.length) {
         const sp = document.createElement("span");
         sp.className = "ram-pill warn";
@@ -2190,6 +2973,7 @@ function buildKnobCard(knobName, meta, rawVal, onChange) {
   const isInt = isSnap || meta.scale === "int" || meta.scale === "raw" || !meta.custom_range;
   const lo = Math.min(meta.min, meta.max);
   const hi = Math.max(meta.min, meta.max);
+  const unitStr = (meta && typeof meta.unit === "string") ? meta.unit.trim() : "";
   const hasLabel = Boolean(meta.label && meta.label.toUpperCase() !== knobName);
   const stepUi = isSnap ? 1 : (isInt ? 1 : (meta.step > 0 ? meta.step : Math.pow(10, -(meta.decimals || 2))));
 
@@ -2416,6 +3200,7 @@ function buildKnobCard(knobName, meta, rawVal, onChange) {
       rotor.style.transform = `rotate(${knobAngleFromRaw(raw, meta, lo, hi, isSnap).toFixed(1)}deg)`;
       const disp = formatKnobDisplay(raw, meta);
       dial.setAttribute("aria-valuenow", disp);
+      dial.setAttribute("aria-valuetext", unitStr ? `${disp} ${unitStr}` : disp);
       if (!skipInput) num.value = disp;
     };
     const commit = () => {
@@ -2458,14 +3243,25 @@ function buildKnobCard(knobName, meta, rawVal, onChange) {
     });
     num.addEventListener("change", commit);
     num.addEventListener("blur", commit);
-    valWrap.appendChild(num);
+    if (unitStr) {
+      const numRow = document.createElement("div");
+      numRow.className = "knob-num-row";
+      numRow.appendChild(num);
+      const uSfx = document.createElement("span");
+      uSfx.className = "knob-unit-sfx";
+      uSfx.textContent = unitStr;
+      numRow.appendChild(uSfx);
+      valWrap.appendChild(numRow);
+    } else {
+      valWrap.appendChild(num);
+    }
   }
 
   if (meta.custom_range) {
     const rh = document.createElement("span");
     rh.className = "knob-range-hint";
     const tag = meta.scale === "snap" ? "SNAP" : (meta.bits > 0 ? meta.scale.toUpperCase() : "");
-    rh.textContent = `${lo}–${hi}${tag ? " · " + tag : ""}`;
+    rh.textContent = `${lo}–${hi}${unitStr ? " " + unitStr : ""}${tag ? " · " + tag : ""}`;
     valWrap.appendChild(rh);
   }
 
@@ -2476,7 +3272,7 @@ function buildKnobCard(knobName, meta, rawVal, onChange) {
 
 function togglePedalBypass(slotIdx) {
   const nextByp = liveBypass[slotIdx] ? 0 : 1;
-  if (midiOutput) sendMidiCC(103, slotIdx === 0 ? (nextByp ? 1 : 0) : (nextByp ? 3 : 2));
+  if (midiOutput) sendMidiCC(103, slotIdx * 2 + (nextByp ? 1 : 0));
   if (livePlaying) livePendingEvents.push(`byp:${slotIdx}`);
   else {
     liveBypass[slotIdx] = nextByp;
@@ -2495,35 +3291,22 @@ function darkenHex(hex, factor) {
   return `rgb(${r}, ${g}, ${b})`;
 }
 
-function renderMiniPedal(containerId, slotIdx, effName, isChained) {
-  const host = $(containerId);
-  if (!host) return;
-  host.innerHTML = "";
-  if (!effName) {
-    const empty = document.createElement("div");
-    empty.className = "mini-pedal empty";
-    empty.textContent = slotIdx === 0 ? t("empty_cap") : t("pedal_2");
-    host.appendChild(empty);
-    return;
-  }
-
-  const effObj = findEffect(effName);
+function buildMiniPedalVisual(effName, effObj, opts) {
+  const options = opts || {};
+  const interactive = options.interactive !== false;
+  const slotIdx = options.slotIdx || 0;
+  const byp = interactive ? !!liveBypass[slotIdx] : false;
   const bg = (effObj && effObj.pedal_color) ? effObj.pedal_color : "#ffffff";
   const lip = (bg.toLowerCase() === "#ffffff") ? "#cbd5e1" : darkenHex(bg, 0.72);
-  const byp = !!liveBypass[slotIdx];
-  const focusBit = slotIdx === 0 ? 1 : 2;
-  const isFocused = isChained && !!midiOutput && midiFocus === focusBit;
 
   const p = document.createElement("div");
-  p.className = "mini-pedal" + (isFocused ? " focused" : "");
-  p.id = slotIdx === 0 ? "miniCard1" : "miniCard2";
+  p.className = "mini-pedal" + (options.extraClass ? " " + options.extraClass : "");
   p.style.background = bg;
   p.style.boxShadow = `0 5px 0 ${lip}, 0 10px 20px rgba(0, 0, 0, 0.45)`;
 
-  // 3 decorative knobs from proto/imagens/knob.svg layout in pedal_base.svg
   const SVG_NS = "http://www.w3.org/2000/svg";
   const kSvg = document.createElementNS(SVG_NS, "svg");
-  kSvg.setAttribute("viewBox", "88 168 112 42");
+  kSvg.setAttribute("viewBox", "88 165 112 49");
   kSvg.setAttribute("class", "mini-pedal-knobs");
   [
     [114.356, 180.695, -40],
@@ -2535,15 +3318,15 @@ function renderMiniPedal(containerId, slotIdx, effName, isChained) {
     const c = document.createElementNS(SVG_NS, "circle");
     c.setAttribute("cx", String(cx));
     c.setAttribute("cy", String(cy));
-    c.setAttribute("r", "9.6");
+    c.setAttribute("r", "12.5");
     c.setAttribute("fill", "#111111");
     const ln = document.createElementNS(SVG_NS, "line");
     ln.setAttribute("x1", String(cx));
-    ln.setAttribute("y1", String(cy - 9.2));
+    ln.setAttribute("y1", String(cy - 11.96));
     ln.setAttribute("x2", String(cx));
-    ln.setAttribute("y2", String(cy - 1.0));
+    ln.setAttribute("y2", String(cy - 1.3));
     ln.setAttribute("stroke", "#ffffff");
-    ln.setAttribute("stroke-width", "1.6");
+    ln.setAttribute("stroke-width", "2.1");
     ln.setAttribute("stroke-linecap", "round");
     g.appendChild(c);
     g.appendChild(ln);
@@ -2551,13 +3334,14 @@ function renderMiniPedal(containerId, slotIdx, effName, isChained) {
   });
   p.appendChild(kSvg);
 
-  // LED (red = bypass, green = active) + middle label
   const mid = document.createElement("div");
   mid.className = "mini-pedal-mid";
   const led = document.createElement("span");
   led.className = "mini-led" + (byp ? "" : " on");
-  led.id = slotIdx === 0 ? "miniLed1" : "miniLed2";
-  led.title = byp ? t("led_bypass") : t("led_active");
+  if (interactive) {
+    led.id = `miniLed${slotIdx + 1}`;
+    led.title = byp ? t("led_bypass") : t("led_active");
+  }
   mid.appendChild(led);
 
   const lbl = document.createElement("span");
@@ -2567,12 +3351,18 @@ function renderMiniPedal(containerId, slotIdx, effName, isChained) {
   mid.appendChild(lbl);
   p.appendChild(mid);
 
-  // Metallic footswitch from proto/imagens/footswitch.svg (click toggles bypass)
-  const fsw = document.createElement("button");
-  fsw.type = "button";
+  const fsw = document.createElement(interactive ? "button" : "span");
+  if (interactive) {
+    fsw.type = "button";
+    fsw.draggable = false;
+    fsw.title = byp ? t("fsw_enable", { name: effName }) : t("fsw_bypass", { name: effName });
+    fsw.setAttribute("aria-label", t("fsw_toggle_aria", { name: effName }));
+    fsw.addEventListener("click", ev => {
+      ev.stopPropagation();
+      togglePedalBypass(slotIdx);
+    });
+  }
   fsw.className = "mini-fsw";
-  fsw.title = byp ? t("fsw_enable", { name: effName }) : t("fsw_bypass", { name: effName });
-  fsw.setAttribute("aria-label", t("fsw_toggle_aria", { name: effName }));
   const fSvg = document.createElementNS(SVG_NS, "svg");
   fSvg.setAttribute("viewBox", "0 0 28 28");
   const outer = document.createElementNS(SVG_NS, "circle");
@@ -2584,55 +3374,542 @@ function renderMiniPedal(containerId, slotIdx, effName, isChained) {
   fSvg.appendChild(outer);
   fSvg.appendChild(inner);
   fsw.appendChild(fSvg);
-  fsw.addEventListener("click", () => togglePedalBypass(slotIdx));
   p.appendChild(fsw);
+  return p;
+}
 
+function renderMiniPedal(containerOrId, slotIdx, effName, isChained) {
+  const host = (typeof containerOrId === "string") ? $(containerOrId) : containerOrId;
+  if (!host) return;
+  host.innerHTML = "";
+  if (!effName) {
+    const empty = document.createElement("div");
+    empty.className = "mini-pedal empty";
+    empty.textContent = slotIdx === 0 ? t("empty_cap") : t("pedal_n", { n: slotIdx + 1 });
+    empty.title = t("picker_click_choose");
+    empty.addEventListener("click", () => openPedalPicker(slotIdx));
+    host.appendChild(empty);
+    return;
+  }
+
+  const effObj = findEffect(effName);
+  const focusBit = 1 << slotIdx;
+  const isFocused = isChained && !!midiOutput && midiFocus === focusBit;
+  const canDrag = !!effName && isChained;
+  const extraClass = "pickable" + (isFocused ? " focused" : "") + (canDrag ? " draggable" : "");
+  const p = buildMiniPedalVisual(effName, effObj, { interactive: true, slotIdx, extraClass });
+  p.id = `miniCard${slotIdx + 1}`;
+  p.title = canDrag ? `${effName} — ${t("picker_click_choose")} / ${t("drag_pedal_hint")}` : `${effName} — ${t("picker_click_choose")}`;
+  p.setAttribute("role", "button");
+  p.tabIndex = 0;
+  p.addEventListener("click", ev => {
+    if (ev.target && ev.target.closest && ev.target.closest("button")) return;
+    openPedalPicker(slotIdx);
+  });
+  p.addEventListener("keydown", ev => {
+    if (ev.key === "Enter" || ev.key === " ") {
+      ev.preventDefault();
+      openPedalPicker(slotIdx);
+    }
+  });
+  if (canDrag) {
+    p.draggable = true;
+    p.addEventListener("dragstart", ev => {
+      if (ev.target && ev.target.closest && ev.target.closest("button")) {
+        ev.preventDefault();
+      }
+    });
+  }
   host.appendChild(p);
+}
+
+function applyChainSlotEffect(slotIdx, val) {
+  if (!draftChains.length) return;
+  const ch = draftChains[activeChainIdx];
+  const store = ensureChainKnobs(activeChainIdx);
+  const curEffs = getChainEffects(ch);
+  const wasChained = curEffs.length > 1;
+  if (!val) {
+    if (slotIdx >= curEffs.length) {
+      extraEmptySlot = false;
+    } else {
+      removeChainSlot(ch, store, slotIdx);
+    }
+  } else if (slotIdx >= curEffs.length) {
+    curEffs.push(val);
+    setChainEffects(ch, curEffs);
+    extraEmptySlot = false;
+    if (!wasChained && curEffs.length > 1) {
+      setChainButtons(ch, 0, defaultButtonsFor(curEffs[0], true, 0));
+    }
+    setChainButtons(ch, curEffs.length - 1, defaultButtonsFor(val, curEffs.length > 1, curEffs.length - 1));
+    store.slots[curEffs.length - 1] = {};
+  } else {
+    curEffs[slotIdx] = val;
+    setChainEffects(ch, curEffs);
+    setChainButtons(ch, slotIdx, defaultButtonsFor(val, curEffs.length > 1, slotIdx));
+    store.slots[slotIdx] = {};
+  }
+  if (livePlaying) stopLive(t("chain_changed"));
+  markDirty(true);
+  renderAllChains();
+}
+
+function openPedalPicker(slotIdx) {
+  if (!appState || !draftChains.length) return;
+  pickerSlotIdx = slotIdx;
+  pickerTag = "__ALL__";
+  pickerQuery = "";
+  const overlay = $("pedalPickerOverlay");
+  const title = $("pedalPickerTitle");
+  const search = $("pedalPickerSearch");
+  if (title) title.textContent = t("picker_title", { n: slotIdx + 1 });
+  if (search) search.value = "";
+  renderPedalPicker();
+  if (overlay) overlay.classList.add("open");
+  if (search) requestAnimationFrame(() => search.focus());
+}
+
+function closePedalPicker() {
+  const overlay = $("pedalPickerOverlay");
+  if (overlay) overlay.classList.remove("open");
+  pickerSlotIdx = null;
+}
+
+function getFilteredPickerEffects() {
+  const all = (appState && Array.isArray(appState.effects)) ? appState.effects : [];
+  const q = pickerQuery.trim().toLowerCase();
+  return all.filter(e => {
+    const tag = (e.pedal_tag || "FX").trim() || "FX";
+    if (pickerTag !== "__ALL__" && tag !== pickerTag) return false;
+    if (q) {
+      const hay = (e.name + " " + tag).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function renderPedalPicker() {
+  const tagsHost = $("pedalPickerTags");
+  const gridHost = $("pedalPickerGrid");
+  if (!tagsHost || !gridHost) return;
+  const all = (appState && Array.isArray(appState.effects)) ? appState.effects : [];
+  const ch = draftChains[activeChainIdx];
+  const curEffs = ch ? getChainEffects(ch) : [];
+  const currentSelected = (pickerSlotIdx !== null && pickerSlotIdx < curEffs.length) ? curEffs[pickerSlotIdx] : null;
+
+  const counts = {};
+  all.forEach(e => {
+    const tag = (e.pedal_tag || "FX").trim() || "FX";
+    counts[tag] = (counts[tag] || 0) + 1;
+  });
+  const tagNames = Object.keys(counts).sort((a, b) => {
+    if (a === "FX") return -1;
+    if (b === "FX") return 1;
+    return a.localeCompare(b);
+  });
+
+  tagsHost.innerHTML = "";
+  const addTagBtn = (key, label, cnt) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "picker-tag-btn" + (pickerTag === key ? " active" : "");
+    btn.innerHTML = `<span class="picker-tag-name">${escHtml(label)}</span><span class="picker-tag-count">${cnt}</span>`;
+    btn.addEventListener("click", () => {
+      pickerTag = key;
+      renderPedalPicker();
+    });
+    tagsHost.appendChild(btn);
+  };
+  addTagBtn("__ALL__", t("picker_all_tags"), all.length);
+  tagNames.forEach(tag => addTagBtn(tag, tag, counts[tag]));
+
+  const filtered = getFilteredPickerEffects();
+  gridHost.innerHTML = "";
+  if (!filtered.length) {
+    const empty = document.createElement("div");
+    empty.className = "picker-empty";
+    empty.textContent = t("picker_empty_results");
+    gridHost.appendChild(empty);
+    return;
+  }
+  filtered.forEach(e => {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "picker-pedal-item" + (currentSelected === e.name ? " selected" : "");
+    const visual = buildMiniPedalVisual(e.name, e, { interactive: false, extraClass: "picker-preview" });
+    item.appendChild(visual);
+    const nm = document.createElement("span");
+    nm.className = "picker-pedal-name";
+    nm.textContent = e.name;
+    item.appendChild(nm);
+    const meta = document.createElement("span");
+    meta.className = "picker-pedal-meta";
+    const pill = document.createElement("span");
+    pill.className = "pill " + (e.origin === "python" ? "py" : "c");
+    pill.textContent = e.origin === "python" ? "PY" : "C";
+    meta.appendChild(pill);
+    const tp = document.createElement("span");
+    tp.className = "eff-tag-pill";
+    tp.textContent = (e.pedal_tag || "FX").trim() || "FX";
+    meta.appendChild(tp);
+    item.appendChild(meta);
+    item.addEventListener("click", () => {
+      const targetSlot = pickerSlotIdx;
+      closePedalPicker();
+      if (targetSlot !== null) applyChainSlotEffect(targetSlot, e.name);
+    });
+    gridHost.appendChild(item);
+  });
 }
 
 function updateFocusBadges() {
   const ch = draftChains[activeChainIdx];
-  const isChained = !!(ch && ch.effect && ch.effect2);
-  [0, 1].forEach(slotIdx => {
-    const focusBit = slotIdx === 0 ? 1 : 2;
+  const effs = getChainEffects(ch);
+  const isChained = effs.length > 1;
+  const mc = maxChain();
+  for (let slotIdx = 0; slotIdx < mc; slotIdx++) {
+    const focusBit = 1 << slotIdx;
     const isFocused = isChained && !!midiOutput && midiFocus === focusBit;
-    const box = $(slotIdx === 0 ? "pedalBox1" : "pedalBox2");
+    const box = $(`pedalBox${slotIdx + 1}`);
     if (box) box.classList.toggle("focused", isFocused);
-    const mini = $(slotIdx === 0 ? "miniCard1" : "miniCard2");
+    const mini = $(`miniCard${slotIdx + 1}`);
     if (mini) mini.classList.toggle("focused", isFocused);
-    const focBtn = $(slotIdx === 0 ? "btnFocusMidi1" : "btnFocusMidi2");
+    const focBtn = $(`btnFocusMidi${slotIdx + 1}`);
     if (focBtn) {
       focBtn.classList.toggle("active-toggle", isFocused);
       focBtn.textContent = isFocused ? t("focused_ok") : t("focus_midi");
     }
+  }
+}
+
+function computeFootswitchDotStyle(dot, ch, effects, bKey, bIdx) {
+  if (!dot) return;
+  dot.style.background = "";
+  dot.style.boxShadow = "";
+  dot.style.opacity = "";
+  const liveCol = livePlaying && liveRgb && liveRgb[bIdx] ? liveRgb[bIdx] : null;
+  if (liveCol && (liveCol[0] || liveCol[1] || liveCol[2])) {
+    const c = rgbCss(liveCol);
+    dot.style.background = c;
+    dot.style.boxShadow = `0 0 6px ${c}`;
+    return;
+  }
+  for (let gIdx = 0; gIdx < 2; gIdx++) {
+    for (let s = 0; s < effects.length; s++) {
+      const act = (getChainButtons(ch, s)[bKey] || ["none", "none"])[gIdx];
+      if (!act || act === "none" || act === "focus") continue;
+      const baseRgb = s === 0 ? ch.rgb : SLOT_DEFAULT_RGB[s % SLOT_DEFAULT_RGB.length];
+      dot.style.background = rgbCss(baseRgb);
+      dot.style.opacity = liveBypass[s] ? "0.35" : "0.9";
+      return;
+    }
+  }
+}
+
+function syncUnbypassWithoutBtn(ch, effects) {
+  for (let s = 0; s < effects.length; s++) {
+    if (!findBypassButtons(getChainButtons(ch, s)).length && liveBypass[s]) {
+      liveBypass[s] = 0;
+      if (livePlaying) livePendingEvents.push(`byp:${s}`);
+    }
+  }
+}
+
+function renderFootswitches() {
+  const host = $("footswitchesCard");
+  if (!host) return;
+  const ch = draftChains[activeChainIdx];
+  const effects = getChainEffects(ch);
+  if (!ch || !effects.length) {
+    host.style.display = "none";
+    host.innerHTML = "";
+    return;
+  }
+  host.style.display = "";
+  host.innerHTML = "";
+  host.className = "card" + (fsSectionCollapsed ? " collapsed" : "");
+
+  ensureChainButtons(ch);
+  const isChained = effects.length > 1;
+  const conflicts = chainButtonConflicts(ch);
+
+  const fsHead = document.createElement("div");
+  fsHead.className = "fs-head";
+  const fsHeadLeft = document.createElement("div");
+  fsHeadLeft.className = "fs-head-left";
+
+  const colBtn = document.createElement("button");
+  colBtn.type = "button";
+  colBtn.className = "pedal-collapse-btn";
+  colBtn.textContent = fsSectionCollapsed ? "▸" : "▾";
+  colBtn.setAttribute("aria-expanded", String(!fsSectionCollapsed));
+  fsHeadLeft.appendChild(colBtn);
+
+  const title = document.createElement("h2");
+  title.textContent = t("footswitches_title");
+  fsHeadLeft.appendChild(title);
+
+  if (conflicts.labels.length) {
+    const cf = document.createElement("span");
+    cf.className = "pill warn";
+    cf.textContent = t("shared_fsw", { list: conflicts.labels.join(", ") });
+    cf.title = t("shared_fsw_title");
+    fsHeadLeft.appendChild(cf);
+  }
+
+  fsHeadLeft.addEventListener("click", () => {
+    const beforeTop = host.getBoundingClientRect().top;
+    fsSectionCollapsed = !fsSectionCollapsed;
+    host.classList.toggle("collapsed", fsSectionCollapsed);
+    colBtn.textContent = fsSectionCollapsed ? "▸" : "▾";
+    colBtn.setAttribute("aria-expanded", String(!fsSectionCollapsed));
+    const afterTop = host.getBoundingClientRect().top;
+    if (Math.abs(afterTop - beforeTop) > 1) window.scrollBy(0, afterTop - beforeTop);
   });
+  fsHead.appendChild(fsHeadLeft);
+
+  const resetBtn = document.createElement("button");
+  resetBtn.type = "button";
+  resetBtn.className = "small";
+  resetBtn.textContent = t("btn_default");
+  resetBtn.title = t("restore_default_title");
+  resetBtn.addEventListener("click", () => {
+    for (let s = 0; s < effects.length; s++) {
+      setChainButtons(ch, s, defaultButtonsFor(effects[s], isChained, s));
+    }
+    syncUnbypassWithoutBtn(ch, effects);
+    markDirty(true);
+    if (midiOutput && midiSysexOk) sendMidiChainButtons(activeChainIdx, ch);
+    renderPedals();
+  });
+  fsHead.appendChild(resetBtn);
+  host.appendChild(fsHead);
+
+  const fsGrid = document.createElement("div");
+  fsGrid.className = "fs-grid";
+
+  const fallbackActions = [
+    { id: "none", code: 0, label: "Nenhum" },
+    { id: "bypass", code: 1, label: "Bypass" },
+    { id: "focus", code: 2, label: "Foco" },
+  ];
+
+  BTN_KEYS.forEach((bKey, bIdx) => {
+    const tapBindings = [];
+    const holdBindings = [];
+    for (let s = 0; s < effects.length; s++) {
+      const pair = getChainButtons(ch, s)[bKey] || ["none", "none"];
+      if (pair[0] && pair[0] !== "none") tapBindings.push({ slotIdx: s, actId: pair[0] });
+      if (pair[1] && pair[1] !== "none") holdBindings.push({ slotIdx: s, actId: pair[1] });
+    }
+
+    const card = document.createElement("div");
+    const isEmpty = !tapBindings.length && !holdBindings.length;
+    const isConflict = conflicts.set.has(bKey);
+    card.className = "fs-card" + (isEmpty ? " empty" : "") + (isConflict ? " conflict" : "");
+
+    const top = document.createElement("div");
+    top.className = "fs-card-top";
+    const badge = document.createElement("span");
+    badge.className = "fs-badge";
+    const dot = document.createElement("span");
+    dot.className = "fs-dot";
+    dot.id = `fsDot${bIdx}`;
+    computeFootswitchDotStyle(dot, ch, effects, bKey, bIdx);
+    badge.appendChild(dot);
+    badge.appendChild(document.createTextNode(bKey));
+    top.appendChild(badge);
+
+    const mini = document.createElement("div");
+    mini.className = "fs-mini-btns";
+    [["Tap", "tap", 104], ["Hold", "hold", 105]].forEach(([lbl, kind, cc]) => {
+      const mb = document.createElement("button");
+      mb.type = "button";
+      mb.className = "fs-mini-btn";
+      mb.textContent = lbl;
+      mb.title = t("sim_fsw_title", { lbl, btn: bKey });
+      mb.addEventListener("click", () => {
+        if (midiOutput) sendMidiCC(cc, bIdx);
+        if (livePlaying) livePendingEvents.push(`${kind}:${bKey}`);
+        else if (!midiOutput) toast(t("sim_fsw_toast"));
+      });
+      mini.appendChild(mb);
+    });
+    top.appendChild(mini);
+    card.appendChild(top);
+
+    [["Press", 0, tapBindings], ["Hold", 1, holdBindings]].forEach(([gLbl, gIdx, bindings]) => {
+      const group = document.createElement("div");
+      group.className = "fs-gesture-group";
+      const rows = bindings.length ? bindings : [{ slotIdx: -1, actId: "none" }];
+      let freeSlotIdx = -1;
+      for (let s = 0; s < effects.length; s++) {
+        if (!bindings.some(b => b.slotIdx === s)) { freeSlotIdx = s; break; }
+      }
+
+      rows.forEach((row, rowIdx) => {
+        const rEl = document.createElement("div");
+        rEl.className = "fs-row";
+        const lbl = document.createElement("span");
+        lbl.className = "fs-lbl";
+        lbl.textContent = rowIdx === 0 ? gLbl : "+";
+        rEl.appendChild(lbl);
+
+        const sel = document.createElement("select");
+        sel.className = "fs-select";
+        const noneOpt = document.createElement("option");
+        noneOpt.value = "none";
+        noneOpt.textContent = t("none");
+        sel.appendChild(noneOpt);
+
+        const takenSlots = new Set(bindings.filter((_, idx) => idx !== rowIdx).map(b => b.slotIdx));
+        let foundCur = row.slotIdx < 0;
+
+        for (let s = 0; s < effects.length; s++) {
+          if (takenSlots.has(s)) continue;
+          const effObj = findEffect(effects[s]);
+          const actions = (effObj && Array.isArray(effObj.button_actions) && effObj.button_actions.length)
+            ? effObj.button_actions
+            : fallbackActions;
+          const filtered = actions.filter(a => {
+            if (a.id === "none") return false;
+            if (a.id === "focus" && !isChained && !(row.slotIdx === s && row.actId === "focus")) return false;
+            return true;
+          });
+          if (!filtered.length) continue;
+
+          if (!isChained) {
+            filtered.forEach(a => {
+              const val = `${s}:${a.id}`;
+              const opt = document.createElement("option");
+              opt.value = val;
+              opt.textContent = tBtnActionLabel(a.label);
+              sel.appendChild(opt);
+              if (row.slotIdx === s && row.actId === a.id) foundCur = true;
+            });
+          } else {
+            const og = document.createElement("optgroup");
+            og.label = `Pedal ${s + 1}: ${effects[s]}`;
+            filtered.forEach(a => {
+              const val = `${s}:${a.id}`;
+              const opt = document.createElement("option");
+              opt.value = val;
+              opt.textContent = `P${s + 1} · ${tBtnActionLabel(a.label)}`;
+              og.appendChild(opt);
+              if (row.slotIdx === s && row.actId === a.id) foundCur = true;
+            });
+            sel.appendChild(og);
+          }
+        }
+
+        const curVal = row.slotIdx >= 0 ? `${row.slotIdx}:${row.actId}` : "none";
+        if (!foundCur && row.slotIdx >= 0) {
+          const opt = document.createElement("option");
+          opt.value = curVal;
+          opt.textContent = isChained ? `P${row.slotIdx + 1} · ${row.actId}` : row.actId;
+          sel.appendChild(opt);
+        }
+        sel.value = curVal;
+
+        sel.addEventListener("change", () => {
+          if (row.slotIdx >= 0) {
+            getChainButtons(ch, row.slotIdx)[bKey][gIdx] = "none";
+          }
+          if (sel.value !== "none") {
+            const sep = sel.value.indexOf(":");
+            const ns = parseInt(sel.value.slice(0, sep), 10);
+            const na = sel.value.slice(sep + 1);
+            getChainButtons(ch, ns)[bKey][gIdx] = na;
+          }
+          syncUnbypassWithoutBtn(ch, effects);
+          markDirty(true);
+          if (midiOutput && midiSysexOk) sendMidiChainButtons(activeChainIdx, ch);
+          renderPedals();
+        });
+        rEl.appendChild(sel);
+
+        if (rows.length > 1) {
+          const rmBtn = document.createElement("button");
+          rmBtn.type = "button";
+          rmBtn.className = "fs-row-btn";
+          rmBtn.textContent = "×";
+          rmBtn.title = t("remove_shared_fsw_title");
+          rmBtn.addEventListener("click", () => {
+            if (row.slotIdx >= 0) getChainButtons(ch, row.slotIdx)[bKey][gIdx] = "none";
+            syncUnbypassWithoutBtn(ch, effects);
+            markDirty(true);
+            if (midiOutput && midiSysexOk) sendMidiChainButtons(activeChainIdx, ch);
+            renderPedals();
+          });
+          rEl.appendChild(rmBtn);
+        }
+
+        if (rowIdx === rows.length - 1 && isChained && row.slotIdx >= 0 && freeSlotIdx !== -1) {
+          const addBtn = document.createElement("button");
+          addBtn.type = "button";
+          addBtn.className = "fs-row-btn";
+          addBtn.textContent = "+";
+          addBtn.title = t("add_shared_fsw_title");
+          addBtn.addEventListener("click", () => {
+            getChainButtons(ch, freeSlotIdx)[bKey][gIdx] = "bypass";
+            markDirty(true);
+            if (midiOutput && midiSysexOk) sendMidiChainButtons(activeChainIdx, ch);
+            renderPedals();
+          });
+          rEl.appendChild(addBtn);
+        }
+
+        group.appendChild(rEl);
+      });
+
+      card.appendChild(group);
+    });
+
+    fsGrid.appendChild(card);
+  });
+
+  host.appendChild(fsGrid);
 }
 
 function buildPedalBox(slotIdx, effObj, isChained, ringRgb) {
   const ch = draftChains[activeChainIdx];
   ensureChainButtons(ch);
-  const bm = slotIdx === 0 ? ch.buttons1 : ch.buttons2;
-  const conflicts = chainButtonConflicts(ch);
+  const effs = getChainEffects(ch);
+  const allMask = allFocusMask(effs.length);
+  const bm = getChainButtons(ch, slotIdx);
   const bypBtns = findBypassButtons(bm);
   const hasBypassBtn = bypBtns.length > 0;
   const store = ensureChainKnobs(activeChainIdx);
-  const knobDict = slotIdx === 0 ? store.fx1 : store.fx2;
+  const knobDict = store.slots[slotIdx] || (store.slots[slotIdx] = {});
   const byp = liveBypass[slotIdx] ? true : false;
-  const focusBit = slotIdx === 0 ? 1 : 2;
+  const focusBit = 1 << slotIdx;
   const isFocused = isChained && midiOutput && midiFocus === focusBit;
+  const collapsed = isPedalCollapsed(activeChainIdx, slotIdx);
+  const knobs = (effObj.knobs || []).filter(k => k !== "MASTER");
 
   const box = document.createElement("section");
-  box.id = slotIdx === 0 ? "pedalBox1" : "pedalBox2";
-  box.className = "pedal-box" + (byp ? " bypassed" : "") + (isFocused ? " focused" : "");
+  box.id = `pedalBox${slotIdx + 1}`;
+  box.className = "pedal-box" + (byp ? " bypassed" : "") + (isFocused ? " focused" : "") + (collapsed ? " collapsed" : "");
 
   const head = document.createElement("div");
   head.className = "pedal-head";
 
   const title = document.createElement("div");
   title.className = "pedal-title";
+
+  const colBtn = document.createElement("button");
+  colBtn.type = "button";
+  colBtn.className = "pedal-collapse-btn";
+  colBtn.textContent = collapsed ? "▸" : "▾";
+  colBtn.title = collapsed ? t("expand_pedal_title") : t("collapse_pedal_title");
+  colBtn.setAttribute("aria-expanded", String(!collapsed));
+  title.appendChild(colBtn);
+
   const led = document.createElement("span");
   led.className = "pedal-led" + (byp ? "" : " on");
-  led.id = slotIdx === 0 ? "pedalLed1" : "pedalLed2";
+  led.id = `pedalLed${slotIdx + 1}`;
   led.title = byp ? t("led_bypass") : t("led_active");
   title.appendChild(led);
 
@@ -2644,6 +3921,23 @@ function buildPedalBox(slotIdx, effObj, isChained, ringRgb) {
   tag.className = "pill " + (effObj.origin === "python" ? "py" : "c");
   tag.textContent = effObj.origin === "python" ? "PY" : "C";
   title.appendChild(tag);
+
+  const colMeta = document.createElement("span");
+  colMeta.className = "pedal-collapsed-meta";
+  colMeta.textContent = knobs.length ? t("knobs_count", { n: knobs.length }) : t("no_knobs");
+  title.appendChild(colMeta);
+
+  title.addEventListener("click", () => {
+    const beforeTop = box.getBoundingClientRect().top;
+    const nextCol = !box.classList.contains("collapsed");
+    setPedalCollapsed(activeChainIdx, slotIdx, nextCol);
+    box.classList.toggle("collapsed", nextCol);
+    colBtn.textContent = nextCol ? "▸" : "▾";
+    colBtn.title = nextCol ? t("expand_pedal_title") : t("collapse_pedal_title");
+    colBtn.setAttribute("aria-expanded", String(!nextCol));
+    const afterTop = box.getBoundingClientRect().top;
+    if (Math.abs(afterTop - beforeTop) > 1) window.scrollBy(0, afterTop - beforeTop);
+  });
   head.appendChild(title);
 
   const actions = document.createElement("div");
@@ -2652,12 +3946,12 @@ function buildPedalBox(slotIdx, effObj, isChained, ringRgb) {
   if (isChained && midiOutput) {
     const focBtn = document.createElement("button");
     focBtn.type = "button";
-    focBtn.id = slotIdx === 0 ? "btnFocusMidi1" : "btnFocusMidi2";
+    focBtn.id = `btnFocusMidi${slotIdx + 1}`;
     focBtn.className = "small" + (isFocused ? " active-toggle" : "");
     focBtn.textContent = isFocused ? t("focused_ok") : t("focus_midi");
     focBtn.title = t("focus_midi_title");
     focBtn.addEventListener("click", () => {
-      const nextFocus = (midiFocus === focusBit) ? 3 : focusBit;
+      const nextFocus = (midiFocus === focusBit) ? allMask : focusBit;
       sendMidiCC(107, nextFocus);
       midiFocus = nextFocus;
       updateFocusBadges();
@@ -2689,12 +3983,13 @@ function buildPedalBox(slotIdx, effObj, isChained, ringRgb) {
   box.appendChild(head);
 
   // Interactive rotary knobs (no range sliders)
-  const knobs = (effObj.knobs || []).filter(k => k !== "MASTER");
+  const body = document.createElement("div");
+  body.className = "pedal-body";
   if (!knobs.length) {
     const empty = document.createElement("span");
     empty.className = "hint";
     empty.textContent = t("no_knobs");
-    box.appendChild(empty);
+    body.appendChild(empty);
   } else {
     const grid = document.createElement("div");
     grid.className = "knobs-grid";
@@ -2714,153 +4009,19 @@ function buildPedalBox(slotIdx, effObj, isChained, ringRgb) {
         }
       }));
     });
-    box.appendChild(grid);
+    body.appendChild(grid);
   }
-
-  // Configurador de Footswitches (Press / Hold) para A, B, C e D
-  const fsWrap = document.createElement("div");
-  fsWrap.className = "fs-wrap";
-
-  const fsHead = document.createElement("div");
-  fsHead.className = "fs-head";
-  const fsHeadLeft = document.createElement("div");
-  fsHeadLeft.className = "fs-head-left";
-  const fsTitle = document.createElement("span");
-  fsTitle.className = "fs-title";
-  fsTitle.textContent = t("footswitches_title");
-  fsHeadLeft.appendChild(fsTitle);
-
-  if (conflicts.labels.length) {
-    const cf = document.createElement("span");
-    cf.className = "pill warn";
-    cf.textContent = t("shared_fsw", { list: conflicts.labels.join(", ") });
-    cf.title = t("shared_fsw_title");
-    fsHeadLeft.appendChild(cf);
-  }
-  fsHead.appendChild(fsHeadLeft);
-
-  const resetBtn = document.createElement("button");
-  resetBtn.type = "button";
-  resetBtn.className = "small";
-  resetBtn.textContent = t("btn_default");
-  resetBtn.title = t("restore_default_title");
-  resetBtn.addEventListener("click", () => {
-    const def = defaultButtonsFor(effObj.name, isChained, slotIdx);
-    if (slotIdx === 0) ch.buttons1 = def;
-    else ch.buttons2 = def;
-    markDirty(true);
-    if (midiOutput && midiSysexOk) sendMidiChainButtons(activeChainIdx, ch);
-    renderPedals();
-  });
-  fsHead.appendChild(resetBtn);
-  fsWrap.appendChild(fsHead);
-
-  const fsGrid = document.createElement("div");
-  fsGrid.className = "fs-grid";
-  const btnActions = Array.isArray(effObj.button_actions) && effObj.button_actions.length
-    ? effObj.button_actions
-    : [
-        { id: "none", code: 0, label: "Nenhum" },
-        { id: "bypass", code: 1, label: "Bypass" },
-        { id: "focus", code: 2, label: "Foco" },
-      ];
-
-  BTN_KEYS.forEach((bKey, bIdx) => {
-    const [curTap, curHold] = bm[bKey] || ["none", "none"];
-    const card = document.createElement("div");
-    const isEmpty = curTap === "none" && curHold === "none";
-    const isConflict = conflicts.set.has(bKey);
-    card.className = "fs-card" + (isEmpty ? " empty" : "") + (isConflict ? " conflict" : "");
-
-    const top = document.createElement("div");
-    top.className = "fs-card-top";
-    const badge = document.createElement("span");
-    badge.className = "fs-badge";
-    const dot = document.createElement("span");
-    dot.className = "fs-dot";
-    const liveCol = livePlaying && liveRgb && liveRgb[bIdx] ? liveRgb[bIdx] : null;
-    if (liveCol && (liveCol[0] || liveCol[1] || liveCol[2])) {
-      const c = rgbCss(liveCol);
-      dot.style.background = c;
-      dot.style.boxShadow = `0 0 6px ${c}`;
-    } else if (!isEmpty) {
-      const c = rgbCss(ringRgb);
-      dot.style.background = c;
-      dot.style.opacity = byp ? "0.35" : "0.85";
-    }
-    badge.appendChild(dot);
-    badge.appendChild(document.createTextNode(bKey));
-    top.appendChild(badge);
-
-    const mini = document.createElement("div");
-    mini.className = "fs-mini-btns";
-    [["Tap", "tap", 104], ["Hold", "hold", 105]].forEach(([lbl, kind, cc]) => {
-      const mb = document.createElement("button");
-      mb.type = "button";
-      mb.className = "fs-mini-btn";
-      mb.textContent = lbl;
-      mb.title = t("sim_fsw_title", { lbl, btn: bKey });
-      mb.addEventListener("click", () => {
-        if (midiOutput) sendMidiCC(cc, bIdx);
-        if (livePlaying) livePendingEvents.push(`${kind}:${bKey}`);
-        else if (!midiOutput) toast(t("sim_fsw_toast"));
-      });
-      mini.appendChild(mb);
-    });
-    top.appendChild(mini);
-    card.appendChild(top);
-
-    [["Press", 0, curTap], ["Hold", 1, curHold]].forEach(([gLbl, gIdx, curVal]) => {
-      const row = document.createElement("div");
-      row.className = "fs-row";
-      const lbl = document.createElement("span");
-      lbl.className = "fs-lbl";
-      lbl.textContent = gLbl;
-      row.appendChild(lbl);
-
-      const sel = document.createElement("select");
-      sel.className = "fs-select";
-      btnActions.forEach(a => {
-        if (a.id === "focus" && !isChained && curVal !== "focus") return;
-        const opt = document.createElement("option");
-        opt.value = a.id;
-        opt.textContent = tBtnActionLabel(a.label);
-        sel.appendChild(opt);
-      });
-      if (!btnActions.some(a => a.id === curVal)) {
-        const opt = document.createElement("option");
-        opt.value = curVal;
-        opt.textContent = curVal;
-        sel.appendChild(opt);
-      }
-      sel.value = curVal;
-      sel.addEventListener("change", () => {
-        bm[bKey][gIdx] = sel.value;
-        markDirty(true);
-        if (midiOutput && midiSysexOk) sendMidiChainButtons(activeChainIdx, ch);
-        if (!findBypassButtons(bm).length && liveBypass[slotIdx]) {
-          liveBypass[slotIdx] = 0;
-          if (livePlaying) livePendingEvents.push(`byp:${slotIdx}`);
-        }
-        renderPedals();
-      });
-      row.appendChild(sel);
-      card.appendChild(row);
-    });
-
-    fsGrid.appendChild(card);
-  });
-
-  fsWrap.appendChild(fsGrid);
-  box.appendChild(fsWrap);
+  box.appendChild(body);
   return box;
 }
 
 function renderPedals() {
+  renderFootswitches();
   const grid = $("pedalsGrid");
   grid.innerHTML = "";
   const ch = draftChains[activeChainIdx];
-  if (!ch || !ch.effect) {
+  const effects = getChainEffects(ch);
+  if (!effects.length) {
     grid.className = "pedals-grid single";
     const empty = document.createElement("section");
     empty.className = "card";
@@ -2868,11 +4029,14 @@ function renderPedals() {
     grid.appendChild(empty);
     return;
   }
-  const e1 = findEffect(ch.effect);
-  const e2 = findEffect(ch.effect2);
-  grid.className = "pedals-grid" + (e2 ? "" : " single");
-  if (e1) grid.appendChild(buildPedalBox(0, e1, !!e2, livePlaying ? liveRgb[0] : ch.rgb));
-  if (e2) grid.appendChild(buildPedalBox(1, e2, true, livePlaying ? liveRgb[1] : [8, 48, 48]));
+  const isChained = effects.length > 1;
+  grid.className = "pedals-grid" + (isChained ? "" : " single");
+  effects.forEach((nm, s) => {
+    const effObj = findEffect(nm);
+    if (!effObj) return;
+    const rgb = livePlaying && liveRgb[s] ? liveRgb[s] : (s === 0 ? ch.rgb : SLOT_DEFAULT_RGB[s % SLOT_DEFAULT_RGB.length]);
+    grid.appendChild(buildPedalBox(s, effObj, isChained, rgb));
+  });
 }
 
 function renderAllChains() {
@@ -2937,11 +4101,12 @@ function stopLive(statusTxt) {
 }
 
 function updatePedalLedsOnly() {
-  [0, 1].forEach(slotIdx => {
+  const mc = maxChain();
+  for (let slotIdx = 0; slotIdx < mc; slotIdx++) {
     const on = !liveBypass[slotIdx];
-    const led = $(slotIdx === 0 ? "pedalLed1" : "pedalLed2");
-    const mLed = $(slotIdx === 0 ? "miniLed1" : "miniLed2");
-    const box = $(slotIdx === 0 ? "pedalBox1" : "pedalBox2");
+    const led = $(`pedalLed${slotIdx + 1}`);
+    const mLed = $(`miniLed${slotIdx + 1}`);
+    const box = $(`pedalBox${slotIdx + 1}`);
     if (led) {
       led.classList.toggle("on", on);
       led.style.background = "";
@@ -2953,7 +4118,14 @@ function updatePedalLedsOnly() {
       mLed.title = on ? t("led_active") : t("led_bypass");
     }
     if (box) box.classList.toggle("bypassed", !on);
-  });
+  }
+  const ch = draftChains[activeChainIdx];
+  const effects = getChainEffects(ch);
+  if (ch && effects.length) {
+    BTN_KEYS.forEach((bKey, bIdx) => {
+      computeFootswitchDotStyle($(`fsDot${bIdx}`), ch, effects, bKey, bIdx);
+    });
+  }
 }
 
 async function pumpLive() {
@@ -2965,16 +4137,15 @@ async function pumpLive() {
   const store = ensureChainKnobs(activeChainIdx);
   const ch = draftChains[activeChainIdx];
   ensureChainButtons(ch);
+  const effects = getChainEffects(ch);
 
   try {
     const res = await fetch("/api/live/chunk", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        knobs1: store.fx1,
-        knobs2: store.fx2,
-        buttons1: ch.buttons1,
-        buttons2: ch.buttons2,
+        knobs_list: effects.map((_, s) => store.slots[s] || {}),
+        buttons_list: effects.map((_, s) => getChainButtons(ch, s)),
         master: store.master,
         events,
         frames: 3072,
@@ -3011,9 +4182,12 @@ async function pumpLive() {
       const m = JSON.parse(metaRaw);
       const clipTxt = m.clips > 0 ? ` · ${m.clips} clips` : "";
       $("liveMeta").textContent = `${fmtTime(m.pos_s)}/${fmtTime(m.dur_s)} · ${m.peak_out} dB${clipTxt}`;
-      const bChanged = liveBypass[0] !== m.bypassed || liveBypass[1] !== (m.bypassed2 || 0);
-      liveBypass[0] = m.bypassed;
-      liveBypass[1] = m.bypassed2 || 0;
+      const nextByps = Array.isArray(m.bypassed_list) ? m.bypassed_list : [m.bypassed || 0, m.bypassed2 || 0];
+      let bChanged = false;
+      for (let i = 0; i < nextByps.length; i++) {
+        if ((liveBypass[i] || 0) !== (nextByps[i] || 0)) bChanged = true;
+        liveBypass[i] = nextByps[i] || 0;
+      }
       if (m.rgb) liveRgb = m.rgb;
       if (bChanged) renderPedals();
       else updatePedalLedsOnly();
@@ -3030,7 +4204,8 @@ async function pumpLive() {
 
 async function startLive() {
   const ch = draftChains[activeChainIdx];
-  if (!ch || !ch.effect) return;
+  const effects = getChainEffects(ch);
+  if (!ch || !effects.length) return;
   setBanner("liveBanner", "", "");
   if (!audioCtx) {
     const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -3043,13 +4218,10 @@ async function startLive() {
   const res = await api("/api/live/start", {
     method: "POST",
     body: JSON.stringify({
-      name: ch.effect,
-      name2: ch.effect2 || null,
+      effects,
       clip: $("clipSelect").value,
-      knobs1: store.fx1,
-      knobs2: store.fx2,
-      buttons1: ch.buttons1,
-      buttons2: ch.buttons2,
+      knobs_list: effects.map((_, s) => store.slots[s] || {}),
+      buttons_list: effects.map((_, s) => getChainButtons(ch, s)),
       master: store.master,
       use_master: ch.use_master,
       keep_pos: false,
@@ -3060,7 +4232,9 @@ async function startLive() {
     setBanner("liveBanner", "err", res.error || t("start_failed"));
     return;
   }
-  liveBypass = [res.bypassed || 0, res.bypassed2 || 0];
+  const mc = maxChain();
+  const bList = Array.isArray(res.bypassed_list) ? res.bypassed_list : [res.bypassed || 0, res.bypassed2 || 0];
+  liveBypass = Array.from({ length: mc }, (_, i) => bList[i] || 0);
   if (res.rgb) liveRgb = res.rgb;
   liveSessionGen++;
   livePlaying = true;
@@ -3198,6 +4372,8 @@ function onMidiMessage(ev) {
       peakIn: d[23],
       peakOut: d[24],
       defaultsCount: d[25],
+      ramOverflowMask: d.length >= 29 ? d[26] : 0,
+      fwMaxChain: d.length >= 29 ? d[27] : 2,
     };
     renderTelemetry();
     const dot = $("telDot");
@@ -3214,30 +4390,40 @@ async function syncChainsToPedal() {
   const pause = (ms) => new Promise(r => setTimeout(r, ms || 15));
   for (let i = 0; i < count; i++) {
     const c = draftChains[i];
-    const id1 = catalogIdFor(c.effect);
-    const id2 = c.effect ? catalogIdFor(c.effect2) : 0x7F;
+    ensureChainButtons(c);
+    const effs = getChainEffects(c);
     const seg = segCharToByte(c.seg);
     const rgb = c.rgb || [0, 0, 0];
     const flags = (c.use_master !== false ? 1 : 0);
+    const focusMask = allFocusMask(effs.length) & 0x7F;
     const msg = [
-      0xF0, 0x7D, 0x54, 0x47, 0x01,
-      i & 0x7F, count & 0x7F, id1, id2,
+      0xF0, 0x7D, 0x54, 0x47, 0x07,
+      i & 0x7F, count & 0x7F,
       seg & 0x0F, (seg >> 4) & 0x0F,
       (rgb[0] >> 1) & 0x7F, (rgb[1] >> 1) & 0x7F, (rgb[2] >> 1) & 0x7F,
-      flags & 0x7F, 3,
-      ...packChainButtons16(c),
+      flags & 0x7F, 0, focusMask,
+      effs.length & 0x7F,
+      ...effs.map(catalogIdFor),
       0xF7,
     ];
     if (!sendMidiSysEx(msg)) return { ok: false, reason: "send_fail" };
     await pause(15);
     const k = ensureChainKnobs(i);
-    if (k && k.fx1) {
-      sendMidiSysEx([0xF0, 0x7D, 0x54, 0x47, 0x02, i & 0x7F, 0, ...buildKnob15Bytes(k.fx1, k.master), 0xF7]);
-      await pause(15);
-    }
-    if (k && k.fx2 && c.effect2) {
-      sendMidiSysEx([0xF0, 0x7D, 0x54, 0x47, 0x02, i & 0x7F, 1, ...buildKnob15Bytes(k.fx2, k.master), 0xF7]);
-      await pause(15);
+    for (let s = 0; s < effs.length; s++) {
+      sendMidiSysEx([
+        0xF0, 0x7D, 0x54, 0x47, 0x08,
+        i & 0x7F, s & 0x7F,
+        ...packSlotButtons8(getChainButtons(c, s), effs[s]),
+        0xF7,
+      ]);
+      await pause(10);
+      sendMidiSysEx([
+        0xF0, 0x7D, 0x54, 0x47, 0x02,
+        i & 0x7F, s & 0x7F,
+        ...buildKnob15Bytes(k.slots[s] || {}, k.master),
+        0xF7,
+      ]);
+      await pause(12);
     }
   }
   const ackPromise = waitForSaveAck(2400);
@@ -3254,24 +4440,31 @@ async function syncChainsToPedal() {
 }
 
 function buildChainsPayload() {
+  const mc = maxChain();
   return {
     num_banks: draftChains.length,
     banks: draftChains.map((c, i) => {
       ensureChainButtons(c);
-      const copy = Object.assign({}, c);
-      copy.buttons1 = cloneButtonMap(c.buttons1);
-      if (c.effect2) copy.buttons2 = cloneButtonMap(c.buttons2);
-      else delete copy.buttons2;
-      const k = chainKnobs[i];
-      if (k && k.fx1) {
-        const d1 = Object.assign({}, k.fx1);
-        if (k.master !== undefined) d1.MASTER = k.master;
-        copy.knobs1 = d1;
+      const effs = getChainEffects(c);
+      const copy = {
+        name: String(c.name || "").trim(),
+        seg: c.seg,
+        rgb: (c.rgb || [0, 0, 0]).slice(),
+        effect: effs[0] || null,
+        use_master: c.use_master !== false,
+      };
+      const k = ensureChainKnobs(i);
+      for (let s = 0; s < effs.length; s++) {
+        if (s > 0) copy[slotEffKey(s)] = effs[s];
+        copy[slotBtnKey(s)] = cloneButtonMap(getChainButtons(c, s));
+        const kd = Object.assign({}, k.slots[s] || {});
+        if (k.master !== undefined) kd.MASTER = k.master;
+        copy[slotKnobKey(s)] = kd;
       }
-      if (k && k.fx2 && c.effect2) {
-        const d2 = Object.assign({}, k.fx2);
-        if (k.master !== undefined) d2.MASTER = k.master;
-        copy.knobs2 = d2;
+      for (let s = effs.length; s < mc; s++) {
+        if (s > 0) delete copy[slotEffKey(s)];
+        delete copy[slotBtnKey(s)];
+        delete copy[slotKnobKey(s)];
       }
       return copy;
     }),
@@ -3418,12 +4611,53 @@ function renderEffectsBar() {
     const nm = document.createElement("span");
     nm.textContent = e.name;
     chip.appendChild(nm);
+    const tPill = document.createElement("span");
+    tPill.className = "eff-tag-pill";
+    tPill.textContent = (e.pedal_tag || "FX").trim() || "FX";
+    chip.appendChild(tPill);
     const pill = document.createElement("span");
     pill.className = "pill " + (e.origin === "python" ? "py" : "c");
     pill.textContent = e.origin === "python" ? "PY" : "C";
     chip.appendChild(pill);
     bar.appendChild(chip);
   });
+}
+
+function refreshTagSuggestions() {
+  const dl = $("pedalTagSuggestions");
+  if (!dl) return;
+  const set = new Set(DEFAULT_TAG_PRESETS);
+  ((appState && appState.effects) || []).forEach(e => {
+    const tag = (e.pedal_tag || "").trim();
+    if (tag) set.add(tag);
+  });
+  dl.innerHTML = "";
+  Array.from(set).forEach(tag => {
+    const opt = document.createElement("option");
+    opt.value = tag;
+    dl.appendChild(opt);
+  });
+}
+
+async function applySelectedEffectTag(rawTag) {
+  if (!selectedEffect) return;
+  const tag = String(rawTag || "").trim() || "FX";
+  try {
+    const res = await api(`/api/effect/${encodeURIComponent(selectedEffect)}/tag`, {
+      method: "POST",
+      body: JSON.stringify({ tag }),
+    });
+    if (!res.ok) throw new Error(res.error || t("save_tag_err"));
+    appState = res.state;
+    if (res.code !== undefined) $("codeEditor").value = res.code;
+    $("editorPedalTag").value = res.pedal_tag;
+    refreshTagSuggestions();
+    renderEffectsBar();
+    renderAllChains();
+    if (pickerSlotIdx !== null) renderPedalPicker();
+  } catch (err) {
+    toast(err.message, true);
+  }
 }
 
 async function applySelectedEffectColor(hex) {
@@ -3459,6 +4693,9 @@ async function selectEffect(name) {
     const effMeta = findEffect(name);
     $("editorColorWrap").style.display = "inline-flex";
     $("editorPedalColor").value = (effMeta && effMeta.pedal_color) ? effMeta.pedal_color : "#3b82f6";
+    $("editorTagWrap").style.display = "inline-flex";
+    $("editorPedalTag").value = (effMeta && effMeta.pedal_tag) ? effMeta.pedal_tag : "FX";
+    refreshTagSuggestions();
     setBanner("editorBanner", "", "");
     renderEffectsBar();
   } catch (err) {
@@ -3641,21 +4878,29 @@ function showTab(which) {
 
 async function refreshState(keepDraft) {
   appState = await api("/api/state");
+  const mc = maxChain();
   if (!keepDraft) {
     draftChains = appState.banks.map(b => {
       const c = {
         seg: b.seg,
         rgb: b.rgb.slice(),
-        effect: b.effect,
-        effect2: b.effect2 || null,
+        effect: b.effect || null,
         use_master: b.use_master,
       };
-      if (b.knobs1) c.knobs1 = b.knobs1;
-      if (b.knobs2) c.knobs2 = b.knobs2;
-      if (b.buttons1) c.buttons1 = cloneButtonMap(b.buttons1);
-      if (b.buttons2) c.buttons2 = cloneButtonMap(b.buttons2);
+      for (let s = 1; s < mc; s++) {
+        const ek = slotEffKey(s);
+        if (b[ek]) c[ek] = b[ek];
+      }
+      for (let s = 0; s < mc; s++) {
+        const kk = slotKnobKey(s);
+        const bk = slotBtnKey(s);
+        if (b[kk]) c[kk] = b[kk];
+        if (b[bk]) c[bk] = cloneButtonMap(b[bk]);
+      }
       return c;
     });
+    extraEmptySlot = false;
+    collapsedPedals = {};
     markDirty(false);
   }
   renderHeader();
@@ -3671,6 +4916,12 @@ $("tabCode").addEventListener("click", () => showTab("code"));
 $("tabDocs").addEventListener("click", () => showTab("docs"));
 $("siteLangSelect").addEventListener("change", () => setSiteLang($("siteLangSelect").value));
 
+$("activeNameInput").addEventListener("input", () => {
+  if (!draftChains.length) return;
+  draftChains[activeChainIdx].name = $("activeNameInput").value.slice(0, 32);
+  markDirty(true);
+  renderChainStrip();
+});
 $("activeSegInput").addEventListener("input", () => {
   draftChains[activeChainIdx].seg = $("activeSegInput").value;
   markDirty(true);
@@ -3687,49 +4938,6 @@ $("activeMasterChk").addEventListener("change", () => {
   markDirty(true);
   renderActiveChain();
 });
-$("fx1Select").addEventListener("change", () => {
-  const ch = draftChains[activeChainIdx];
-  ch.effect = $("fx1Select").value || null;
-  if (!ch.effect) ch.effect2 = null;
-  ch.buttons1 = defaultButtonsFor(ch.effect, !!ch.effect2, 0);
-  if (!ch.effect2) ch.buttons2 = defaultButtonsFor(null, false, 1);
-  if (livePlaying) stopLive(t("chain_changed"));
-  markDirty(true);
-  renderAllChains();
-});
-$("fx2Select").addEventListener("change", () => {
-  const ch = draftChains[activeChainIdx];
-  const hadFx2 = !!ch.effect2;
-  ch.effect2 = $("fx2Select").value || null;
-  const hasFx2 = !!ch.effect2;
-  if (hadFx2 !== hasFx2) {
-    ch.buttons1 = defaultButtonsFor(ch.effect, hasFx2, 0);
-  }
-  ch.buttons2 = hasFx2 ? defaultButtonsFor(ch.effect2, true, 1) : defaultButtonsFor(null, false, 1);
-  if (livePlaying) stopLive(t("chain_changed"));
-  markDirty(true);
-  renderAllChains();
-});
-$("btnSwapFx").addEventListener("click", () => {
-  const ch = draftChains[activeChainIdx];
-  if (!ch.effect || !ch.effect2) return;
-  const t_ = ch.effect; ch.effect = ch.effect2; ch.effect2 = t_;
-  const tb = ch.buttons1; ch.buttons1 = ch.buttons2; ch.buttons2 = tb;
-  const st = ensureChainKnobs(activeChainIdx);
-  const tk = st.fx1; st.fx1 = st.fx2; st.fx2 = tk;
-  if (livePlaying) stopLive(t("order_changed"));
-  markDirty(true);
-  renderAllChains();
-});
-$("btnClearFx2").addEventListener("click", () => {
-  const ch = draftChains[activeChainIdx];
-  ch.effect2 = null;
-  ch.buttons1 = defaultButtonsFor(ch.effect, false, 0);
-  ch.buttons2 = defaultButtonsFor(null, false, 1);
-  if (livePlaying) stopLive(t("chain_changed"));
-  markDirty(true);
-  renderAllChains();
-});
 $("btnMoveLeft").addEventListener("click", () => {
   if (activeChainIdx <= 0) return;
   const tmp = draftChains[activeChainIdx];
@@ -3738,7 +4946,11 @@ $("btnMoveLeft").addEventListener("click", () => {
   const tk = chainKnobs[activeChainIdx];
   chainKnobs[activeChainIdx] = chainKnobs[activeChainIdx - 1];
   chainKnobs[activeChainIdx - 1] = tk;
+  const tc = collapsedPedals[activeChainIdx];
+  collapsedPedals[activeChainIdx] = collapsedPedals[activeChainIdx - 1];
+  collapsedPedals[activeChainIdx - 1] = tc;
   activeChainIdx--;
+  extraEmptySlot = false;
   markDirty(true);
   renderAllChains();
 });
@@ -3750,14 +4962,26 @@ $("btnMoveRight").addEventListener("click", () => {
   const tk = chainKnobs[activeChainIdx];
   chainKnobs[activeChainIdx] = chainKnobs[activeChainIdx + 1];
   chainKnobs[activeChainIdx + 1] = tk;
+  const tc = collapsedPedals[activeChainIdx];
+  collapsedPedals[activeChainIdx] = collapsedPedals[activeChainIdx + 1];
+  collapsedPedals[activeChainIdx + 1] = tc;
   activeChainIdx++;
+  extraEmptySlot = false;
   markDirty(true);
   renderAllChains();
 });
 $("btnRemoveChain").addEventListener("click", () => {
   if (draftChains.length <= 1) return;
   draftChains.splice(activeChainIdx, 1);
+  const nextCol = {};
+  Object.keys(collapsedPedals).forEach(k => {
+    const idx = parseInt(k, 10);
+    if (idx < activeChainIdx) nextCol[idx] = collapsedPedals[idx];
+    else if (idx > activeChainIdx) nextCol[idx - 1] = collapsedPedals[idx];
+  });
+  collapsedPedals = nextCol;
   if (activeChainIdx >= draftChains.length) activeChainIdx = draftChains.length - 1;
+  extraEmptySlot = false;
   if (livePlaying) stopLive(t("chain_removed"));
   markDirty(true);
   renderAllChains();
@@ -3888,7 +5112,7 @@ $("midiOutSelect").addEventListener("change", () => {
 $("btnMidiRelease").addEventListener("click", () => {
   if (!midiOutput) return;
   sendMidiCC(106, 127);
-  midiFocus = 3;
+  midiFocus = allFocusMask(getChainEffects(draftChains[activeChainIdx]).length);
   renderPedals();
   toast(t("midi_released"));
 });
@@ -3916,6 +5140,36 @@ $("btnRandomPedalColor").addEventListener("click", () => {
   $("editorPedalColor").value = c;
   applySelectedEffectColor(c);
 });
+$("editorPedalTag").addEventListener("change", () => applySelectedEffectTag($("editorPedalTag").value));
+$("editorPedalTag").addEventListener("keydown", e => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    applySelectedEffectTag($("editorPedalTag").value);
+    e.target.blur();
+  }
+});
+$("btnClosePedalPicker").addEventListener("click", closePedalPicker);
+$("pedalPickerOverlay").addEventListener("click", e => {
+  if (e.target === $("pedalPickerOverlay")) closePedalPicker();
+});
+$("pedalPickerSearch").addEventListener("input", e => {
+  pickerQuery = e.target.value || "";
+  renderPedalPicker();
+});
+$("pedalPickerSearch").addEventListener("keydown", e => {
+  if (e.key === "Enter") {
+    const filtered = getFilteredPickerEffects();
+    if (filtered.length === 1 && pickerSlotIdx !== null) {
+      e.preventDefault();
+      const targetSlot = pickerSlotIdx;
+      closePedalPicker();
+      applyChainSlotEffect(targetSlot, filtered[0].name);
+    }
+  }
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && pickerSlotIdx !== null) closePedalPicker();
+});
 $("btnDeleteEff").addEventListener("click", async () => {
   if (!selectedEffect || !selectedEffectDetail || !selectedEffectDetail.editable) return;
   if (!confirm(t("delete_confirm", { name: selectedEffect }))) return;
@@ -3924,6 +5178,7 @@ $("btnDeleteEff").addEventListener("click", async () => {
     if (!res.ok) throw new Error(res.error || t("delete_err"));
     selectedEffect = null; selectedEffectDetail = null; $("codeEditor").value = "";
     $("editorColorWrap").style.display = "none";
+    $("editorTagWrap").style.display = "none";
     await refreshState(false);
     toast(t("deleted_toast"));
   } catch (err) { toast(err.message, true); }
@@ -3975,6 +5230,36 @@ $("btnShutdown").addEventListener("click", async () => {
   try { await api("/api/shutdown", { method: "POST", body: "{}" }); toast(t("shutdown_done")); }
   catch (_) {}
 });
+
+// Auto-reload: recarrega a página se o HTML mudou e atualiza efeitos se os arquivos mudaram
+let watchSig = null;
+let watchBusy = false;
+async function watchTick() {
+  if (watchBusy || document.hidden) return;
+  watchBusy = true;
+  try {
+    const res = await fetch("/api/version", { cache: "no-store" });
+    const v = await res.json();
+    if (!v || !v.ok) return;
+    if (!watchSig) { watchSig = v; return; }
+    if (v.web !== watchSig.web) { location.reload(); return; }
+    if (v.slots !== watchSig.slots || v.slot_count !== watchSig.slot_count) {
+      watchSig = v;
+      const ed = $("codeEditor");
+      const clean = !selectedEffectDetail || ed.value === selectedEffectDetail.code;
+      await refreshState(true);
+      if (selectedEffect && clean && findEffect(selectedEffect)) {
+        const keepScroll = ed.scrollTop;
+        await selectEffect(selectedEffect);
+        ed.scrollTop = keepScroll;
+      }
+    }
+  } catch (_) {
+  } finally {
+    watchBusy = false;
+  }
+}
+setInterval(watchTick, 1000);
 
 // Boot
 (async () => {

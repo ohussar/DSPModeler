@@ -53,8 +53,7 @@ STATE = {
 | `init(ctx)` | 1× when activating the slot | Allocates buffers with `zeros(N)`, initializes state variables, and sets RGB ring colors. |
 | `control(ctx)` | ~689 Hz (1× per block) | Reads knobs and computes target values (`target`). |
 | `process(ctx, L, R, n)` | 44.1 kHz | Processes `L[i]` and `R[i]` in place, doing only per-sample work. |
-| `on_tap(ctx, button)` | Short press | Actions on buttons `0..3` (`A..D`), such as toggling bypass or boost. |
-| `on_hold(ctx, button)` | Hold (~0.6 s) | Secondary functions on the same buttons. |
+| `@action(id, label)` | Mapped Press or Hold | Named action registered by the effect itself (e.g., `boost`, `echo`), assignable to any footswitch `A..D`. |
 
 A practical rule that saves a lot of CPU on the hardware is to keep knob mapping and heavier math inside `control()`, leaving `process()` for smoothing, filters, and buffer reads/writes.
 
@@ -199,12 +198,8 @@ def init(ctx):
     st.damp_lp = 0
     st.boost_on = 0
     st.echo_on = 1
-    ctx.rgb[0][0] = 64
-    ctx.rgb[0][1] = 24
-    ctx.rgb[0][2] = 0
-    ctx.rgb[2][0] = 0
-    ctx.rgb[2][1] = 24
-    ctx.rgb[2][2] = 64
+    set_led(ctx, 64, 24, 0)
+    set_action_rgb(ctx, 1, 0, 24, 64)
 
 
 def control(ctx):
@@ -253,20 +248,18 @@ def process(ctx, L, R, n):
         R[i] = soft_clip(dry + mq12(tap_r, mix))
 
 
-def on_tap(ctx, button):
+@action("boost", "Boost")
+def toggle_boost(ctx):
     st = ctx.state
-    if button == FX_BTN_A:
-        ctx.bypassed = ctx.bypassed ^ 1
-    elif button == FX_BTN_B:
-        st.boost_on = st.boost_on ^ 1
-        ctx.rgb[1][0] = 64 if st.boost_on else 0
-        ctx.rgb[1][1] = 44 if st.boost_on else 0
-        ctx.rgb[1][2] = 0
-    elif button == FX_BTN_C:
-        st.echo_on = st.echo_on ^ 1
-        ctx.rgb[2][0] = 0
-        ctx.rgb[2][1] = 24 if st.echo_on else 0
-        ctx.rgb[2][2] = 64 if st.echo_on else 0
+    st.boost_on = st.boost_on ^ 1
+    set_action_led(ctx, 64 if st.boost_on else 0, 44 if st.boost_on else 0, 0)
+
+
+@action("echo", "Echo")
+def toggle_echo(ctx):
+    st = ctx.state
+    st.echo_on = st.echo_on ^ 1
+    set_action_led(ctx, 0, 24 if st.echo_on else 0, 64 if st.echo_on else 0)
 ```
 
 ---

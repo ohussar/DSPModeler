@@ -26,10 +26,44 @@ STRICT = True
 KNOB_NAMES = ["MASTER", "RVB_DECAY", "RVB_MIX", "MOD_SPEED", "IR_CAB", "DLY_MIX", "DLY_TIME",
               "MOD_FX", "VOLUME", "GAIN", "MIDDLE", "NOISE_GATE", "BASS", "TYPE", "TREBLE", "NC"]
 
-FX_BTN_A, FX_BTN_B, FX_BTN_C, FX_BTN_D = range(4)
+FX_MAX_ACTIONS = 8
+
+
+def action(act_id, label=None):
+    """Registra uma função def minha_acao(ctx): como ação mapeável nos footswitches."""
+    def _wrap(fn):
+        fn._tg_action_id = str(act_id).strip().lower()
+        fn._tg_action_label = str(label if label is not None else act_id).strip()
+        return fn
+    return _wrap
+
+
+def set_led(ctx, r, g, b):
+    """Define a cor RGB principal do pedal (usada por BYPASS e FOCUS)."""
+    ctx.rgb[0] = int(r) & 0xFF
+    ctx.rgb[1] = int(g) & 0xFF
+    ctx.rgb[2] = int(b) & 0xFF
+
+
+def set_action_rgb(ctx, idx, r, g, b):
+    """Define a cor RGB individual de uma ação registrada pelo índice (0..FX_MAX_ACTIONS-1)."""
+    i = int(idx)
+    if 0 <= i < FX_MAX_ACTIONS:
+        ctx.act_rgb[i][0] = int(r) & 0xFF
+        ctx.act_rgb[i][1] = int(g) & 0xFF
+        ctx.act_rgb[i][2] = int(b) & 0xFF
+
+
+def set_action_led(ctx, r, g, b):
+    """Define a cor RGB da ação atualmente executada (dentro de @action)."""
+    idx = getattr(ctx, "_cur_action_idx", -1)
+    if 0 <= idx < FX_MAX_ACTIONS:
+        set_action_rgb(ctx, idx, r, g, b)
+
 
 __all__ = [
-    "FS", "BLOCK", "KNOB_NAMES", "FX_BTN_A", "FX_BTN_B", "FX_BTN_C", "FX_BTN_D",
+    "FS", "BLOCK", "KNOB_NAMES", "FX_MAX_ACTIONS",
+    "action", "set_led", "set_action_led", "set_action_rgb",
     "KNOB_MASTER", "KNOB_RVB_DECAY", "KNOB_RVB_MIX", "KNOB_MOD_SPEED", "KNOB_IR_CAB",
     "KNOB_DLY_MIX", "KNOB_DLY_TIME", "KNOB_MOD_FX", "KNOB_VOLUME", "KNOB_GAIN", "KNOB_MIDDLE",
     "KNOB_NOISE_GATE", "KNOB_BASS", "KNOB_TYPE", "KNOB_TREBLE", "KNOB_NC",
@@ -215,23 +249,32 @@ def ui_to_raw_knob(val, ui_min, ui_max, scale=None):
 
 
 def parse_knob_range_spec(knob_name, spec):
-    """Valida e normaliza um item de KNOB_RANGES: (min, max), (min, max, scale) ou dict."""
+    """Valida e normaliza um item de KNOB_RANGES: (min, max), (min, max, scale[, unit]) ou dict."""
     bits_map = {"int": 0, "snap": 0, "q4": 4, "q8": 8, "q12": 12, "q15": 15}
+    unit_raw = ""
     if isinstance(spec, dict):
         if "min" not in spec or "max" not in spec:
             raise ValueError("range do knob '%s': dict deve conter 'min' e 'max'" % knob_name)
         lo = spec["min"]
         hi = spec["max"]
         scale_raw = spec.get("scale")
-    elif isinstance(spec, (tuple, list)) and len(spec) in (2, 3):
+        unit_raw = spec.get("unit", "")
+        if unit_raw is not None and not isinstance(unit_raw, str):
+            raise ValueError("range do knob '%s': 'unit' deve ser string" % knob_name)
+    elif isinstance(spec, (tuple, list)) and len(spec) in (2, 3, 4):
         lo = spec[0]
         hi = spec[1]
-        scale_raw = spec[2] if len(spec) == 3 else None
+        scale_raw = spec[2] if len(spec) >= 3 else None
+        unit_raw = spec[3] if len(spec) == 4 else ""
+        if unit_raw is not None and not isinstance(unit_raw, str):
+            raise ValueError("range do knob '%s': unidade deve ser string" % knob_name)
     else:
         raise ValueError(
-            "range do knob '%s' inválido: use (min, max) ou (min, max, 'q12'|'q15'|'q8'|'q4'|'int')"
+            "range do knob '%s' inválido: use (min, max) ou (min, max, 'q12'|'q15'|'q8'|'q4'|'int'[, unit])"
             % knob_name
         )
+
+    unit = (unit_raw or "").strip()
 
     if isinstance(lo, bool) or isinstance(hi, bool) or not isinstance(lo, (int, float)) or not isinstance(hi, (int, float)):
         raise ValueError("range do knob '%s': limites devem ser números" % knob_name)
@@ -298,6 +341,7 @@ def parse_knob_range_spec(knob_name, spec):
         "bits": bits,
         "decimals": decimals,
         "step": step,
+        "unit": unit,
         "unscaled_float": unscaled_float,
         "custom_range": True,
     }
